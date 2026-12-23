@@ -99,7 +99,7 @@ def _docs() -> dict[str, dict[str, dict[str, Any]]]:
             "patch": dict(tags=[_T_CMD], summary="Faire avancer la preparation d'une commande", description="Passe une commande confirmee a EN_PREPARATION ou PRETE (fournisseur concerne ou administrateur). Les autres transitions sont refusees avec une erreur 409.", request=s.CommandePreparationInSerializer, responses={200: s.CommandeSerializer}),
         },
         "ProduitAvisView": {
-            "get": dict(tags=[_T_AVIS], summary="Lister les avis d'un produit", description="Retourne les avis approuves du produit, avec la note moyenne et le nombre total d'avis.", parameters=page, responses={200: s.AvisSerializer(many=True)}),
+            "get": dict(tags=[_T_AVIS], summary="Lister les avis d'un produit", description="Retourne les avis approuves du produit, avec la note moyenne et le nombre total d'avis.", parameters=page, responses={200: s.AvisPublicSerializer(many=True)}),
             "post": dict(tags=[_T_AVIS], summary="Publier un avis", description="Un client note un produit de 1 a 5 apres une commande livree. L'avis est soumis a moderation.", request=s.AvisCreateInSerializer, responses={201: s.AvisSerializer}),
             "delete": dict(tags=[_T_AVIS], summary="Supprimer un avis", description="Supprime un avis (administrateur). L'identifiant idAvis peut etre fourni dans le corps ou en parametre de requete.", parameters=_q(("idAvis", "Identifiant de l'avis a supprimer.", "uuid")), request=s.AvisDeleteInSerializer, responses={204: None}),
         },

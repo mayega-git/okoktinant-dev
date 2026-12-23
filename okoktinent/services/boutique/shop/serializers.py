@@ -212,6 +212,13 @@ class AvisSerializer(serializers.ModelSerializer):
         return obj.auteur_nom or "Client vérifié"
 
 
+class AvisPublicSerializer(AvisSerializer):
+    """Lecture publique : sans la commande du client."""
+
+    class Meta(AvisSerializer.Meta):
+        fields = [f for f in AvisSerializer.Meta.fields if f != "commande"]
+
+
 # ---------------------------------------------------------------------------
 # Serializers d'entree (documentation du contrat de requete)
 # ---------------------------------------------------------------------------
@@ -315,7 +322,7 @@ class CommandePreparationInSerializer(serializers.Serializer):
 class AvisCreateInSerializer(serializers.Serializer):
     note = serializers.IntegerField(min_value=1, max_value=5)
     idCommande = serializers.UUIDField(help_text="Commande livree contenant ce produit.")
-    commentaire = serializers.CharField(required=False, allow_blank=True)
+    commentaire = serializers.CharField(required=False, allow_blank=True, max_length=1000)
 
 
 class AvisDeleteInSerializer(serializers.Serializer):

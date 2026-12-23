@@ -50,6 +50,7 @@ from .models import (
 )
 from .serializers import (
     AccompagnementSerializer,
+    AvisPublicSerializer,
     AvisSerializer,
     CommandeSerializer,
     LignePanierSerializer,
@@ -806,7 +807,7 @@ class ProduitAvisView(APIView):
             raise NotFoundProblem("Produit introuvable.")
         qs = Avis.objects.select_related("produit").filter(produit=prod, statut_moderation="APPROUVE")
         agg = qs.aggregate(moyenne=Avg("note"), total=Count("id_avis"))
-        resp = paginate_queryset_response(qs, request, AvisSerializer)
+        resp = paginate_queryset_response(qs, request, AvisPublicSerializer)
         resp.data["summary"] = {
             "moyenne": round(float(agg["moyenne"]), 2) if agg["moyenne"] is not None else None,
             "nombre_avis": agg["total"] or 0,
@@ -814,7 +815,15 @@ class ProduitAvisView(APIView):
         return resp
 
     def post(self, request, id_produit: str):
-        note = require_int(request.data.get("note"), "note", min_val=1, max_val=5)
+        brute = request.data.get("note")
+        if isinstance(brute, float) and not brute.is_integer():
+            raise UnprocessableProblem("Le champ 'note' doit être un entier.")
+        note = require_int(brute, "note", min_val=1, max_val=5)
+        commentaire = str(request.data.get("commentaire") or "").strip()
+        if len(commentaire) > 1000:
+            raise UnprocessableProblem("Le commentaire ne doit pas dépasser 1000 caractères.")
+        if not Produit.objects.filter(id_produit=id_produit).exclude(statut_publication__in=("SUPPRIME", "RETIRE")).exists():
+            raise NotFoundProblem("Produit introuvable.")
         id_cmd = require_uuid(request.data.get("idCommande"), "idCommande")
         cmd = Commande.objects.filter(
             id_commande=id_cmd,
@@ -836,7 +845,7 @@ class ProduitAvisView(APIView):
                     id_client_ref=request.user.id,
                     auteur_nom=auteur_label,
                     note=note,
-                    commentaire=str(request.data.get("commentaire", "")),
+                    commentaire=commentaire,
                 )
                 ia.queue_review(avis)
         except IntegrityError as exc:
