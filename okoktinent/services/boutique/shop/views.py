@@ -342,9 +342,13 @@ class ProduitDetailView(APIView):
         if "poidsNetG" in request.data:
             prod.poids_net_g = require_int(request.data["poidsNetG"], "poidsNetG", min_val=1)
         if "stockDisponible" in request.data:
+            ancien_stock = prod.stock_disponible
             prod.stock_disponible = require_int(request.data["stockDisponible"], "stockDisponible", min_val=0)
             if prod.stock_disponible == 0:
                 prod.statut_publication = "INDISPONIBLE"
+            elif prod.stock_disponible > ancien_stock and prod.statut_publication == "INDISPONIBLE":
+                # Reassort : le formulaire renvoie toujours le stock, seule une hausse republie.
+                prod.statut_publication = "PUBLIE"
         if "stockSeuilCritique" in request.data:
             prod.stock_seuil_critique = require_int(request.data["stockSeuilCritique"], "stockSeuilCritique", min_val=0)
         if "nom" in request.data:
