@@ -253,7 +253,7 @@ export interface Avis {
   id_avis: string;
   produit: string;
   produit_nom?: string;
-  commande: string;
+  commande?: string;
   note: number;
   commentaire: string;
   statut_moderation: string;
