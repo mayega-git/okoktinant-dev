@@ -165,6 +165,10 @@ export class AuthService {
     };
   }
 
+  reloadProfile(): Promise<void> {
+    return this.loadProfile();
+  }
+
   private async loadProfile(): Promise<void> {
     if (environment.demoMode) {
       this.profile.set(this.demo.profileByToken(this.accessToken()));

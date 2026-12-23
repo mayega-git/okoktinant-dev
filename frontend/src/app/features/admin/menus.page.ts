@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
-import { Menu } from '../../core/models';
+import { Accompagnement, Menu, Supplement } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { LabelPipe } from '../../shared/label.pipe';
 import { PhotoPickComponent } from '../../shared/photo-pick.component';
@@ -38,6 +38,22 @@ import { PhotoPickComponent } from '../../shared/photo-pick.component';
           </div>
           <div class="field"><label>Description</label><input name="desc" [(ngModel)]="description" /></div>
           <app-photo-pick label="Photo du menu" [value]="imageUrl" [fallback]="nom || 'okok'" (valueChange)="imageUrl = $event" />
+          <fieldset class="field">
+            <legend>Accompagnements{{ categorie === 'PLAT_CUISINE' ? ' (au moins un)' : '' }}</legend>
+            @for (a of accompagnements(); track a.id_accompagnement) {
+              <label class="row"><input type="checkbox" [checked]="choixAccomp.has(a.id_accompagnement)" (change)="bascule(choixAccomp, a.id_accompagnement)" /> {{ a.nom }}</label>
+            } @empty {
+              <p class="tiny">Aucun accompagnement disponible.</p>
+            }
+          </fieldset>
+          @if (supplements().length) {
+            <fieldset class="field">
+              <legend>Suppléments</legend>
+              @for (s of supplements(); track s.id_supplement) {
+                <label class="row"><input type="checkbox" [checked]="choixSupp.has(s.id_supplement)" (change)="bascule(choixSupp, s.id_supplement)" /> {{ s.nom }}</label>
+              }
+            </fieldset>
+          }
           <button class="btn" type="submit" [disabled]="busy()">Créer le menu</button>
         </form>
         <div class="stack">
@@ -93,6 +109,14 @@ export class AdminMenusPage {
   categorie = 'PLAT_CUISINE';
   description = '';
   imageUrl = '';
+  readonly accompagnements = signal<Accompagnement[]>([]);
+  readonly supplements = signal<Supplement[]>([]);
+  readonly choixAccomp = new Set<string>();
+  readonly choixSupp = new Set<string>();
+
+  bascule(choix: Set<string>, id: string): void {
+    if (!choix.delete(id)) choix.add(id);
+  }
 
   count(cat: string): number {
     return this.menus().filter((m) => m.categorie === cat).length;
@@ -105,6 +129,9 @@ export class AdminMenusPage {
   private async load(): Promise<void> {
     try {
       this.menus.set((await this.api.menus(true)).data);
+      const options = await this.api.optionsMenus();
+      this.accompagnements.set(options.accompagnements);
+      this.supplements.set(options.supplements);
     } catch (err) {
       this.toast.error(detailOf(err, 'Impossible de charger les menus.'));
     }
@@ -116,13 +143,26 @@ export class AdminMenusPage {
       this.toast.error('Indiquez le nom du menu.');
       return;
     }
+    if (this.categorie === 'PLAT_CUISINE' && !this.choixAccomp.size) {
+      this.toast.error('Cochez au moins un accompagnement.');
+      return;
+    }
     this.busy.set(true);
     try {
-      await this.api.creerMenu({ nom, categorie: this.categorie, description: this.description.trim(), imageUrl: this.imageUrl });
+      await this.api.creerMenu({
+        nom,
+        categorie: this.categorie,
+        description: this.description.trim(),
+        imageUrl: this.imageUrl,
+        accompagnements: [...this.choixAccomp],
+        supplements: [...this.choixSupp],
+      });
       this.toast.success(`Menu ${nom} créé.`);
       this.nom = '';
       this.description = '';
       this.imageUrl = '';
+      this.choixAccomp.clear();
+      this.choixSupp.clear();
       await this.load();
     } catch (err) {
       this.toast.error(detailOf(err, 'Le menu n’a pas pu être créé.'));

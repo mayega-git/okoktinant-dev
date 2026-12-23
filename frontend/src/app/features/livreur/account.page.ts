@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { detailOf } from '../../core/errors';
 import { LivreurMe } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
+import { ProfileFormComponent } from '../../shared/profile-form.component';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
 import { fcfa } from '../../core/money';
@@ -12,7 +13,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
   selector: 'app-livreur-account-page',
-  imports: [RouterLink, IconComponent, LabelPipe],
+  imports: [RouterLink, IconComponent, LabelPipe, ProfileFormComponent],
   template: `
     <main class="page account-page">
       <div class="page-head">
@@ -76,6 +77,9 @@ import { LabelPipe } from '../../shared/label.pipe';
           }
         </section>
       </div>
+      @if (auth.profile()) {
+        <app-profile-form />
+      }
     </main>
   `,
 })

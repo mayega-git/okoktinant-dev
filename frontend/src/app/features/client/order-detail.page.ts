@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
+import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Commande } from '../../core/models';
@@ -57,6 +58,14 @@ import { LabelPipe } from '../../shared/label.pipe';
             <div class="row wrap">
               <a class="btn" [routerLink]="['/suivi', cmd.id_commande]">Suivre</a>
             </div>
+            @if (peutVoirCode(cmd)) {
+              @if (codeRemise()) {
+                <p><strong>Code de remise : {{ codeRemise() }}</strong></p>
+                <p class="tiny">Donnez-le au livreur à la réception. Les codes précédents ne sont plus valables.</p>
+              } @else {
+                <button class="btn-ghost" type="button" (click)="demanderCode(cmd)">Afficher mon code de remise</button>
+              }
+            }
             @if (cmd.statut_commande === 'CONFIRMEE' || cmd.statut_commande === 'EN_ATTENTE_PAIEMENT') {
               <div class="field"><label>Motif d’annulation</label><input [(ngModel)]="motif" maxlength="255" /></div>
               @if (confirming()) {
@@ -79,6 +88,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class OrderDetailPage {
   private readonly api = inject(ApiFacade);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   readonly commande = signal<Commande | null>(null);
@@ -90,6 +100,20 @@ export class OrderDetailPage {
 
   constructor() {
     void this.load();
+  }
+
+  readonly codeRemise = signal('');
+
+  peutVoirCode(cmd: Commande): boolean {
+    return !!this.auth.accessToken() && ['CONFIRMEE', 'EN_PREPARATION', 'PRETE', 'EN_LIVRAISON'].includes(cmd.statut_commande);
+  }
+
+  async demanderCode(cmd: Commande): Promise<void> {
+    try {
+      this.codeRemise.set((await this.api.nouveauCodeRemise(cmd.id_commande)).codeRemise);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Le code n’a pas pu être généré.'));
+    }
   }
 
   firstOfProduit(cmd: Commande, index: number): boolean {
