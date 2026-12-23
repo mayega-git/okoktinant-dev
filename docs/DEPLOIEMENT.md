@@ -679,6 +679,19 @@ Les commandes se lancent à la main par Session Manager (`sudo -i`, puis `cd /va
 
 Sans `SEED_TEST_PASSWORD`, un mot de passe aléatoire est généré par compte et affiché une seule fois. Il n'y a pas de compte administrateur de test : l'administrateur est créé par `seed_admin`. Un compte créé par ces scripts n'a pas d'adresse e-mail et ne reçoit donc pas d'OTP par mail.
 
+### 11.10 Copie des images sur S3
+
+Les images restent servies par Nginx depuis les volumes. Si la variable `MEDIA_S3_BUCKET` est définie dans la console EB (valeur : le bucket des livrables, `okoktinent-eb-artifacts-<ID_COMPTE_AWS>`), chaque image envoyée est aussi copiée sous `media/produits/` ou `media/profils/`. Le bucket reste privé. Quand un fichier manque dans le volume (instance remplacée), le service le récupère dans S3 à la première demande.
+
+Copier une fois les images déjà présentes, après avoir défini la variable :
+
+```
+docker compose exec -T boutique python manage.py shell -c "from okok_common import media; print(media.backup_all(url_prefix='/media/produits'))"
+docker compose exec -T auth python manage.py shell -c "from okok_common import media; print(media.backup_all(url_prefix='/media/profils'))"
+```
+
+Le résultat est `(réussies, échouées)`. Un échec de copie ne bloque pas l'envoi d'une photo : il est écrit dans le journal du service, et ces deux commandes rattrapent les images manquantes. Ne pas ajouter de règle d'expiration qui toucherait le préfixe `media/`.
+
 ---
 
 ## 12. Incidents rencontrés et remèdes
