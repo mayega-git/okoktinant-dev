@@ -97,6 +97,8 @@ En local, `make seed-demo` lance les trois. Les commandes sont idempotentes : le
 
 * Les mots de passe sont transmis **par canal privé**. Ils ne figurent jamais dans le dépôt.
 * `seed_test_accounts --reset-passwords` en génère de nouveaux.
+* Pour des comptes jetables supplémentaires : `seed_random_test_accounts --count N [--role CLIENT] [--purge]` (téléphones `+2376991XXXXXX`, supprimables sans toucher aux 3 comptes fixes). Détails dans `docs/DEPLOIEMENT.md`, section 11.9.
+* Ces comptes n'ont pas d'e-mail : pour tester l'OTP par e-mail, créer le compte par l'inscription en renseignant `email`.
 * `--email CLIENT=adresse@exemple.com` associe une adresse e-mail à un compte. Utile pour recevoir l'OTP par e-mail une fois le canal `EMAIL` activé.
 
 ---

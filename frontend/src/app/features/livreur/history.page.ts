@@ -1,5 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
 import { Livraison } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -40,6 +42,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class HistoryPage {
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly items = signal<Livraison[]>([]);
   readonly fcfa = fcfa;
 
@@ -52,6 +55,9 @@ export class HistoryPage {
   }
 
   constructor() {
-    void this.api.historiqueCourses().then((items) => this.items.set(items));
+    this.api
+      .historiqueCourses()
+      .then((items) => this.items.set(items))
+      .catch((err) => this.toast.error(detailOf(err, 'Impossible de charger l’historique.')));
   }
 }

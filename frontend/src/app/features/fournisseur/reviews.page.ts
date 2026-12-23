@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { Avis, Produit } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
 
@@ -42,6 +44,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class FournisseurReviewsPage {
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly avis = signal<Avis[]>([]);
   readonly produits = signal<Produit[]>([]);
 
@@ -64,9 +67,11 @@ export class FournisseurReviewsPage {
   }
 
   constructor() {
-    void Promise.all([this.api.avis(), this.api.produits(undefined, true)]).then(([avis, produits]) => {
-      this.avis.set(avis);
-      this.produits.set(produits.data);
-    });
+    Promise.all([this.api.avis(), this.api.produits(undefined, true)])
+      .then(([avis, produits]) => {
+        this.avis.set(avis);
+        this.produits.set(produits.data);
+      })
+      .catch((err) => this.toast.error(detailOf(err, 'Impossible de charger les avis.')));
   }
 }

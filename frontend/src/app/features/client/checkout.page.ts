@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Creneau, Menu, Panier, Zone } from '../../core/models';
+import { PHONE_HINT, isValidPhone, normalizePhone } from '../../core/phone';
 import { ToastService } from '../../core/toast.service';
 
 @Component({
@@ -149,31 +150,50 @@ export class CheckoutPage {
       this.creneaux.set([]);
       this.panier.set(null);
       this.menus.set([]);
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de préparer la commande.'));
     }
   }
 
+  private invalid(): string | null {
+    if (!this.panier()?.lignes?.length) return 'Votre panier est vide. Ajoutez un plat avant de commander.';
+    if (!this.idCreneau) return 'Choisissez un créneau.';
+    if (this.mode === 'LIVRAISON') {
+      if (!this.idZone) return 'Choisissez une zone de livraison.';
+      if (!this.adresse.trim()) return 'Indiquez l’adresse de livraison.';
+    }
+    if (!this.nom.trim()) return 'Indiquez le nom de la personne qui reçoit la commande.';
+    if (!isValidPhone(normalizePhone(this.tel))) return PHONE_HINT;
+    return null;
+  }
+
   async submit(): Promise<void> {
+    const problem = this.invalid();
+    if (problem) {
+      this.toast.error(problem);
+      return;
+    }
+    const tel = normalizePhone(this.tel);
     this.busy.set(true);
     try {
       const commande = await this.api.creerCommande({
         modeRemise: this.mode,
         idCreneau: this.idCreneau,
         idZone: this.mode === 'LIVRAISON' ? this.idZone : undefined,
-        nomDestinataire: this.nom,
-        telDestinataire: this.tel,
-        nomVisiteur: this.nom,
-        telVisiteur: this.tel,
-        adresseLivraison: this.mode === 'LIVRAISON' ? this.adresse : undefined,
-        repereLivraison: this.mode === 'LIVRAISON' ? this.repere : undefined,
+        nomDestinataire: this.nom.trim(),
+        telDestinataire: tel,
+        nomVisiteur: this.nom.trim(),
+        telVisiteur: tel,
+        adresseLivraison: this.mode === 'LIVRAISON' ? this.adresse.trim() : undefined,
+        repereLivraison: this.mode === 'LIVRAISON' ? this.repere.trim() : undefined,
         canalVente: 'EN_LIGNE',
       });
       sessionStorage.setItem('okok_last_commande', commande.id_commande);
-      sessionStorage.setItem('okok_last_tel', this.tel);
+      sessionStorage.setItem('okok_last_tel', tel);
       sessionStorage.setItem('okok_last_ref', commande.reference);
+      this.toast.success(`Commande ${commande.reference} enregistrée. Il reste à la payer.`);
       await this.router.navigate(['/paiement', commande.id_commande]);
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La commande n’a pas pu être enregistrée.'));
     } finally {
       this.busy.set(false);
     }

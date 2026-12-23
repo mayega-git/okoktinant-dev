@@ -67,7 +67,8 @@ class PaiementsView(APIView):
         summary="Initier le paiement d'une commande",
         description="Démarre le paiement d'une commande par Mobile Money (MTN MoMo, Orange Money), en espèces ou en mode test. "
         "Une clé d'idempotence est obligatoire (en-tête Idempotency-Key ou champ idempotencyKey) pour éviter les doubles débits. "
-        "Retourne 202 lorsque la confirmation de l'opérateur est attendue, et 201 lorsque le paiement est enregistré immédiatement (espèces).",
+        "Retourne 202 lorsque la confirmation de l'opérateur est attendue, et 201 pour les espèces : la commande est alors confirmée tout de suite "
+        "(code de remise envoyé, préparation possible) et le paiement reste EN_ATTENTE jusqu'à l'encaissement par le livreur.",
         parameters=[_IDEMP],
         request=PaiementInitierSerializer,
         responses={201: PaiementSerializer, 202: PaiementSerializer, 409: None, 422: None},
@@ -286,6 +287,13 @@ class InternalPaiementRefundView(APIView):
         id_cmd = require_uuid(request.data.get("idCommande"), "idCommande")
         p = Paiement.objects.filter(id_commande_ref=id_cmd, statut_paiement="PAYE").first()
         if not p:
+            # Commande en especes annulee avant l'encaissement : rien a rembourser, le paiement
+            # est clos pour que le livreur ne puisse plus l'encaisser.
+            nb = Paiement.objects.filter(
+                id_commande_ref=id_cmd, mode_paiement="ESPECES_LIVRAISON", statut_paiement="EN_ATTENTE"
+            ).update(statut_paiement="ECHOUE", motif_echec="Commande annulée avant l'encaissement des espèces.")
+            if nb:
+                return Response({"ok": True, "especesAnnulees": nb}, status=status.HTTP_200_OK)
             raise ConflictProblem("Aucun paiement payé remboursable pour cette commande.")
         remb, immediate = PaiementService.refund(
             id_paiement=str(p.id_paiement),

@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
+import { fcfa } from '../../core/money';
 import { Livraison, Paiement } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -65,39 +66,62 @@ export class HandoverPage {
   }
 
   private async load(): Promise<void> {
-    const course = await this.api.courseActive();
+    let course: Livraison | null;
+    try {
+      course = await this.api.courseActive();
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger la course.'));
+      return;
+    }
     this.course.set(course);
     if (!course) return;
     try {
       this.paiement.set(await this.api.paiementCommande(course.id_commande_ref));
     } catch {
+      // Pas encore de paiement enregistré pour cette commande : rien à encaisser.
       this.paiement.set(null);
     }
   }
 
   async encaisser(id: string): Promise<void> {
     try {
-      this.paiement.set(await this.api.encaisserEspeces(id));
-      this.toast.show('Espèces encaissées.');
+      const pay = await this.api.encaisserEspeces(id);
+      this.paiement.set(pay);
+      this.toast.success(pay.montant_fcfa ? `Espèces encaissées : ${fcfa(pay.montant_fcfa)}.` : 'Espèces encaissées.');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'L’encaissement n’a pas été enregistré.'));
     }
   }
 
   async submit(): Promise<void> {
     const course = this.course();
     if (!course) {
-      this.toast.show('Aucune course active.');
+      this.toast.error('Aucune course active : acceptez une livraison avant la remise.');
+      return;
+    }
+    const code = String(this.code ?? '').trim();
+    const temp = Number(this.temp);
+    if (!/^\d{4}$/.test(code)) {
+      this.toast.error('Saisissez le code PIN à 4 chiffres donné par le client.');
+      return;
+    }
+    if (this.temp === null || this.temp === undefined || String(this.temp) === '' || !Number.isFinite(temp)) {
+      this.toast.error('Indiquez la température du repas à l’arrivée.');
+      return;
+    }
+    const pay = this.paiement();
+    if (pay?.mode_paiement === 'ESPECES_LIVRAISON' && pay.statut_paiement !== 'PAYE') {
+      this.toast.error('Encaissez d’abord les espèces avant de confirmer la remise.');
       return;
     }
     this.busy.set(true);
     try {
-      await this.api.terminerCourse(course.id_livraison, this.code, Number(this.temp), this.scelle);
+      await this.api.terminerCourse(course.id_livraison, code, temp, this.scelle);
       sessionStorage.removeItem('okok_course_active');
-      this.toast.show('Livraison confirmée.');
+      this.toast.success(`Livraison ${course.reference_commande} confirmée.`);
       await this.router.navigateByUrl('/livreur/historique');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La remise n’a pas pu être confirmée.'));
     } finally {
       this.busy.set(false);
     }

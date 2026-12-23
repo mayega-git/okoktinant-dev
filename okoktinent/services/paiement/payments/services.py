@@ -85,8 +85,16 @@ class PaiementService:
         if code_http == 404:
             raise NotFoundProblem("Commande introuvable pour ce paiement.")
         if code_http == 200:
-            if info.get("statutCommande") != "EN_ATTENTE_PAIEMENT":
-                raise ConflictProblem(f"Commande non payable au statut {info.get('statutCommande')}.")
+            statut_cmd = info.get("statutCommande")
+            # Nouvel essai en especes apres une reponse perdue : Boutique a deja confirme la commande
+            # mais aucun paiement n'a ete enregistre ici (transaction annulee).
+            reprise_especes = (
+                op == "ESPECES"
+                and statut_cmd == "CONFIRMEE"
+                and not Paiement.objects.filter(id_commande_ref=id_commande).exists()
+            )
+            if statut_cmd != "EN_ATTENTE_PAIEMENT" and not reprise_especes:
+                raise ConflictProblem(f"Commande non payable au statut {statut_cmd}.")
             exp_dt = parse_datetime(str(info.get("expireReservationA", "")))
             if exp_dt and exp_dt < timezone.now():
                 raise ConflictProblem("Réservation de commande expirée (TTL 15 min dépassé).")
@@ -100,6 +108,8 @@ class PaiementService:
                 )
 
         is_cash = op == "ESPECES"
+        if is_cash and code_http != 200:
+            raise ServiceUnavailableProblem("Boutique injoignable : paiement en espèces impossible pour le moment.")
         mode = "ESPECES_LIVRAISON" if is_cash else "MOBILE_MONEY"
         ref_tx = f"TX-{secrets.token_hex(5).upper()}"
 
@@ -124,7 +134,22 @@ class PaiementService:
             type_ecriture="INITIATION",
             montant_fcfa=montant_fcfa,
         )
-        if not is_cash:
+        if is_cash:
+            # Especes a la livraison : la commande est confirmee des maintenant (PIN de remise envoye,
+            # preparation possible, plus d'expiration a 15 min). Le paiement reste EN_ATTENTE jusqu'a
+            # l'encaissement par le livreur (encaisser_especes).
+            code_conf, _ = call_internal_service(
+                f"{settings.BOUTIQUE_INTERNAL_URL}/commandes/{id_commande}/payment-confirmed",
+                method="POST",
+                payload={"refTx": ref_tx, "modePaiement": "ESPECES"},
+                correlation_id=correlation_id,
+            )
+            if code_conf == 409:
+                raise ConflictProblem("Commande expirée ou annulée : paiement en espèces impossible.")
+            if code_conf != 200:
+                # Exception dans la transaction : le paiement n'est pas enregistre, le client peut reessayer.
+                raise ServiceUnavailableProblem("Confirmation de la commande impossible pour le moment, réessayez.")
+        else:
             adapter = get_adapter(op, mode=settings.PAYMENT_MODE)
             res = adapter.request_payment(reference_tx=ref_tx, montant_fcfa=montant_fcfa, phone=tel_payeur)
             if not res.success:

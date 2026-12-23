@@ -51,8 +51,14 @@ import { PhotoPickComponent } from '../../shared/photo-pick.component';
               <div class="field"><label>Stock</label><input type="number" [(ngModel)]="p.stock_disponible" /></div>
             </div>
             <div class="row wrap">
-              <button class="btn" type="button" (click)="save(p)">Enregistrer</button>
-              <button class="btn-danger" type="button" (click)="remove(p.id_produit)">Retirer</button>
+              @if (confirming() === p.id_produit) {
+                <span class="tiny">Retirer {{ p.nom }} de la carte ?</span>
+                <button class="btn-danger" type="button" (click)="remove(p)">Confirmer</button>
+                <button class="btn-ghost" type="button" (click)="confirming.set(null)">Annuler</button>
+              } @else {
+                <button class="btn" type="button" (click)="save(p)">Enregistrer</button>
+                <button class="btn-danger" type="button" (click)="confirming.set(p.id_produit)">Retirer</button>
+              }
             </div>
           </article>
         }
@@ -64,6 +70,7 @@ export class FournisseurProductsPage {
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
   readonly produits = signal<Produit[]>([]);
+  readonly confirming = signal<string | null>(null);
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
 
@@ -80,10 +87,24 @@ export class FournisseurProductsPage {
   }
 
   private async load(): Promise<void> {
-    this.produits.set((await this.api.produits(undefined, true)).data);
+    try {
+      this.produits.set((await this.api.produits(undefined, true)).data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger vos produits.'));
+    }
   }
 
   async save(p: Produit): Promise<void> {
+    const prix = Number(p.prix_fcfa);
+    const stock = Number(p.stock_disponible);
+    if (!Number.isFinite(prix) || prix <= 0) {
+      this.toast.error(`${p.nom} : indiquez un prix supérieur à 0 FCFA.`);
+      return;
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      this.toast.error(`${p.nom} : le stock doit être un nombre entier positif ou nul.`);
+      return;
+    }
     try {
       await this.api.sauverProduit({
         id_produit: p.id_produit,
@@ -93,19 +114,22 @@ export class FournisseurProductsPage {
         nom: p.nom,
         imageUrl: p.image_url,
       }, p.id_produit);
-      this.toast.show('Produit mis à jour.');
+      this.toast.success(`${p.nom} mis à jour.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, `${p.nom} n’a pas pu être enregistré.`));
+      if ((err as { status?: number }).status === 409) await this.load();
     }
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(p: Produit): Promise<void> {
+    this.confirming.set(null);
     try {
-      await this.api.retirerProduit(id);
+      await this.api.retirerProduit(p.id_produit);
+      this.toast.success(`${p.nom} retiré de la carte.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, `${p.nom} n’a pas pu être retiré.`));
     }
   }
 }

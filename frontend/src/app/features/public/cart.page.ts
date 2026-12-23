@@ -66,7 +66,7 @@ import { IconComponent } from '../../shared/icon.component';
                         <app-icon name="plus" [size]="16" />
                       </button>
                     </div>
-                    <button class="cart-remove" type="button" [disabled]="busy()" (click)="remove(ligne.id_ligne_panier)">
+                    <button class="cart-remove" type="button" [disabled]="busy()" (click)="remove(ligne.id_ligne_panier, ligne.nom_produit)">
                       <app-icon name="trash" [size]="16" />
                       Retirer
                     </button>
@@ -141,7 +141,7 @@ export class CartPage {
     } catch (err) {
       this.panier.set(null);
       this.menus.set([]);
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de charger votre panier.'));
     } finally {
       this.loading.set(false);
     }
@@ -149,23 +149,28 @@ export class CartPage {
 
   async change(ligne: Panier['lignes'][number], quantite: number): Promise<void> {
     if (this.busy()) return;
+    if (quantite < 1) {
+      await this.remove(ligne.id_ligne_panier, ligne.nom_produit);
+      return;
+    }
     this.busy.set(true);
     try {
       this.panier.set(await this.api.setQuantite(ligne, quantite));
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La quantité n’a pas pu être modifiée.'));
     } finally {
       this.busy.set(false);
     }
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, nom?: string): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     try {
       this.panier.set(await this.api.removeLigne(id));
+      this.toast.show(nom ? `${nom} retiré du panier.` : 'Plat retiré du panier.');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Le plat n’a pas pu être retiré.'));
     } finally {
       this.busy.set(false);
     }

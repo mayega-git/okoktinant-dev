@@ -145,11 +145,33 @@ git push origin v0.2.0
 
 ---
 
-## 7. Protection recommandée sur GitHub
+## 7. Protection des branches sur GitHub
 
-Dans **GitHub → Settings → Branches → Branch protection rules** :
-* Protéger **`master`** ET **`develop`** :
-  * **Require a pull request before merging** (1 approbation minimum + *Require review from Code Owners*).
-  * **Require status checks to pass before merging** (`infra-and-security-guard` + `Django Tests (...)`).
-  * **Require branches to be up to date before merging**.
-  * Désactiver les force-pushes et suppressions de branche.
+Dans **GitHub → Settings → Branches** (règle de branche ou *Ruleset*), protéger **`master`** et **`develop`** :
+
+| Réglage | Valeur |
+|---|---|
+| Exiger une pull request avant fusion | Oui. Approbations requises : **0** tant que le propriétaire est seul à fusionner (avec 1, nul ne pourrait approuver sa propre PR) |
+| Exiger que les contrôles de statut réussissent | Oui, avec la branche à jour avant fusion |
+| Contrôles obligatoires | `Garde secrets, Docker Compose et cohérence PlantUML`, `Django Tests (auth)`, `(boutique)`, `(paiement)`, `(livraison)`, `(notification)`, `Build frontend (Angular)` |
+| Ne pas rendre obligatoire | `mirror` (dépend d'un secret GitLab, peut échouer sans rapport avec le code) |
+| Poussées forcées et suppression de la branche | Interdites |
+| S'applique aussi aux administrateurs | Oui : c'est ce qui empêche les fusions directes dans `master` |
+
+Conséquences à connaître :
+
+* **Plus aucune fusion ni poussée directe dans `master`.** Toute livraison passe par une PR `develop` vers `master`, avec la CI verte.
+* Un jeton d'accès personnel GitHub ne peut pas modifier `.github/workflows/` sans la permission *Workflows* : un changement de CI se pousse avec ses propres identifiants.
+* Un contrôle ne peut être rendu obligatoire qu'après avoir tourné au moins une fois.
+
+Le 21/12/2026, avant cette protection, `feature/frontend` a été fusionnée trois fois directement dans `master` (une PR vers `master`, puis deux fusions sans PR). Rien n'a été cassé, mais la règle ci-dessus existe pour que cela ne se reproduise pas.
+
+## 8. Branches du frontend
+
+Le dossier `frontend/` est dans le même dépôt que le backend et suit les mêmes règles :
+
+1. Partir de `develop` à jour : `git fetch origin` puis `git checkout -b feature/frontend-<sujet> origin/develop`. La branche longue `feature/frontend` reste utilisable à condition de la remettre à jour avant chaque série de modifications (`git merge origin/develop`) ; un sujet = une branche est plus lisible.
+2. PR vers **`develop`** uniquement. Les contrôles `Build frontend (Angular)` et les tests Django doivent être verts.
+3. Un changement limité à `frontend/` ne redéploie que le frontend (plan Jenkins `frontend`). Voir `docs/DEPLOIEMENT.md`, section 10.6.
+4. Aucune clé d'application, aucun mot de passe ni jeton dans le dépôt. Le build utilise le marqueur `APP_KEY=__OKOK_APP_KEY__`, remplacé par le serveur. `API_BASE` reste `/api/v1` (chemin relatif).
+5. Si `package.json` change, committer aussi `package-lock.json` (npm 11.6.2, voir `packageManager`).

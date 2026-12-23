@@ -68,11 +68,20 @@ export class PhotoPickComponent {
     const file = input.files?.[0];
     input.value = '';
     if (!file || this.busy()) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      this.toast.error('Format non accepté : choisissez une image JPEG, PNG ou WebP.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      this.toast.error(`Image trop lourde (${(file.size / 1024 / 1024).toFixed(1)} Mo) : 4 Mo maximum.`);
+      return;
+    }
     this.busy.set(true);
     try {
       this.valueChange.emit(await this.api.televerserPhoto(file));
+      this.toast.success('Photo ajoutée. Pensez à enregistrer.');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La photo n’a pas pu être envoyée.'));
     } finally {
       this.busy.set(false);
     }

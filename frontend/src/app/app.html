@@ -1,5 +1,11 @@
 <app-demo-bar />
 <router-outlet />
-@if (toast.message(); as message) {
-  <div class="toast" role="status">{{ message }}</div>
+@if (toast.current(); as t) {
+  <div [class]="'toast toast-' + t.kind" [attr.role]="t.kind === 'error' ? 'alert' : 'status'">
+    <app-icon [name]="t.kind === 'success' ? 'check-circle' : t.kind === 'error' ? 'alert' : 'info'" [size]="18" />
+    <span>{{ t.text }}</span>
+    <button type="button" class="toast-close" aria-label="Fermer le message" (click)="toast.dismiss()">
+      <app-icon name="close" [size]="16" />
+    </button>
+  </div>
 }

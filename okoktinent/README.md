@@ -3,7 +3,7 @@
 Implémentation backend conforme au dossier d'architecture et MLD **`v4.2`** (`dossier_architecture_infra.pdf` / `.tex` : 86 endpoints avec diagrammes de séquence et d'activité, et chapitre Déploiement). Guide de déploiement pas à pas : [`docs/DEPLOIEMENT.md`](../docs/DEPLOIEMENT.md).
 
 > **Périmètre actuel :** socle Docker + PostgreSQL 16 (5 schémas isolés + 4 vues RO `ia_readonly` sans PII) + Redis 7 (broker `AOF`/`noeviction` + cache `allkeys-lru`) + Nginx API Gateway + **5 microservices Django/DRF** (`auth`, `boutique`, `paiement`, `livraison`, `notification`) + suites de tests unitaires/intégration locales.
-> Le frontend Angular 17+, le module IA (lecture seule uniquement sur les 4 vues RO) ainsi que le déploiement et les tests sur instance **EC2** sont exclus de cette étape.
+> **Déploiement :** l'application tourne sur AWS Elastic Beanstalk (instance unique, Docker Compose) avec un CI/CD Jenkins. Le frontend Angular (dossier `frontend/` à la racine du dépôt) est construit par Jenkins et servi par la passerelle Nginx à la racine du site, sur la même origine que l'API. Le module IA est un service externe qui lit uniquement les 4 vues RO. Voir [`docs/DEPLOIEMENT.md`](../docs/DEPLOIEMENT.md).
 
 > **Nouveau sur le projet (backend, tests, intégration ou frontend) ?** Lire d'abord [`HANDOVER_DEV.md`](../HANDOVER_DEV.md) : adresses du projet et de Jenkins, accès, procédure Git par microservice, déploiement, tests à écrire et actions à ne pas faire. Il ne contient aucun secret.
 
@@ -11,14 +11,16 @@ Implémentation backend conforme au dossier d'architecture et MLD **`v4.2`** (`d
 
 ```text
 okoktinent/
-├── docker-compose.yml               # Postgres 16, Redis Broker/Cache, 5 DRF, Celery worker, Nginx
+├── docker-compose.yml               # Postgres 16, Redis Broker/Cache, 5 DRF, Celery worker, Nginx (sert aussi le frontend)
+├── Jenkinsfile                      # Pipeline : plans auto, full, frontend, ou un microservice
+├── .platform/                       # Hooks Elastic Beanstalk (hooks, confighooks) : secrets, clés JWT, migrations
 ├── Makefile                         # Cibles keys, up, migrate, views, test-all, down
 ├── .env.example                     # Gabarit des variables locales (ne jamais commiter .env)
 ├── infra/
 │   ├── nginx/nginx.conf             # Routage /api/v1/*, blocage 403 /internal/*, rate limit, X-Correlation-ID
 │   ├── postgres/init.sql            # 5 schémas + 5 rôles exclusifs + rôle ia_readonly + schema_ia_ro
 │   ├── postgres/create_ia_views.sql # 4 vues PostgreSQL lecture seule sans PII pour ia_readonly
-│   └── scripts/gen_keys.sh          # Génération paire RSA 2048 locale (JWT RS256)
+│   └── scripts/                     # gen_keys.sh, classify_changes.sh (plan Jenkins), deploy_service.sh, deploy_frontend.sh
 ├── shared/okok_common/              # RFC 7807 problem+json, RS256JWTAuthentication, ADR-003 fail-closed/open, curseur, bus Redis, client /internal/*
 └── services/
     ├── auth/                        # schema_auth · Voir services/auth/README.md

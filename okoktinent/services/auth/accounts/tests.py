@@ -513,21 +513,31 @@ class SeedRandomTestAccountsTests(APITestCase):
 
 @override_settings(JWT_PRIVATE_KEY=_PRIV_PEM, JWT_PUBLIC_KEY=_PUB_PEM)
 class OtpEmailCopyTests(APITestCase):
-    """Un compte avec e-mail recoit aussi son code OTP par e-mail (canal EMAIL)."""
+    """Un compte avec e-mail recoit son code OTP par e-mail plutot que par SMS (EMAIL_AVANT_SMS)."""
 
     @staticmethod
     def _events(mock_pub):
         return [c.args[1] for c in mock_pub.call_args_list if c.args and c.args[0] == "events:notification"]
 
-    @patch("accounts.services.publish_domain_event")
-    def test_register_with_email_publishes_sms_and_email(self, mock_pub):
+    def _register_with_email(self, mock_pub):
         r = self.client.post(
             "/api/v1/auth/register",
             {"nom": "Ndi", "telephone": "+237690004001", "email": "ndi@example.com", "motDePasse": "SecretOkok123!", "confirmationMotDePasse": "SecretOkok123!"},
             format="json",
         )
         self.assertEqual(r.status_code, 201)
-        otp_events = [e for e in self._events(mock_pub) if e["code_evenement"] == "OTP_INSCRIPTION"]
+        return [e for e in self._events(mock_pub) if e["code_evenement"] == "OTP_INSCRIPTION"]
+
+    @patch.dict("os.environ", {"EMAIL_AVANT_SMS": "true"})
+    @patch("accounts.services.publish_domain_event")
+    def test_register_with_email_publishes_email_only(self, mock_pub):
+        otp_events = self._register_with_email(mock_pub)
+        self.assertEqual([(e["canal"], e["contact_destinataire"]) for e in otp_events], [("EMAIL", "ndi@example.com")])
+
+    @patch.dict("os.environ", {"EMAIL_AVANT_SMS": "false"})
+    @patch("accounts.services.publish_domain_event")
+    def test_register_with_email_sms_first_publishes_sms_and_email(self, mock_pub):
+        otp_events = self._register_with_email(mock_pub)
         self.assertEqual({(e["canal"], e["contact_destinataire"]) for e in otp_events}, {("SMS", "+237690004001"), ("EMAIL", "ndi@example.com")})
         self.assertEqual(otp_events[0]["variables"], otp_events[1]["variables"])  # meme code sur les deux canaux
 
@@ -539,3 +549,14 @@ class OtpEmailCopyTests(APITestCase):
             format="json",
         )
         self.assertEqual([e["canal"] for e in self._events(mock_pub) if e["code_evenement"] == "OTP_INSCRIPTION"], ["SMS"])
+
+    @patch.dict("os.environ", {"INTERNAL_SERVICE_TOKEN": "test_s2s_secret"})
+    def test_internal_user_detail_exposes_email_for_notification(self):
+        role = RoleActeur.objects.get_or_create(code_role="CLIENT", defaults={"libelle": "Client"})[0]
+        avec = CompteUtilisateur.objects.create(role=role, nom="Avec", telephone="+237690004010", email="avec@example.com", mot_de_passe_hache="x")
+        sans = CompteUtilisateur.objects.create(role=role, nom="Sans", telephone="+237690004011", mot_de_passe_hache="x")
+        for compte, attendu in ((avec, "avec@example.com"), (sans, "")):
+            r = self.client.get(f"/internal/users/{compte.id_utilisateur}", HTTP_X_INTERNAL_SERVICE_TOKEN="test_s2s_secret")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json()["email"], attendu)
+        self.assertEqual(self.client.get(f"/internal/users/{avec.id_utilisateur}").status_code, 403)

@@ -14,6 +14,7 @@ from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from okok_common.events import call_internal_service
 
 from .models import ModeleNotification, Notification, TentativeEnvoi
 
@@ -148,6 +149,27 @@ def _decode_variables(raw_vars: Any) -> dict[str, Any]:
     return {}
 
 
+def email_du_compte(id_utilisateur: str) -> str | None:
+    """Adresse e-mail du compte, lue chez Auth. None si le compte n'en a pas ou si Auth ne repond pas."""
+    code, data = call_internal_service(
+        f"{settings.AUTH_INTERNAL_URL}/users/{id_utilisateur}", method="GET", timeout_sec=1.5
+    )
+    if code != 200:
+        if code != 404:
+            logger.warning("Lecture de l'e-mail du compte impossible (HTTP %s), envoi par SMS.", code)
+        return None
+    email = str(data.get("email") or "").strip()
+    return email if email and is_valid_email(email) else None
+
+
+def _canal_effectif(canal: str, contact: str, id_user: str | None) -> tuple[str, str]:
+    """Un message prevu en SMS part par e-mail si le compte du destinataire a une adresse (EMAIL_AVANT_SMS)."""
+    if canal != "SMS" or not id_user or not getattr(settings, "EMAIL_AVANT_SMS", False):
+        return canal, contact
+    email = email_du_compte(str(id_user))
+    return ("EMAIL", email) if email else (canal, contact)
+
+
 def process_domain_event(event: dict[str, Any]) -> Notification | None:
     """Consume a business event idempotently using C-03 composite deduplication."""
     id_evt = str(event["id_evenement_source"])
@@ -157,6 +179,7 @@ def process_domain_event(event: dict[str, Any]) -> Notification | None:
     langue = str(event.get("langue", "fr")).lower()[:2]
     id_user = event.get("id_utilisateur_ref") or None
     variables = _decode_variables(event.get("variables"))
+    canal, contact = _canal_effectif(canal, contact, id_user)
 
     tpl, corps = get_or_seed_template(code_evt, langue, canal)
     if tpl is None:

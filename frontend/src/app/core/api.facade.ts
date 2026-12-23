@@ -13,6 +13,8 @@ import {
   Creneau,
   CursorPage,
   FournisseurDashboard,
+  IaContexte,
+  IaRecommandations,
   Incident,
   Livraison,
   LivreurMe,
@@ -26,6 +28,8 @@ import {
   UserProfile,
   UserRole,
   Zone,
+  Accompagnement,
+  Supplement,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -393,14 +397,45 @@ export class ApiFacade {
     return this.demoOr(() => this.demo.tableauFournisseur(), () => this.get('/fournisseur/tableau-de-bord'));
   }
 
-  optionsMenus(): Promise<{ accompagnements: unknown[]; supplements: unknown[] }> {
+  /** Renvoie true si le nouveau numéro doit être confirmé par un code. */
+  async majProfil(body: Record<string, unknown>): Promise<boolean> {
+    if (environment.demoMode) return false;
+    const r = await this.patch<{ statut?: string }>('/users/me', body);
+    return r?.statut === 'EN_ATTENTE_OTP';
+  }
+
+  nouveauCodeRemise(id: string): Promise<{ codeRemise: string }> {
+    if (environment.demoMode) return Promise.resolve({ codeRemise: '0000' });
+    return this.post(`/commandes/${id}/code-remise`, {});
+  }
+
+  optionsMenus(): Promise<{ accompagnements: Accompagnement[]; supplements: Supplement[] }> {
     if (environment.demoMode) {
       return Promise.resolve({
-        accompagnements: this.demo.menus[0]?.accompagnements ?? [],
-        supplements: this.demo.menus[0]?.supplements ?? [],
+        accompagnements: (this.demo.menus[0]?.accompagnements ?? []) as Accompagnement[],
+        supplements: (this.demo.menus[0]?.supplements ?? []) as Supplement[],
       });
     }
     return this.get('/menus/options');
+  }
+
+  iaRecommandations(body: {
+    contexte: IaContexte;
+    idProduit?: string;
+    preferences?: string;
+    allergenes?: string[];
+    langue?: 'fr' | 'en';
+    limite?: number;
+  }): Promise<IaRecommandations> {
+    if (environment.demoMode) {
+      const items = this.demo
+        .listProduits()
+        .data.filter((p) => p.statut_publication === 'PUBLIE')
+        .slice(0, body.limite ?? 3)
+        .map((p) => ({ idProduit: p.id_produit, type: 'produit' as const, motif: 'Souvent commandé au campus' }));
+      return Promise.resolve({ items, strategie: 'defaut' });
+    }
+    return this.post('/ia/recommendations', body);
   }
 
   private demoOr<T>(demoFn: () => T, liveFn: () => Promise<T>): Promise<T> {

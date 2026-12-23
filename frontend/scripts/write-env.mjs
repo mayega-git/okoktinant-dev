@@ -31,10 +31,7 @@ function readExistingAppKey() {
 loadDotEnv();
 
 const appKey = (process.env.APP_KEY || process.env.FRONTEND_APP_KEY || readExistingAppKey()).trim();
-const apiBase = (
-  process.env.API_BASE ||
-  (process.env.VERCEL ? '/api/v1' : 'https://13.61.200.36/api/v1')
-).trim();
+const apiBase = (process.env.API_BASE || '/api/v1').trim();
 
 if (!appKey) {
   console.error('APP_KEY manquante. Créez frontend/.env ou ajoutez APP_KEY dans les variables Vercel.');

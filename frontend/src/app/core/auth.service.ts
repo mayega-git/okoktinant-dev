@@ -9,6 +9,8 @@ const ACCESS = 'okok_access';
 const REFRESH = 'okok_refresh';
 const ROLE = 'okok_role';
 const CHANGE_MDP = 'okok_doit_changer_mdp';
+/** E-mail saisi à l'inscription, affiché sur la page OTP (sessionStorage, pas dans l'URL). */
+export const OTP_EMAIL_KEY = 'okok_otp_email';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -21,7 +23,8 @@ export class AuthService {
   readonly isLoggedIn = computed(() => !!this.tokens());
 
   constructor() {
-    if (this.tokens()) void this.loadProfile();
+    // authInterceptor injecte AuthService : la requête doit partir après la construction (sinon NG0200).
+    if (this.tokens()) queueMicrotask(() => void this.loadProfile());
   }
 
   accessToken(): string | null {
@@ -160,6 +163,10 @@ export class AuthService {
       role,
       doitChangerMdp: localStorage.getItem(CHANGE_MDP) === '1',
     };
+  }
+
+  reloadProfile(): Promise<void> {
+    return this.loadProfile();
   }
 
   private async loadProfile(): Promise<void> {

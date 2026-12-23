@@ -33,8 +33,16 @@ import { LabelPipe } from '../../shared/label.pipe';
                 <td>{{ fcfa(p.montant_fcfa) }}</td>
                 <td>{{ p.statut_paiement | label }}</td>
                 <td>
-                  @if (p.statut_paiement === 'PAYE') {
-                    <button class="btn-ghost btn" type="button" (click)="refund(p)">Rembourser</button>
+                  @if (confirming() === p.id_paiement) {
+                    <div class="stack">
+                      <input [(ngModel)]="motif" placeholder="Motif du remboursement" maxlength="255" />
+                      <div class="row wrap">
+                        <button class="btn-danger" type="button" [disabled]="busy()" (click)="refund(p)">Rembourser {{ fcfa(p.montant_fcfa) }}</button>
+                        <button class="btn-ghost btn" type="button" (click)="confirming.set(null)">Annuler</button>
+                      </div>
+                    </div>
+                  } @else if (p.statut_paiement === 'PAYE') {
+                    <button class="btn-ghost btn" type="button" (click)="askRefund(p)">Rembourser</button>
                   }
                 </td>
               </tr>
@@ -49,6 +57,9 @@ export class AdminPaymentsPage {
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
   readonly items = signal<Paiement[]>([]);
+  readonly busy = signal(false);
+  readonly confirming = signal<string | null>(null);
+  motif = '';
   readonly fcfa = fcfa;
 
   count(statut: string): number {
@@ -60,16 +71,34 @@ export class AdminPaymentsPage {
   }
 
   private async load(): Promise<void> {
-    this.items.set((await this.api.paiements()).data);
+    try {
+      this.items.set((await this.api.paiements()).data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger les paiements.'));
+    }
+  }
+
+  askRefund(p: Paiement): void {
+    this.motif = '';
+    this.confirming.set(p.id_paiement);
   }
 
   async refund(p: Paiement): Promise<void> {
+    const motif = this.motif.trim();
+    if (!motif) {
+      this.toast.error('Indiquez le motif du remboursement.');
+      return;
+    }
+    this.busy.set(true);
     try {
-      await this.api.rembourserPaiement(p.id_paiement, 'Remboursement admin');
-      this.toast.show('Remboursement demandé.');
+      await this.api.rembourserPaiement(p.id_paiement, motif);
+      this.toast.success(`Remboursement de ${fcfa(p.montant_fcfa)} demandé.`);
+      this.confirming.set(null);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Le remboursement n’a pas pu être demandé.'));
+    } finally {
+      this.busy.set(false);
     }
   }
 }

@@ -1,10 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgmMotionDirective, type Transition } from '@scripttype/ng-motion';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
+import { AuthTokens } from '../../core/models';
+import { cleanPhone, normalizePhone } from '../../core/phone';
 import { ToastService } from '../../core/toast.service';
 import { IconComponent } from '../../shared/icon.component';
 import { LogoComponent } from '../../shared/logo.component';
@@ -38,12 +40,13 @@ import { LogoComponent } from '../../shared/logo.component';
           <h2>Téléphone et mot de passe</h2>
           <div class="field">
             <label for="tel">Téléphone</label>
-            <input id="tel" name="tel" [(ngModel)]="telephone" placeholder="+2376…" autocomplete="tel" required />
+            <input #telInput id="tel" name="tel" [(ngModel)]="telephone" placeholder="+2376…" autocomplete="tel" inputmode="tel" required />
           </div>
           <div class="field">
             <label for="mdp">Mot de passe</label>
             <div class="auth-pass">
               <input
+                #mdpInput
                 id="mdp"
                 name="mdp"
                 [type]="showPass() ? 'text' : 'password'"
@@ -77,27 +80,60 @@ import { LogoComponent } from '../../shared/logo.component';
 export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   readonly demo = environment.demoMode;
   readonly busy = signal(false);
   readonly showPass = signal(false);
   readonly ease: Transition = { duration: 0.46, ease: [0.22, 1, 0.36, 1] };
+  @ViewChild('telInput') private telInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('mdpInput') private mdpInput?: ElementRef<HTMLInputElement>;
   telephone = environment.demoMode ? '+237690000111' : '';
   motDePasse = environment.demoMode ? 'Demo1234!' : '';
 
   async submit(): Promise<void> {
+    // Le remplissage automatique du navigateur ne met pas toujours ngModel à jour.
+    const typed = cleanPhone(this.telInput?.nativeElement.value || this.telephone);
+    const motDePasse = this.mdpInput?.nativeElement.value || this.motDePasse;
+    if (!typed || !motDePasse) {
+      this.toast.error(!typed ? 'Saisissez votre numéro de téléphone.' : 'Saisissez votre mot de passe.');
+      return;
+    }
     this.busy.set(true);
     try {
-      const tokens = await this.auth.login(this.telephone.trim(), this.motDePasse);
+      const tokens = await this.loginWithVariants(typed, motDePasse);
+      const prenom = this.auth.profile()?.prenom;
+      this.toast.success(prenom ? `Bienvenue, ${prenom}.` : 'Vous êtes connecté.');
       if (tokens.doitChangerMdp) {
         await this.router.navigateByUrl('/changer-mot-de-passe');
         return;
       }
-      await this.router.navigateByUrl(this.auth.homeForRole(tokens.role));
+      const retour = this.route.snapshot.queryParamMap.get('retour');
+      const safe = retour && retour.startsWith('/') && !retour.startsWith('//') && !retour.startsWith('/connexion') ? retour : null;
+      await this.router.navigateByUrl(safe || this.auth.homeForRole(tokens.role));
     } catch (err) {
-      this.toast.show(detailOf(err));
+      const detail = (err as { error?: { detail?: string } }).error?.detail || '';
+      if (/NON_ACTIVE/.test(detail)) {
+        const telephone = normalizePhone(typed);
+        await this.auth.resendOtp(telephone).catch(() => undefined);
+        this.toast.show('Votre compte n’est pas encore activé. Saisissez le code reçu par e-mail.');
+        await this.router.navigate(['/otp'], { queryParams: { telephone } });
+        return;
+      }
+      this.toast.error(detailOf(err));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Essaie le format international, puis le numéro tel que saisi (comptes créés sans +237). */
+  private async loginWithVariants(typed: string, motDePasse: string): Promise<AuthTokens> {
+    const normalized = normalizePhone(typed);
+    try {
+      return await this.auth.login(normalized, motDePasse);
+    } catch (err) {
+      if (normalized === typed || (err as { status?: number }).status !== 401) throw err;
+      return this.auth.login(typed, motDePasse);
     }
   }
 }

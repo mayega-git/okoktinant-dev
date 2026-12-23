@@ -69,17 +69,19 @@ export class FournisseurOrdersPage {
     try {
       this.commandes.set((await this.api.commandes()).data);
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Impossible de charger les commandes.'));
     }
   }
 
   async prep(id: string, statut: 'EN_PREPARATION' | 'PRETE'): Promise<void> {
+    const ref = this.commandes().find((c) => c.id_commande === id)?.reference || 'La commande';
     try {
       await this.api.preparerCommande(id, statut);
-      this.toast.show('Statut mis à jour.');
+      this.toast.success(statut === 'PRETE' ? `${ref} est prête : un livreur peut la prendre.` : `${ref} passe en préparation.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Le statut n’a pas pu être modifié.'));
+      if ((err as { status?: number }).status === 409) await this.load();
     }
   }
 }

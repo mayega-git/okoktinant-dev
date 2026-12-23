@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
 import { Produit } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -50,6 +52,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class AdminCatalogPage {
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly produits = signal<Produit[]>([]);
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
@@ -63,6 +66,9 @@ export class AdminCatalogPage {
   }
 
   constructor() {
-    void this.api.produits(undefined, true).then((page) => this.produits.set(page.data));
+    this.api
+      .produits(undefined, true)
+      .then((page) => this.produits.set(page.data))
+      .catch((err) => this.toast.error(detailOf(err, 'Impossible de charger le catalogue.')));
   }
 }

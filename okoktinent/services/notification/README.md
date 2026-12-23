@@ -60,7 +60,12 @@
 ---
 
 ## 2 bis. Canal e-mail (`EMAIL`)
-Tant qu'aucun fournisseur SMS réel n'est branché (`SMS_PROVIDER=CONSOLE`), l'e-mail est le seul canal qui atteint vraiment l'utilisateur. Le service `auth` envoie donc le code OTP et les identifiants provisoires **aussi par e-mail** quand le compte a une adresse.
+Tant qu'aucun fournisseur SMS réel n'est branché (`SMS_PROVIDER=CONSOLE`), l'e-mail est le seul canal qui atteint vraiment l'utilisateur. Avec `EMAIL_AVANT_SMS=true` (défaut), **un message prévu en SMS part par e-mail quand le compte du destinataire a une adresse**, et par SMS sinon :
+
+* **Auth** (code OTP, identifiants provisoires) : l'adresse du compte est connue, l'événement part directement sur le canal `EMAIL`.
+* **Boutique et Livraison** (commande enregistrée, code de remise, livreur assigné, livraison terminée ou annulée) : Notification lit l'adresse du compte (`id_utilisateur_ref`) sur la route interne `GET {AUTH_INTERNAL_URL}/users/{id}`. Un visiteur sans compte, un compte sans e-mail ou un service Auth injoignable gardent le SMS.
+
+`EMAIL_AVANT_SMS=false` (une fois un fournisseur SMS payé) remet le SMS en canal principal ; Auth envoie alors le SMS et une copie par e-mail, comme avant. La variable est lue par `auth` et par `notif-worker` ; elle n'est pas encore passée par `docker-compose.yml` (valeur par défaut `true`) : pour la régler, l'ajouter au bloc `x-django-env`.
 
 | Variable | Valeur | Rôle |
 |---|---|---|
@@ -78,7 +83,8 @@ Ces variables se règlent dans la console Elastic Beanstalk (Configuration > Upd
 * Limite Gmail : environ 500 e-mails par jour, ce qui suffit pour la preuve de concept.
 
 ## 3. Catalogue des codes d'événements gérés (FR & EN)
-* **Auth** : `OTP_INSCRIPTION` (`SMS` + `EMAIL`), `OTP_CHANGEMENT_NUMERO` (`SMS` + `EMAIL`), `COMPTE_ACTIVE` (`IN_APP`), `IDENTIFIANTS_STAFF` (`SMS` + `EMAIL`), `STATUT_COMPTE` (`IN_APP`). La copie `EMAIL` part seulement si le compte a une adresse e-mail.
+* **Auth** : `OTP_INSCRIPTION` (`EMAIL` ou `SMS`), `OTP_CHANGEMENT_NUMERO` (`EMAIL` ou `SMS`), `COMPTE_ACTIVE` (`IN_APP`), `IDENTIFIANTS_STAFF` (`EMAIL` ou `SMS`), `STATUT_COMPTE` (`IN_APP`).
+* Tout événement `SMS` ci-dessous part par `EMAIL` si le compte a une adresse (voir 2 bis).
 * **Boutique** : `COMMANDE_CREEE` (`SMS`), `COMMANDE_CONFIRMEE` (`SMS` avec `{pin}`), `ALERTE_STOCK_BAS` (`IN_APP`).
 * **Paiement** : `PAIEMENT_RECU` (`IN_APP`), `PAIEMENT_ECHOUE` (`IN_APP`), `REMBOURSEMENT_EFFECTUE` (`IN_APP`), `REMBOURSEMENT_MANUEL` (`IN_APP`).
 * **Livraison** : `COURSE_ASSIGNEE` (`SMS`), `LIVRAISON_TERMINEE` (`SMS`), `INCIDENT_LIVRAISON` (`IN_APP`), `LIVRAISON_ANNULEE` (`SMS`).

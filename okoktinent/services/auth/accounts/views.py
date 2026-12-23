@@ -458,14 +458,14 @@ class UserDetailView(APIView):
 
 
 class InternalUserDetailView(APIView):
-    """Route interne permettant à Boutique de préremplir nom/téléphone/adresse d'un client connecté."""
+    """Route interne : Boutique y lit nom/téléphone/adresse d'un client, Notification son e-mail."""
 
     authentication_classes = []
     permission_classes = [IsInternalService]
 
     @safe_extend_schema(
         summary='Récupérer un client (appel interne)',
-        description="Usage interne entre services : retourne nom, téléphone et adresse d'un client pour préremplir une commande.",
+        description="Usage interne entre services : retourne nom, téléphone, e-mail et adresse d'un compte (préremplissage d'une commande, choix du canal e-mail ou SMS par Notification).",
         responses={200: OpenApiTypes.OBJECT},
         tags=[T_ADM],
     )
@@ -480,6 +480,7 @@ class InternalUserDetailView(APIView):
                 "nom": user.nom,
                 "prenom": user.prenom,
                 "telephone": user.telephone,
+                "email": user.email or "",
                 "adresse": user.adresse,
                 "statut_compte": user.statut_compte,
             },

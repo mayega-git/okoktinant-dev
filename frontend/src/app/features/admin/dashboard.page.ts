@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
 import { Avis, Commande, Livraison, Produit } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -72,6 +74,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class AdminDashboardPage {
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly commandes = signal<Commande[]>([]);
   readonly livraisons = signal<Livraison[]>([]);
   readonly bas = signal<Produit[]>([]);
@@ -87,11 +90,13 @@ export class AdminDashboardPage {
   }
 
   private async load(): Promise<void> {
-    const [dash, livraisons, avis] = await Promise.all([
-      this.api.tableauAdmin(),
-      this.api.livraisons(),
-      this.api.avis(),
-    ]);
+    let dash, livraisons, avis;
+    try {
+      [dash, livraisons, avis] = await Promise.all([this.api.tableauAdmin(), this.api.livraisons(), this.api.avis()]);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger le tableau de bord.'));
+      return;
+    }
     this.commandes.set(dash.dernieres_commandes);
     this.bas.set(dash.produits_stock_bas);
     this.caJour.set(Number(dash.chiffre_affaires_jour_fcfa));

@@ -167,7 +167,7 @@ export class CatalogPage {
       const page = await this.api.produits(this.cat() || undefined);
       this.produits.set(page.data);
     } catch (err) {
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de charger la carte.'));
     } finally {
       this.loading.set(false);
     }

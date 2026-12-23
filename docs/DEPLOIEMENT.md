@@ -553,10 +553,10 @@ Limite connue à retenir : le déploiement ciblé modifie le dossier `/var/app/c
 
 ### 10.4 Procédure d'un développeur
 
-1. Créer une branche depuis `develop` : `feature/<module>-<sujet>`.
+1. Créer une branche depuis `develop` : `feature/<module>-<sujet>` (frontend : `feature/frontend-<sujet>`).
 2. Coder, lancer les tests (`make test-all`) et le contrôle du contrat d'API (`make openapi-check`).
 3. Ouvrir une demande de fusion vers `develop`.
-4. Une fois validée, `develop` est fusionnée dans `master` : c'est cette fusion qui déclenche le webhook. Les règles de branches sont décrites dans `CONTRIBUTING_GIT.md`.
+4. Une fois validée, `develop` est fusionnée dans `master` par une PR `develop` vers `master` (la protection de `master` interdit toute fusion directe) : c'est cette fusion qui déclenche le webhook. Les règles de branches sont décrites dans `CONTRIBUTING_GIT.md`.
 5. Suivre le build dans Jenkins : la ligne « Plan de déploiement » indique ce qui sera fait.
 
 ### 10.5 Vérifier après un déploiement
@@ -582,7 +582,7 @@ Points à retenir :
 
 | Sujet | Règle |
 |-------|-------|
-| Prérequis Jenkins | Node 20 ou plus installé sur l'EC2 Jenkins |
+| Prérequis Jenkins | Node 22 (Angular 21 exige `^20.19.0`, `^22.12.0` ou plus ; une 20 plus ancienne échoue) installé sur l'EC2 Jenkins. Sur Amazon Linux 2023 : `sudo dnf search nodejs` puis `sudo dnf install -y nodejs22`, sinon le dépôt NodeSource (`https://rpm.nodesource.com/setup_22.x`). Vérifier avec `node -v` |
 | Le dossier survit aux déploiements | Il est hors de `/var/app/current`. Un déploiement complet ne l'efface pas |
 | Premier déploiement | Le dossier est vide tant que le frontend n'a pas été publié : `/` répond 404, l'API et `/healthz` fonctionnent |
 | Rotation de la clé d'application | Mettre à jour `/opt/okoktinent-secrets/front_key.txt`, puis relancer un build avec `SERVICE=frontend` |
@@ -590,6 +590,8 @@ Points à retenir :
 | Retour arrière | Relancer un build de l'ancien commit avec `SERVICE=frontend` (une seule version est conservée sur le serveur) |
 | Version publiée | `/opt/okoktinent-frontend/VERSION` contient le commit |
 | Contrôle des demandes de fusion | Le travail « Build frontend (Angular) » de la CI GitHub reconstruit l'application à chaque push |
+| Droits IAM de Jenkins | Déjà couverts par le rôle `jenkins-ec2-deploy-role` : accès S3, Elastic Beanstalk et `ssm:SendCommand`. Aucun ajout nécessaire |
+| Fusion `develop` vers `master` sans changement de `frontend/` | Le plan est `full` sans `frontend` : le frontend n'est pas republié. Pour le republier : build Jenkins avec `SERVICE=frontend` |
 
 ---
 
@@ -655,6 +657,28 @@ Cette procédure n'a pas été exécutée sur l'environnement de production au m
 
 Deux instances EC2 en marche (application et Jenkins) plus du stockage : arrêter Jenkins entre deux livraisons réduit la facture mais suspend la livraison automatique. Surveillez la facture dans AWS Billing et créez une alerte budgétaire.
 
+### 11.8 Modifier les variables d'environnement dans la console EB
+
+Elastic Beanstalk génère le `.env` à partir des variables de la console puis redémarre les conteneurs. Ce que fait le projet pour que les secrets générés (mots de passe PostgreSQL, `APP_KEY_PEPPER`, clé d'amorçage, clés JWT) survivent :
+
+1. Une copie durable vit dans `/opt/okoktinent-secrets/` : `env`, `jwt_private.pem`, `jwt_public.pem`, `console_keys` (noms des variables de la console), plus `front_key.txt` et `ia_key.txt` (clés d'application). Le dossier est en mode 700, les fichiers en 600.
+2. `.platform/hooks/predeploy/` (déploiement d'application) et `.platform/confighooks/predeploy/` (changement de configuration) reconstruisent le `.env` depuis cette copie, puis appliquent les variables de la console, qui gardent la priorité. Le hook de configuration restaure aussi les clés JWT.
+3. `.platform/confighooks/postdeploy/` réaligne les mots de passe des rôles PostgreSQL.
+
+Règles : saisir toutes les variables, appliquer une seule fois, attendre `Ready`. Ne pas modifier `APP_KEY_PEPPER` ni `BOOTSTRAP_APP_KEY` (cela invaliderait toutes les clés d'application). Test fait en production le 21/12/2026 : ajout puis retrait d'une variable, secrets et clés conservés.
+
+### 11.9 Comptes de test
+
+Les commandes se lancent à la main par Session Manager (`sudo -i`, puis `cd /var/app/current` dans le nouveau shell) :
+
+| Besoin | Commande |
+|---|---|
+| 3 comptes fixes (CLIENT `+237699000001`, FOURNISSEUR `+237699000002`, LIVREUR `+237699000003`) | `docker compose exec -T -e SEED_TEST_PASSWORD='<mot de passe>' auth python manage.py seed_test_accounts` ; `--reset-passwords` pour réinitialiser |
+| N comptes aléatoires (plage `+2376991XXXXXX`, 1 à 50) | `docker compose exec -T -e SEED_TEST_PASSWORD='<mot de passe>' auth python manage.py seed_random_test_accounts --count 10` ; `--role CLIENT` (répétable) pour limiter les rôles |
+| Supprimer les comptes aléatoires | `... seed_random_test_accounts --purge` (les 3 comptes fixes ne sont pas touchés) |
+
+Sans `SEED_TEST_PASSWORD`, un mot de passe aléatoire est généré par compte et affiché une seule fois. Il n'y a pas de compte administrateur de test : l'administrateur est créé par `seed_admin`. Un compte créé par ces scripts n'a pas d'adresse e-mail et ne reçoit donc pas d'OTP par mail.
+
 ---
 
 ## 12. Incidents rencontrés et remèdes
@@ -672,6 +696,12 @@ Ces incidents sont réellement arrivés pendant le déploiement initial. Ils ser
 | Un service est `unhealthy` juste après un déploiement ; la vue plante à l'import | Erreur de syntaxe Python (étoile en trop devant un appel) dans `auth/views.py` | Corrigé. Réflexe : reproduire en local et lire `docker logs current-<service>-1` |
 | Après un changement de configuration EB, l'application ne répond plus | Le dossier de travail `/var/app/staging` est incohérent | Lancer un déploiement complet (`SERVICE=full`) |
 | Après une modification des variables d'environnement dans la console EB, erreurs 500 et `password authentication failed for user "svc_..."` | EB régénère le `.env` à partir des seules variables de la console et redémarre les conteneurs. Les hooks `.platform/hooks/` ne tournent pas pour un changement de configuration : les secrets générés (mots de passe PostgreSQL, `APP_KEY_PEPPER`, clé bootstrap) disparaissaient du `.env` | Les hooks `.platform/confighooks/predeploy/01_restore_env.sh` (restaure le `.env` depuis `/opt/okoktinent-secrets/env` puis applique les variables de la console) et `postdeploy/01_sync_db_roles.sh` (réaligne les rôles PostgreSQL) couvrent ce cas. Sans eux : restaurer le `.env` depuis la copie durable, `ALTER ROLE` des 5 rôles `svc_*`, puis `docker compose up -d --force-recreate` |
+| Login en 500 : `Clé privée JWT RS256 absente` (après une mise à jour de configuration EB) | `infra/keys/` est recréé vide : la clé privée JWT n'existe plus dans le conteneur | Le hook `confighooks/predeploy/01_restore_env.sh` recopie `jwt_private.pem` et `jwt_public.pem` depuis `/opt/okoktinent-secrets`. Sans lui : copier les deux fichiers dans `/var/app/current/infra/keys/` puis recréer les services |
+| 500 sur toute l'API alors que les conteneurs sont sains, juste après une recréation | `nginx` garde les anciennes adresses IP des conteneurs | `docker compose restart nginx` |
+| Une variable supprimée de la console EB réapparaît dans le `.env` | Elle avait été recopiée dans la copie durable | Corrigé : les noms des variables de la console sont mémorisés dans `/opt/okoktinent-secrets/console_keys` et une variable retirée de la console est retirée du `.env`. Au tout premier passage rien n'est supprimé |
+| `Temporary failure in name resolution` sur `smtp.gmail.com` (aucun e-mail OTP) | `backend_net` et `data_net` sont `internal: true` : les conteneurs n'avaient aucune sortie Internet | Réseau `egress_net` (non interne) rattaché à `notification`, `notif-worker` et `boutique` dans `docker-compose.yml`. Aucun port n'est publié par ces services |
+| L'inscription réussit mais aucun e-mail OTP n'arrive, alors que le SMTP fonctionne | Le compte a été créé sans champ `email` : seul l'événement SMS (simulé) est publié | Le frontend doit envoyer `email` à l'inscription |
+| `POST https://<site-vercel>/api/v1/auth/login` répond 405 | L'ancien déploiement Vercel n'avait pas de fonction pour `/api/v1`, donc le site s'appelait lui-même | Le frontend contient maintenant la fonction proxy `frontend/api`. L'application servie par la passerelle (`https://<IP_APP>/`) appelle l'API en chemin relatif, sans proxy |
 | Build Jenkins en échec : « Unable to find okoktinent/Jenkinsfile » | « Lightweight checkout » activé | Le décocher (section 9.4) |
 | Le build ne déploie rien alors qu'un service a changé | Pas de build réussi précédent, comparaison avec `HEAD~1` | Relancer avec `SERVICE=<nom>` ou `full` |
 | Un déploiement complet recrée tous les conteneurs alors qu'un seul service a changé | Le plan était `full` (fichier hors `services/` modifié) | Normal. Pour éviter cela, ne modifier qu'un dossier `services/<nom>/` par commit |
@@ -689,6 +719,8 @@ Définies par défaut dans `.ebextensions/02_beanstalk_settings.config` et compl
 `DJANGO_ENV`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `NGINX_HOST_PORT`, `NGINX_HTTPS_PORT`, `HTTPS_ENABLED`, `TLS_MODE`, `CORS_ALLOW_ORIGIN`, `APP_KEY_REQUIRED_ON_LOGIN`, `PAYMENT_MODE`, `SMS_PROVIDER`, `SMS_SENDER_ID`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_HOST`, `POSTGRES_PORT`, `SEED_ADMIN_TELEPHONE`, `SEED_ADMIN_NOM`.
 
 Générées au premier déploiement (secrets) : `POSTGRES_PASSWORD`, `SVC_AUTH_DB_PASS`, `SVC_BOUTIQUE_DB_PASS`, `SVC_PAIEMENT_DB_PASS`, `SVC_LIVRAISON_DB_PASS`, `SVC_NOTIFICATION_DB_PASS`, `IA_READONLY_DB_PASS`, `REDIS_BROKER_PASSWORD`, `REDIS_CACHE_PASSWORD`, `DJANGO_SECRET_KEY_AUTH`, `DJANGO_SECRET_KEY_BOUTIQUE`, `DJANGO_SECRET_KEY_PAIEMENT`, `DJANGO_SECRET_KEY_LIVRAISON`, `DJANGO_SECRET_KEY_NOTIFICATION`, `INTERNAL_SERVICE_TOKEN`, `MOMO_WEBHOOK_SECRET`, `OM_WEBHOOK_SECRET`, `SANDBOX_WEBHOOK_SECRET`, `APP_KEY_PEPPER`, `BOOTSTRAP_APP_KEY`, `SEED_ADMIN_PASSWORD`.
+
+Saisies par le propriétaire dans la console EB (jamais dans Git) : `EMAIL_PROVIDER`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `AI_SERVICE_TOKEN`, `IA_CATALOGUE_TOKEN`, `OKOK_IA_BASE_URL`. Une valeur contenant des espaces est acceptée (le `.env` la met entre apostrophes).
 
 Valeurs de production à connaître : `SMS_PROVIDER=CONSOLE` (les SMS ne sont pas réellement envoyés, ils sont écrits dans les journaux), `PAYMENT_MODE=SANDBOX` (aucun vrai paiement), `CORS_ALLOW_ORIGIN=*` (à restreindre à l'origine du frontend dès qu'elle est connue). Ces trois points sont à traiter avant une mise en service réelle.
 

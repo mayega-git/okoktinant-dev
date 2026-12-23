@@ -11,9 +11,9 @@
 | Méthode | Chemin | Accès / Rôles | Description | Codes HTTP |
 |---|---|---|---|---|
 | `GET` | `/api/v1/paiements` | `ADMIN` | Lister tous les paiements (`?statut=&operateur=&cursor=&limit=20`) | `200`, `403` |
-| `POST` | `/api/v1/paiements` | Public (`Visiteur` / `CLIENT`) | Initier paiement (`Idempotency-Key` UUID requis) | `201` (Espèces), `202` (MoMo/OM/Sandbox), `403`, `404`, `409`, `422` |
+| `POST` | `/api/v1/paiements` | Public (`Visiteur` / `CLIENT`) | Initier paiement (`Idempotency-Key` UUID requis) | `201` (Espèces), `202` (MoMo/OM/Sandbox), `403`, `404`, `409`, `422`, `503` |
 | `GET` | `/api/v1/paiements/{id}` | `CLIENT` (owner), `ADMIN`, ou `Visiteur` (`?telephone=+2376...`) | Consulter le statut exact d'une transaction | `200`, `403`, `404` |
-| `POST` | `/api/v1/paiements/{id}/encaisser-especes` | `LIVREUR`, `ADMIN` | Confirmer l'encaissement espèces à la remise (notifie Boutique) | `200`, `403`, `404`, `409` |
+| `POST` | `/api/v1/paiements/{id}/encaisser-especes` | `LIVREUR`, `ADMIN` | Confirmer l'encaissement espèces à la remise (la commande est déjà confirmée depuis le choix des espèces) | `200`, `403`, `404`, `409` |
 | `POST` | `/api/v1/paiements/{id}/rembourser` | `ADMIN` | Déclencher un remboursement total ou partiel | `200` (effectué), `202` (manuel), `403`, `404`, `409`, `422` |
 | `POST` | `/api/v1/webhooks/momo` | Passrelle MTN MoMo (HMAC) | Callback asynchrone MTN Mobile Money | `200`, `401`, `404`, `409`, `422` |
 | `POST` | `/api/v1/webhooks/om` | Passerelle Orange Money (HMAC) | Callback asynchrone Orange Money | `200`, `401`, `404`, `409`, `422` |
@@ -40,7 +40,7 @@
 
 **Réponse :**
 * `202 Accepted` pour `MTN_MOMO` / `ORANGE_MONEY` / `SANDBOX` (`statut_paiement: "EN_ATTENTE"`, `reference_operateur` fournie).
-* `201 Created` pour `ESPECES` (`mode_paiement: "ESPECES_LIVRAISON"`, `statut_paiement: "EN_ATTENTE"` jusqu'à encaissement par le livreur).
+* `201 Created` pour `ESPECES` (`mode_paiement: "ESPECES_LIVRAISON"`, `statut_paiement: "EN_ATTENTE"` jusqu'à encaissement par le livreur). La commande passe aussitôt `CONFIRMEE` : le client reçoit son code de remise, le fournisseur peut préparer et la commande n'expire plus. Si la commande est annulée avant l'encaissement, le paiement passe `ECHOUE` et ne peut plus être encaissé. `503` si Boutique est injoignable (rien n'est enregistré, réessayer).
 
 ```json
 {
@@ -60,7 +60,7 @@
 
 ### `POST /api/v1/paiements/{id}/encaisser-especes`
 * **Rôles** : `LIVREUR` ou `ADMIN` (pas de corps JSON requis).
-* **Effet** : passe `statut_paiement` à `"PAYE"`, enregistre l'écriture comptable et déclenche la confirmation dans `boutique` (génération du PIN de remise).
+* **Effet** : passe `statut_paiement` à `"PAYE"`, enregistre l'écriture comptable et notifie le client. Le PIN de remise a déjà été envoyé au choix des espèces.
 
 ### `POST /api/v1/paiements/{id}/rembourser`
 **Body JSON :**

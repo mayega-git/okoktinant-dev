@@ -240,7 +240,7 @@ class LivraisonService:
     def record_gps(*, liv: Livraison, id_utilisateur_livreur: str, lat: Decimal, lon: Decimal, correlation_id: str = "") -> PositionGps:
         if not (Decimal("-90") <= lat <= Decimal("90")) or not (Decimal("-180") <= lon <= Decimal("180")):
             raise UnprocessableProblem("Coordonnées GPS hors bornes (latitude [-90,90], longitude [-180,180]).")
-        locked = Livraison.objects.select_for_update().select_related("livreur").get(id_livraison=liv.id_livraison)
+        locked = Livraison.objects.select_for_update(of=("self",)).select_related("livreur").get(id_livraison=liv.id_livraison)
         if not locked.livreur or str(locked.livreur.id_utilisateur_ref) != str(id_utilisateur_livreur):
             raise ForbiddenProblem("Course non assignée à ce livreur.")
         if locked.statut_livraison not in ("ASSIGNEE", "EN_COURS"):
@@ -358,7 +358,7 @@ class LivraisonService:
     def cancel_delivery(*, id_livraison: str, actor_id: str, actor_role: str, motif: str, correlation_id: str = "") -> Livraison:
         if not motif.strip():
             raise UnprocessableProblem("Motif d'annulation requis (UC-18).")
-        liv = Livraison.objects.select_for_update().select_related("livreur").filter(id_livraison=id_livraison).first()
+        liv = Livraison.objects.select_for_update(of=("self",)).select_related("livreur").filter(id_livraison=id_livraison).first()
         if not liv:
             raise NotFoundProblem("Livraison introuvable.")
         if actor_role.upper() != "ADMIN":

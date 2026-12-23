@@ -64,6 +64,11 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").replace(" ", "")
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM") or f"OkokTinent <{EMAIL_HOST_USER or 'no-reply@okoktinent.local'}>"
 
+# Tant qu'aucun fournisseur SMS n'est paye, un message prevu en SMS part par e-mail quand le compte
+# du destinataire a une adresse. Mettre EMAIL_AVANT_SMS=false une fois le SMS branche.
+EMAIL_AVANT_SMS = os.environ.get("EMAIL_AVANT_SMS", "true").lower() == "true"
+AUTH_INTERNAL_URL = os.environ.get("AUTH_INTERNAL_URL", "http://auth:8000/internal")
+
 OKOK_REDIS_BROKER = build_redis_client("REDIS_BROKER_URL")
 OKOK_REDIS_CACHE = build_redis_client("REDIS_CACHE_URL")
 LOGGING = build_logging_config()

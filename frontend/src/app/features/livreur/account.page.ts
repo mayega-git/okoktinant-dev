@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { detailOf } from '../../core/errors';
 import { LivreurMe } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
+import { ProfileFormComponent } from '../../shared/profile-form.component';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
 import { fcfa } from '../../core/money';
@@ -12,7 +13,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
   selector: 'app-livreur-account-page',
-  imports: [RouterLink, IconComponent, LabelPipe],
+  imports: [RouterLink, IconComponent, LabelPipe, ProfileFormComponent],
   template: `
     <main class="page account-page">
       <div class="page-head">
@@ -76,6 +77,9 @@ import { LabelPipe } from '../../shared/label.pipe';
           }
         </section>
       </div>
+      @if (auth.profile()) {
+        <app-profile-form />
+      }
     </main>
   `,
 })
@@ -103,12 +107,17 @@ export class LivreurAccountPage {
   }
 
   private async load(): Promise<void> {
-    const [hist, me] = await Promise.all([this.api.historiqueCourses(), this.api.livreurMe()]);
-    this.hist.set(hist);
-    this.me.set(me);
+    try {
+      const [hist, me] = await Promise.all([this.api.historiqueCourses(), this.api.livreurMe()]);
+      this.hist.set(hist);
+      this.me.set(me);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger votre profil livreur.'));
+    }
     try {
       this.ouvertes.set((await this.api.coursesDisponibles()).data);
     } catch {
+      // Un livreur indisponible ne voit pas les courses ouvertes : la liste reste vide.
       this.ouvertes.set([]);
     }
   }
@@ -117,13 +126,16 @@ export class LivreurAccountPage {
     const current = this.me()?.disponibilite ?? true;
     try {
       this.me.set(await this.api.setDisponibilite(!current));
+      this.toast.success(!current ? 'Vous êtes disponible : les nouvelles courses vous sont proposées.' : 'Vous êtes indisponible : aucune nouvelle course ne vous sera proposée.');
+      if (!current) await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err));
     }
   }
 
   async logout(): Promise<void> {
     await this.auth.logout();
+    this.toast.show('Vous êtes déconnecté.');
     await this.router.navigateByUrl('/connexion');
   }
 }

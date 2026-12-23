@@ -32,7 +32,15 @@ import { LabelPipe } from '../../shared/label.pipe';
                 <p>{{ a.commentaire }}</p>
               </div>
             </div>
-            <button class="btn-danger" type="button" (click)="remove(a)">Supprimer</button>
+            @if (confirming() === a.id_avis) {
+              <div class="row wrap">
+                <span class="tiny">Supprimer définitivement ?</span>
+                <button class="btn-danger" type="button" [disabled]="busy()" (click)="remove(a)">Confirmer</button>
+                <button class="btn-ghost" type="button" (click)="confirming.set(null)">Annuler</button>
+              </div>
+            } @else {
+              <button class="btn-danger" type="button" (click)="confirming.set(a.id_avis)">Supprimer</button>
+            }
           </article>
         }
       </div>
@@ -44,6 +52,8 @@ export class AdminReviewsPage {
   private readonly toast = inject(ToastService);
   readonly avis = signal<Avis[]>([]);
   readonly produits = signal<Produit[]>([]);
+  readonly confirming = signal<string | null>(null);
+  readonly busy = signal(false);
 
   moyenne(): string {
     if (!this.avis().length) return '—';
@@ -67,17 +77,26 @@ export class AdminReviewsPage {
   }
 
   private async load(): Promise<void> {
-    const [avis, produits] = await Promise.all([this.api.avis(), this.api.produits()]);
-    this.avis.set(avis);
-    this.produits.set(produits.data);
+    try {
+      const [avis, produits] = await Promise.all([this.api.avis(), this.api.produits()]);
+      this.avis.set(avis);
+      this.produits.set(produits.data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger les avis.'));
+    }
   }
 
   async remove(a: Avis): Promise<void> {
+    this.busy.set(true);
     try {
       await this.api.supprimerAvis(a.produit, a.id_avis);
+      this.confirming.set(null);
+      this.toast.success(`Avis de ${a.auteur_nom || a.auteur || 'ce client'} supprimé.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'L’avis n’a pas pu être supprimé.'));
+    } finally {
+      this.busy.set(false);
     }
   }
 }

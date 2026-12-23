@@ -4,12 +4,13 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { I18nService } from '../core/i18n.service';
+import { AssistantComponent } from '../shared/assistant.component';
 import { IconComponent } from '../shared/icon.component';
 import { LogoComponent } from '../shared/logo.component';
 
 @Component({
   selector: 'app-public-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent, IconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent, IconComponent, AssistantComponent],
   template: `
     <div class="app-shell">
       @if (!isBare()) {
@@ -29,6 +30,9 @@ import { LogoComponent } from '../shared/logo.component';
         </header>
       }
       <router-outlet />
+      @if (showAssistant()) {
+        <app-assistant />
+      }
       <nav class="bottom-nav">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><app-icon name="house" /> Accueil</a>
         <a routerLink="/catalogue" routerLinkActive="active"><app-icon name="food" /> Menu</a>
@@ -58,5 +62,10 @@ export class PublicLayout {
   isBare(): boolean {
     const path = this.url();
     return path === '/' || path === '/connexion' || path === '/inscription' || path === '/otp';
+  }
+
+  showAssistant(): boolean {
+    const path = this.url();
+    return !['/connexion', '/inscription', '/otp', '/paiement'].some((p) => path === p || path.startsWith(`${p}/`));
   }
 }

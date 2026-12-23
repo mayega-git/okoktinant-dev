@@ -2,6 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
 import { Commande } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -58,11 +60,19 @@ import { LabelPipe } from '../../shared/label.pipe';
 export class AdminOrderDetailPage {
   private readonly api = inject(ApiFacade);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
   readonly commande = signal<Commande | null>(null);
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
 
   constructor() {
-    void this.api.commande(this.route.snapshot.paramMap.get('id') || '').then((c) => this.commande.set(c));
+    this.api
+      .commande(this.route.snapshot.paramMap.get('id') || '')
+      .then((c) => this.commande.set(c))
+      .catch((err) =>
+        this.toast.error(
+          (err as { status?: number }).status === 404 ? 'Commande introuvable.' : detailOf(err, 'Impossible de charger la commande.'),
+        ),
+      );
   }
 }

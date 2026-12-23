@@ -91,6 +91,8 @@ services:
       POSTGRES_USER: svc_auth
       POSTGRES_PASSWORD: ${SVC_AUTH_DB_PASS:-CHANGE_ME_AUTH_PASS}
       DB_SCHEMA: schema_auth
+      # Doit etre le point de montage du volume media, sinon les images sont perdues.
+      MEDIA_ROOT: /app/media
       JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:-}
       JWT_PRIVATE_KEY_FILE: /run/secrets_dev/jwt_private.pem
       APP_KEY_PEPPER: ${APP_KEY_PEPPER:-}
@@ -125,6 +127,8 @@ services:
       POSTGRES_USER: svc_boutique
       POSTGRES_PASSWORD: ${SVC_BOUTIQUE_DB_PASS:-CHANGE_ME_BOUTIQUE_PASS}
       DB_SCHEMA: schema_boutique
+      # Doit etre le point de montage du volume media, sinon les images sont perdues.
+      MEDIA_ROOT: /app/media
       LIVRAISON_INTERNAL_URL: http://livraison:8000/internal
       PAIEMENT_INTERNAL_URL: http://paiement:8000/internal
       OKOK_IA_BASE_URL: ${OKOK_IA_BASE_URL:-https://okok-ia-kjab.onrender.com}

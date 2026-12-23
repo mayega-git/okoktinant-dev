@@ -15,6 +15,8 @@ Dernière mise à jour de l'état décrit : 20/12/2026.
 | Application déployée (IP fixe, Elastic IP) | `https://13.61.200.36` |
 | Swagger unifié (5 microservices) | `https://13.61.200.36/docs` |
 | Santé de la passerelle | `https://13.61.200.36/healthz` |
+| Application web (frontend Angular servi par la passerelle) | `https://13.61.200.36/` |
+| Frontend hébergé sur Vercel (transitoire, appelle l'API à travers une fonction proxy) | `https://okoktinent.vercel.app` |
 | Préfixe de l'API | `/api/v1` |
 | Nom DNS Elastic Beanstalk (équivalent) | `okoktinent-prod.eba-95vbhifd.eu-north-1.elasticbeanstalk.com` |
 | Jenkins | `http://16.192.16.233:8080` |
@@ -68,7 +70,8 @@ Documentation détaillée : `docs/DEPLOIEMENT.md` (déploiement AWS et Jenkins r
 
 ### 4.1 Ce qu'il faut savoir
 
-* Une seule URL de base : `https://13.61.200.36/api/v1` (ou `https://localhost:8443/api/v1` si le backend tourne en local, voir `okoktinent/FRONTEND_GUIDE.md`).
+* L'application web est servie par la passerelle à la racine (`https://13.61.200.36/`), sur la même origine que l'API : la base d'API de production est donc le chemin relatif `/api/v1`, sans CORS. Le certificat est auto-signé : l'accepter une fois dans le navigateur.
+* Une seule URL de base pour l'API : `https://13.61.200.36/api/v1` (ou `https://localhost:8443/api/v1` si le backend tourne en local, voir `okoktinent/FRONTEND_GUIDE.md`).
 * **Chaque requête** vers `/api/v1/*` doit porter l'en-tête `X-App-Key: <clé>`, y compris le login et l'inscription. Sans clé : réponse `401`.
 * Les routes protégées demandent en plus `Authorization: Bearer <accessToken>`.
 * Les erreurs suivent le format RFC 7807 (`application/problem+json` : `type`, `title`, `status`, `detail`).
@@ -89,13 +92,13 @@ Documentation détaillée : `docs/DEPLOIEMENT.md` (déploiement AWS et Jenkins r
 * **Codes OTP** : `SMS_PROVIDER=CONSOLE`. Aucun SMS n'est envoyé. Les codes sont écrits dans les journaux du service. Pour un test d'inscription, demander le code au développeur backend ou au propriétaire.
 * **Paiements** : `PAYMENT_MODE=SANDBOX`. Aucun argent réel ne circule, les opérateurs Mobile Money sont simulés.
 * Les données de production sont des données de test. Elles peuvent être réinitialisées sans préavis.
-* Le frontend n'a pas à déclencher de déploiement : une correction backend se demande au développeur backend.
+* Le frontend ne déclenche pas lui-même de déploiement : il pousse sa branche, ouvre une PR vers `develop`, puis le propriétaire fusionne `develop` dans `master`. Un changement limité à `frontend/` ne redéploie que le frontend (voir `docs/DEPLOIEMENT.md`, section 10.6). Une correction backend se demande au développeur backend.
 
 ### 4.4 À ne pas faire (frontend)
 
-* Ne jamais mettre la clé `X-App-Key` en dur dans le dépôt Git. L'injecter via la configuration d'environnement Angular propre à chaque environnement, hors dépôt.
+* Ne jamais mettre la clé `X-App-Key` en dur dans le dépôt Git. Le build de production utilise le marqueur `APP_KEY=__OKOK_APP_KEY__`, remplacé sur le serveur par la vraie clé au déploiement. L'injecter via la configuration d'environnement Angular propre à chaque environnement, hors dépôt.
 * Ne pas appeler `/internal/*` ni les ports internes.
-* Ne pas désactiver la vérification TLS globalement dans le code de l'application. L'exception de certificat se fait dans le navigateur, uniquement en développement.
+* Ne pas désactiver la vérification TLS globalement dans le code de l'application. Exception connue : la fonction proxy `frontend/api/_proxy.js` (Vercel) accepte le certificat auto-signé du serveur (`rejectUnauthorized: false`) ; à retirer dès qu'un certificat de confiance existe. L'exception de certificat se fait dans le navigateur, uniquement en développement.
 * Ne pas analyser les messages d'erreur comme du texte libre : se baser sur `status` et `detail`.
 
 ---
@@ -198,7 +201,7 @@ git rebase origin/develop          # branche locale non partagée : rebase
 git merge origin/develop           # merge, jamais de réécriture d'historique publié
 ```
 
-* `master` n'avance que par fusion de `develop` (release). Ne jamais fusionner une branche feature directement dans `master`.
+* `master` n'avance que par une PR `develop` vers `master` (release). Depuis le 21/12/2026 la protection de `master` est activée : PR obligatoire, CI verte, fusion directe refusée (voir `CONTRIBUTING_GIT.md`, section 7). Ne jamais fusionner une branche feature directement dans `master`.
 * Si `develop` a avancé après votre branche : refaire le rebase ou le merge, relancer `make test-all`, puis pousser.
 * Conflit de numéro de migration Django sur un même service après un merge : `python manage.py makemigrations --merge` (voir `CONTRIBUTING_GIT.md`, règle 6.3).
 * Après la fusion d'une release, recaler la copie locale : `git checkout master && git pull --ff-only origin master`.
@@ -303,13 +306,17 @@ Jenkins :
 
 ---
 
-## 10. Reste à faire (état au 20/12/2026)
+## 10. Reste à faire (état au 21/12/2026)
 
 * Étape de tests (et idéalement de smoke) dans le `Jenkinsfile`.
 * Écrire les tests listés en 5.4 (couverture faible : 23 tests pour 5 services).
 * Nom de domaine et vrai certificat TLS, puis restriction de CORS à l'origine du frontend.
 * Fournisseur SMS réel (aujourd'hui `CONSOLE`) et opérateurs de paiement réels (aujourd'hui `SANDBOX`).
 * Fermer au public le port 22 de l'instance applicative (aujourd'hui ouvert à tous).
+* Remplacer la clé d'amorçage `BOOTSTRAP_APP_KEY` du serveur, tronquée à 38 caractères et inutilisable (401) ; utiliser en attendant la clé du frontend ou créer des clés avec `POST /api/v1/admin/app-keys`.
+* Sauvegardes PostgreSQL : aucune n'est en place.
+* Vérifier Node 22 et le premier déroulement réel des étapes frontend du pipeline Jenkins.
+* Tester un envoi de mail OTP de bout en bout depuis le frontend (le compte doit être inscrit avec le champ `email`).
 * Revoir les droits du compte Jenkins frontend existant (il peut modifier le job et gérer des identifiants).
 * Les vues de `boutique`, `livraison` et `paiement` lisent encore `request.data` à la main : les serializers d'entrée servent aujourd'hui à la documentation Swagger, pas à la validation. Les contrôles de contrat vérifient la présence d'un corps de requête et d'un résumé, pas la justesse des exemples.
 

@@ -200,11 +200,19 @@ export class ProductPage {
 
   bumpQty(delta: number): void {
     const stock = this.produit()?.stock_disponible ?? 1;
+    if (delta > 0 && this.qty() >= stock) {
+      this.toast.show(stock > 1 ? `Il ne reste que ${stock} portions de ce plat.` : 'Il ne reste qu’une portion de ce plat.');
+      return;
+    }
     this.qty.set(Math.max(1, Math.min(stock, this.qty() + delta)));
   }
 
   bumpSupp(supplement: Supplement, delta: number): void {
     const current = this.suppQty()[supplement.id_supplement] || 0;
+    if (delta > 0 && current >= supplement.qte_max_par_plat) {
+      this.toast.show(`${supplement.nom} : ${supplement.qte_max_par_plat} maximum par plat.`);
+      return;
+    }
     const next = Math.max(0, Math.min(supplement.qte_max_par_plat, current + delta));
     this.suppQty.set({ ...this.suppQty(), [supplement.id_supplement]: next });
   }
@@ -226,7 +234,11 @@ export class ProductPage {
       this.summary.set(avis.summary);
     } catch (err) {
       this.produit.set(null);
-      this.error.set(detailOf(err));
+      this.error.set(
+        (err as { status?: number }).status === 404
+          ? 'Ce plat est introuvable : il a peut-être été retiré de la carte.'
+          : detailOf(err, 'Impossible de charger ce plat.'),
+      );
     } finally {
       this.loading.set(false);
     }
@@ -234,7 +246,11 @@ export class ProductPage {
 
   async add(): Promise<void> {
     const produit = this.produit();
-    if (!produit || !this.canAdd()) return;
+    if (!produit) return;
+    if (!this.canAdd()) {
+      this.toast.error(this.soldOut() ? 'Ce plat est épuisé pour le moment.' : `Quantité trop élevée : ${produit.stock_disponible} disponible(s).`);
+      return;
+    }
     this.busy.set(true);
     try {
       const supplements = Object.entries(this.suppQty())
@@ -246,10 +262,10 @@ export class ProductPage {
         idAccomp: this.accomp() || undefined,
         supplements,
       });
-      this.toast.show('Ajouté au panier');
+      this.toast.success(`${produit.nom} ajouté au panier.`);
       await this.router.navigateByUrl('/panier');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Le plat n’a pas pu être ajouté au panier.'));
     } finally {
       this.busy.set(false);
     }

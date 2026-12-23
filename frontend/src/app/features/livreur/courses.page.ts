@@ -69,18 +69,21 @@ export class CoursesPage {
     try {
       this.courses.set((await this.api.coursesDisponibles()).data);
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Impossible de charger les courses disponibles.'));
     } finally {
       this.loading.set(false);
     }
   }
 
   async accept(id: string): Promise<void> {
+    const ref = this.courses().find((c) => c.id_livraison === id)?.reference_commande;
     try {
       await this.api.accepterCourse(id);
+      this.toast.success(ref ? `Course ${ref} acceptée.` : 'Course acceptée.');
       await this.router.navigateByUrl('/livreur/course');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La course n’a pas pu être acceptée.'));
+      if ((err as { status?: number }).status === 409) await this.load();
     }
   }
 }

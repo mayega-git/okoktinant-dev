@@ -2,6 +2,7 @@ import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
+import { labelOf } from '../../core/labels';
 import { fcfa } from '../../core/money';
 import { Incident, Livraison } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
@@ -128,17 +129,22 @@ export class AdminDeliveriesPage implements OnDestroy {
         this.comments[inc.id_incident] = this.comments[inc.id_incident] ?? inc.commentaire_admin ?? '';
       }
     } catch (err) {
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de charger les livraisons.'));
     }
   }
 
   async decide(inc: Incident): Promise<void> {
+    const decision = this.decisions[inc.id_incident];
+    if (!decision) {
+      this.toast.error('Choisissez une décision pour cet incident.');
+      return;
+    }
     try {
-      await this.api.deciderIncident(inc.id_incident, this.decisions[inc.id_incident], this.comments[inc.id_incident]);
-      this.toast.show('Décision enregistrée.');
+      await this.api.deciderIncident(inc.id_incident, decision, (this.comments[inc.id_incident] || '').trim());
+      this.toast.success(`Décision « ${labelOf(decision).toLowerCase()} » enregistrée.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La décision n’a pas pu être enregistrée.'));
     }
   }
 }

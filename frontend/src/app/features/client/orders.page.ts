@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Commande } from '../../core/models';
+import { cleanPhone, isValidPhone, normalizePhone } from '../../core/phone';
 import { ToastService } from '../../core/toast.service';
 import { LabelPipe } from '../../shared/label.pipe';
 
@@ -94,15 +95,34 @@ export class OrdersPage {
   }
 
   async lookup(): Promise<void> {
+    const reference = this.reference.trim().toUpperCase();
+    const telephone = normalizePhone(this.telephone);
+    if (!reference) {
+      this.toast.error('Indiquez la référence de la commande (ex. OKK-…).');
+      return;
+    }
+    if (!isValidPhone(telephone)) {
+      this.toast.error('Indiquez le téléphone utilisé pour la commande. Exemple : 690 00 01 11.');
+      return;
+    }
     this.busy.set(true);
     try {
-      const cmd = await this.api.suiviCommande(this.reference, this.telephone);
+      const typed = cleanPhone(this.telephone);
+      const cmd = await this.api.suiviCommande(reference, telephone).catch((err) => {
+        if (typed === telephone) throw err;
+        return this.api.suiviCommande(reference, typed);
+      });
       sessionStorage.setItem('okok_last_commande', cmd.id_commande);
-      sessionStorage.setItem('okok_last_tel', this.telephone);
+      sessionStorage.setItem('okok_last_tel', telephone);
       sessionStorage.setItem('okok_last_ref', cmd.reference);
       await this.router.navigate(['/commandes', cmd.id_commande]);
     } catch (err) {
-      this.toast.show(detailOf(err));
+      const status = (err as { status?: number }).status;
+      this.toast.error(
+        status === 404 || status === 403
+          ? 'Aucune commande ne correspond à cette référence et à ce numéro.'
+          : detailOf(err, 'La recherche de commande a échoué.'),
+      );
     } finally {
       this.busy.set(false);
     }
@@ -112,7 +132,7 @@ export class OrdersPage {
     try {
       this.commandes.set((await this.api.commandes()).data);
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Impossible de charger vos commandes.'));
     } finally {
       this.loading.set(false);
     }
