@@ -77,6 +77,10 @@ const LABELS: Record<string, string> = {
   SANS_SUITE: 'Sans suite',
 };
 
+export function hasLabel(value: string): boolean {
+  return value in LABELS;
+}
+
 export function labelOf(value: string | null | undefined): string {
   if (!value) return '—';
   if (LABELS[value]) return LABELS[value];

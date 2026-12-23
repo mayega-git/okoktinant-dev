@@ -145,7 +145,7 @@ import { SectionWaveComponent } from '../../shared/section-wave.component';
               [whileHover]="hoverBtn"
               [whileTap]="tapPress"
               [transition]="spring"
-            >Commander</a>
+            >Commander un plat</a>
           </div>
           <a
             routerLink="/catalogue"
@@ -154,7 +154,7 @@ import { SectionWaveComponent } from '../../shared/section-wave.component';
             [whileHover]="hoverBtn"
             [whileTap]="tapPress"
             [transition]="spring"
-          >Commander</a>
+          >Commander un plat</a>
         </div>
       </header>
 
@@ -782,7 +782,7 @@ export class HomePage implements AfterViewInit {
       this.produits.set([]);
       this.promos.set([]);
       this.zones.set([]);
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de charger le menu du jour.'));
     } finally {
       this.loading.set(false);
     }

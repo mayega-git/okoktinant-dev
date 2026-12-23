@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
+import { ToastService } from '../core/toast.service';
 import { IconComponent } from '../shared/icon.component';
 import { LogoComponent } from '../shared/logo.component';
 
@@ -43,6 +44,8 @@ import { LogoComponent } from '../shared/logo.component';
 })
 export class DeskLayout {
   readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   links() {
     if (this.auth.role() === 'FOURNISSEUR') {
@@ -72,6 +75,7 @@ export class DeskLayout {
 
   async logout(): Promise<void> {
     await this.auth.logout();
-    location.href = '/';
+    this.toast.show('Vous êtes déconnecté.');
+    await this.router.navigateByUrl('/');
   }
 }

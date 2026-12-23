@@ -1,5 +1,6 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { Livraison } from '../../core/models';
@@ -70,6 +71,7 @@ export class ActiveCoursePage implements OnDestroy {
   readonly course = signal<Livraison | null>(null);
   readonly ouvertes = signal<Livraison[]>([]);
   private gps?: ReturnType<typeof setInterval>;
+  private gpsWarned = false;
 
   constructor() {
     void this.load();
@@ -81,8 +83,19 @@ export class ActiveCoursePage implements OnDestroy {
   }
 
   private async load(): Promise<void> {
-    this.course.set(await this.api.courseActive());
-    if (!this.course()) this.ouvertes.set((await this.api.coursesDisponibles()).data);
+    try {
+      this.course.set(await this.api.courseActive());
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger votre course.'));
+      return;
+    }
+    if (!this.course()) {
+      try {
+        this.ouvertes.set((await this.api.coursesDisponibles()).data);
+      } catch {
+        this.ouvertes.set([]);
+      }
+    }
   }
 
   async start(): Promise<void> {
@@ -90,19 +103,57 @@ export class ActiveCoursePage implements OnDestroy {
     if (!c) return;
     try {
       await this.api.demarrerCourse(c.id_livraison);
+      this.toast.success('Tournée démarrée. Le client suit votre position.');
       await this.load();
+      void this.ping();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La tournée n’a pas pu démarrer.'));
     }
+  }
+
+  private position(): Promise<GeolocationPosition> {
+    return new Promise((resolve, reject) => {
+      if (!('geolocation' in navigator)) {
+        reject(new Error('unsupported'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+    });
   }
 
   private async ping(): Promise<void> {
     const c = this.course();
     if (!c || c.statut_livraison !== 'EN_COURS') return;
+    let lat: number;
+    let lon: number;
     try {
-      await this.api.envoyerPosition(c.id_livraison, 3.8667, 11.5167);
-    } catch {
-      /* le prochain cycle réessaie */
+      const pos = await this.position();
+      lat = pos.coords.latitude;
+      lon = pos.coords.longitude;
+    } catch (err) {
+      if (environment.demoMode) {
+        await this.api.envoyerPosition(c.id_livraison, 3.8667, 11.5167).catch(() => undefined);
+        return;
+      }
+      if (!this.gpsWarned) {
+        this.gpsWarned = true;
+        const denied = (err as GeolocationPositionError).code === 1;
+        this.toast.error(
+          denied
+            ? 'Position GPS refusée : autorisez la localisation dans le navigateur pour que le client vous suive.'
+            : 'Position GPS indisponible. Vérifiez que la localisation est activée.',
+        );
+      }
+      return;
+    }
+    try {
+      await this.api.envoyerPosition(c.id_livraison, lat, lon);
+      this.gpsWarned = false;
+    } catch (err) {
+      if (!this.gpsWarned) {
+        this.gpsWarned = true;
+        this.toast.error(detailOf(err, 'Votre position n’a pas pu être envoyée.'));
+      }
     }
   }
 }

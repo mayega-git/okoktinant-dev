@@ -2,6 +2,7 @@ import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
+import { labelOf } from '../../core/labels';
 import { SuiviLivraison } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { MapComponent } from '../../shared/map.component';
@@ -48,6 +49,7 @@ export class TrackPage implements OnDestroy {
   readonly lat = signal(3.8667);
   readonly lon = signal(11.5167);
   private timer?: ReturnType<typeof setInterval>;
+  private failed = false;
 
   constructor() {
     void this.load();
@@ -67,13 +69,29 @@ export class TrackPage implements OnDestroy {
       } catch {
         suivi = await this.api.suivi(id);
       }
+      this.announce(suivi);
       this.suivi.set(suivi);
+      this.failed = false;
       if (suivi.position) {
         this.lat.set(Number(suivi.position.lat));
         this.lon.set(Number(suivi.position.lon));
       }
     } catch (err) {
-      this.toast.show(detailOf(err));
+      // Rechargé toutes les 30 s : on ne prévient qu'une fois tant que l'erreur dure.
+      if (!this.failed) this.toast.error(detailOf(err, 'Le suivi n’a pas pu être mis à jour.'));
+      this.failed = true;
     }
+  }
+
+  private announce(next: SuiviLivraison): void {
+    const prev = this.suivi();
+    const before = prev?.statut_livraison || prev?.statut_commande;
+    const now = next.statut_livraison || next.statut_commande;
+    if (!prev || !now || before === now) return;
+    if (now === 'EN_COURS' || now === 'EN_LIVRAISON') this.toast.show('Votre livreur est en route.');
+    else if (now === 'LIVREE') this.toast.success('Commande livrée. Bon appétit !');
+    else if (now === 'INCIDENT') this.toast.error('Un incident est signalé sur la livraison. L’équipe okok vous recontacte.');
+    else if (now === 'ANNULEE') this.toast.error('La livraison a été annulée.');
+    else this.toast.show(`Nouveau statut : ${labelOf(now).toLowerCase()}.`);
   }
 }

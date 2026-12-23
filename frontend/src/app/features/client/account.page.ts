@@ -4,7 +4,7 @@ import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
-import { I18nService } from '../../core/i18n.service';
+import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
 import { Commande, Creneau, NotificationItem, Zone } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
@@ -92,7 +92,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
         <div class="tiles">
           <a class="tile" routerLink="/commandes"><app-icon name="list" /><strong>Mes commandes</strong><span>{{ commandes().length }} enregistrée(s)</span></a>
-          <a class="tile" routerLink="/catalogue"><app-icon name="food" /><strong>Commander</strong><span>Menu campus</span></a>
+          <a class="tile" routerLink="/catalogue"><app-icon name="food" /><strong>Passer commande</strong><span>Menu campus</span></a>
           <a class="tile" routerLink="/panier"><app-icon name="bag" /><strong>Panier</strong><span>Reprendre la commande</span></a>
           <a class="tile" routerLink="/changer-mot-de-passe"><app-icon name="user" /><strong>Mot de passe</strong><span>Sécurité du compte</span></a>
         </div>
@@ -136,9 +136,6 @@ import { LabelPipe } from '../../shared/label.pipe';
                   <span>{{ n.est_lue ? 'Lue' : 'Non lue' }} · {{ n.date_creation.slice(0, 16).replace('T', ' ') }}</span>
                 </button>
               }
-              <div class="actions" style="margin-top:14px">
-                <button class="btn-ghost" type="button" (click)="toggleLang()">{{ i18n.lang() === 'fr' ? 'English' : 'Français' }}</button>
-              </div>
             </section>
           </div>
         </div>
@@ -148,9 +145,9 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class AccountPage {
   readonly auth = inject(AuthService);
-  readonly i18n = inject(I18nService);
   private readonly api = inject(ApiFacade);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   readonly notifs = signal<NotificationItem[]>([]);
   readonly commandes = signal<Commande[]>([]);
   readonly zones = signal<Zone[]>([]);
@@ -169,7 +166,7 @@ export class AccountPage {
       await this.loadCampus();
       if (this.auth.isLoggedIn()) await this.load();
     } catch (err) {
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de charger votre compte.'));
     }
   }
 
@@ -197,10 +194,6 @@ export class AccountPage {
     return this.creneaux()[0]?.places_restantes ?? 0;
   }
 
-  toggleLang(): void {
-    this.i18n.setLang(this.i18n.lang() === 'fr' ? 'en' : 'fr');
-  }
-
   private async loadCampus(): Promise<void> {
     const [zones, creneaux] = await Promise.all([this.api.zones(), this.api.creneaux()]);
     this.zones.set(zones.data);
@@ -214,12 +207,18 @@ export class AccountPage {
   }
 
   async read(n: NotificationItem): Promise<void> {
-    await this.api.lireNotification(n.id_notification);
-    await this.load();
+    if (n.est_lue) return;
+    try {
+      await this.api.lireNotification(n.id_notification);
+      await this.load();
+    } catch (err) {
+      this.toast.error(detailOf(err, 'La notification n’a pas pu être marquée comme lue.'));
+    }
   }
 
   async logout(): Promise<void> {
     await this.auth.logout();
+    this.toast.show('Vous êtes déconnecté.');
     await this.router.navigateByUrl('/');
   }
 }

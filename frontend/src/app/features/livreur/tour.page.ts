@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { Livraison } from '../../core/models';
 import { MapComponent } from '../../shared/map.component';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -46,6 +48,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class TourPage {
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly course = signal<Livraison | null>(null);
   readonly tournee = signal<Livraison[]>([]);
 
@@ -54,8 +57,12 @@ export class TourPage {
   }
 
   private async load(): Promise<void> {
-    const [course, tournee] = await Promise.all([this.api.courseActive(), this.api.tournee()]);
-    this.course.set(course);
-    this.tournee.set(tournee.data);
+    try {
+      const [course, tournee] = await Promise.all([this.api.courseActive(), this.api.tournee()]);
+      this.course.set(course);
+      this.tournee.set(tournee.data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger la tournée.'));
+    }
   }
 }

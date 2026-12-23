@@ -77,9 +77,13 @@ export class AdminReviewsPage {
   }
 
   private async load(): Promise<void> {
-    const [avis, produits] = await Promise.all([this.api.avis(), this.api.produits()]);
-    this.avis.set(avis);
-    this.produits.set(produits.data);
+    try {
+      const [avis, produits] = await Promise.all([this.api.avis(), this.api.produits()]);
+      this.avis.set(avis);
+      this.produits.set(produits.data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger les avis.'));
+    }
   }
 
   async remove(a: Avis): Promise<void> {
@@ -87,10 +91,10 @@ export class AdminReviewsPage {
     try {
       await this.api.supprimerAvis(a.produit, a.id_avis);
       this.confirming.set(null);
-      this.toast.show('Avis supprimé.');
+      this.toast.success(`Avis de ${a.auteur_nom || a.auteur || 'ce client'} supprimé.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'L’avis n’a pas pu être supprimé.'));
     } finally {
       this.busy.set(false);
     }

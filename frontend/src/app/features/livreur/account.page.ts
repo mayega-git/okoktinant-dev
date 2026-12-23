@@ -103,12 +103,17 @@ export class LivreurAccountPage {
   }
 
   private async load(): Promise<void> {
-    const [hist, me] = await Promise.all([this.api.historiqueCourses(), this.api.livreurMe()]);
-    this.hist.set(hist);
-    this.me.set(me);
+    try {
+      const [hist, me] = await Promise.all([this.api.historiqueCourses(), this.api.livreurMe()]);
+      this.hist.set(hist);
+      this.me.set(me);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger votre profil livreur.'));
+    }
     try {
       this.ouvertes.set((await this.api.coursesDisponibles()).data);
     } catch {
+      // Un livreur indisponible ne voit pas les courses ouvertes : la liste reste vide.
       this.ouvertes.set([]);
     }
   }
@@ -117,13 +122,16 @@ export class LivreurAccountPage {
     const current = this.me()?.disponibilite ?? true;
     try {
       this.me.set(await this.api.setDisponibilite(!current));
+      this.toast.success(!current ? 'Vous êtes disponible : les nouvelles courses vous sont proposées.' : 'Vous êtes indisponible : aucune nouvelle course ne vous sera proposée.');
+      if (!current) await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err));
     }
   }
 
   async logout(): Promise<void> {
     await this.auth.logout();
+    this.toast.show('Vous êtes déconnecté.');
     await this.router.navigateByUrl('/connexion');
   }
 }

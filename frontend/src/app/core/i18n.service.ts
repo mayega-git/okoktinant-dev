@@ -56,7 +56,12 @@ const DICT: Record<Lang, Record<string, string>> = {
 
 @Injectable({ providedIn: 'root' })
 export class I18nService {
-  readonly lang = signal<Lang>((localStorage.getItem('okok_lang') as Lang) || 'fr');
+  // Interface en français ; la traduction est laissée au navigateur.
+  readonly lang = signal<Lang>('fr');
+
+  constructor() {
+    localStorage.removeItem('okok_lang');
+  }
 
   t(key: string): string {
     return DICT[this.lang()][key] ?? DICT.fr[key] ?? key;

@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
-import { I18nService } from '../../core/i18n.service';
 import { Creneau, Zone } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -15,19 +14,12 @@ import { LabelPipe } from '../../shared/label.pipe';
       <div class="page-head">
         <p class="kicker">Campus</p>
         <h1>Paramètres</h1>
-        <p class="muted">Langue, zones de livraison et créneaux mardi / jeudi.</p>
+        <p class="muted">Zones de livraison et créneaux mardi / jeudi.</p>
       </div>
       <div class="grid-3" style="margin-bottom:16px">
         <article class="card kpi"><span class="kpi-label">Zones</span><strong>{{ zones().length }}</strong></article>
         <article class="card kpi"><span class="kpi-label">Créneaux</span><strong>{{ creneaux().length }}</strong></article>
         <article class="card kpi"><span class="kpi-label">Places restantes</span><strong>{{ places() }}</strong></article>
-      </div>
-      <div class="card between" style="margin-bottom:16px">
-        <div>
-          <strong>Langue de l’interface</strong>
-          <p class="tiny">Français par défaut, anglais disponible.</p>
-        </div>
-        <button class="btn-ghost btn" type="button" (click)="toggle()">{{ i18n.lang() === 'fr' ? 'English' : 'Français' }}</button>
       </div>
       <div class="split-desk">
         <section class="card stack">
@@ -64,7 +56,6 @@ import { LabelPipe } from '../../shared/label.pipe';
   `,
 })
 export class AdminSettingsPage {
-  readonly i18n = inject(I18nService);
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
   readonly zones = signal<Zone[]>([]);
@@ -85,12 +76,35 @@ export class AdminSettingsPage {
   }
 
   private async load(): Promise<void> {
-    const [z, c] = await Promise.all([this.api.zones(true), this.api.creneaux(true)]);
-    this.zones.set(z.data);
-    this.creneaux.set(c.data);
+    try {
+      const [z, c] = await Promise.all([this.api.zones(true), this.api.creneaux(true)]);
+      this.zones.set(z.data);
+      this.creneaux.set(c.data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger les paramètres.'));
+    }
   }
 
   async saveZone(zone: Zone): Promise<void> {
+    if (!zone.nom_zone?.trim()) {
+      this.toast.error('Le nom de la zone est obligatoire.');
+      return;
+    }
+    const tarif = Number(zone.tarif_fcfa);
+    const duree = Number(zone.duree_max_min);
+    const arrets = Number(zone.max_arrets_autorises);
+    if (!Number.isFinite(tarif) || tarif < 0) {
+      this.toast.error(`${zone.nom_zone} : le tarif doit être un montant positif ou nul.`);
+      return;
+    }
+    if (!Number.isInteger(duree) || duree < 1) {
+      this.toast.error(`${zone.nom_zone} : la durée maximale doit être d’au moins 1 minute.`);
+      return;
+    }
+    if (!Number.isInteger(arrets) || arrets < 1) {
+      this.toast.error(`${zone.nom_zone} : il faut au moins 1 arrêt autorisé.`);
+      return;
+    }
     try {
       await this.api.sauverZone(zone.id_zone, {
         nomZone: zone.nom_zone,
@@ -99,14 +113,10 @@ export class AdminSettingsPage {
         maxArrets: Number(zone.max_arrets_autorises),
         active: zone.active,
       });
-      this.toast.show('Zone mise à jour.');
+      this.toast.success(`Zone ${zone.nom_zone} mise à jour${zone.active ? '' : ' (désactivée)'}.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, `La zone ${zone.nom_zone} n’a pas pu être enregistrée.`));
     }
-  }
-
-  toggle(): void {
-    this.i18n.setLang(this.i18n.lang() === 'fr' ? 'en' : 'fr');
   }
 }

@@ -74,6 +74,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 export class AdminSalesPage {
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
+  readonly busy = signal(false);
   readonly produits = signal<Produit[]>([]);
   readonly commandes = signal<Commande[]>([]);
   readonly fcfa = fcfa;
@@ -95,26 +96,57 @@ export class AdminSalesPage {
   }
 
   private async load(): Promise<void> {
-    const [produits, commandes] = await Promise.all([this.api.produits(), this.api.commandes()]);
-    this.produits.set(produits.data);
-    this.commandes.set(commandes.data);
-    this.idProduit = this.idProduit || produits.data[0]?.id_produit || '';
+    try {
+      const [produits, commandes] = await Promise.all([this.api.produits(), this.api.commandes()]);
+      this.produits.set(produits.data);
+      this.commandes.set(commandes.data);
+      this.idProduit = this.idProduit || produits.data[0]?.id_produit || '';
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger les ventes.'));
+    }
   }
 
   async sell(): Promise<void> {
+    if (this.busy()) return;
+    const produit = this.produits().find((p) => p.id_produit === this.idProduit);
+    const quantite = Number(this.quantite);
+    if (!produit) {
+      this.toast.error('Choisissez le plat vendu.');
+      return;
+    }
+    if (!Number.isInteger(quantite) || quantite < 1) {
+      this.toast.error('La quantité doit être un nombre entier d’au moins 1.');
+      return;
+    }
+    if (quantite > produit.stock_disponible) {
+      this.toast.error(`Stock insuffisant : il reste ${produit.stock_disponible} ${produit.nom}.`);
+      return;
+    }
+    if (!this.nom.trim()) {
+      this.toast.error('Indiquez le nom du client.');
+      return;
+    }
+    this.busy.set(true);
     try {
       const creneaux = await this.api.creneaux();
-      await this.api.addPanier({ idProduit: this.idProduit, quantite: this.quantite });
+      const idCreneau = creneaux.data[0]?.id_creneau;
+      if (!idCreneau) {
+        this.toast.error('Aucun créneau ouvert : ouvrez un créneau avant d’enregistrer une vente.');
+        return;
+      }
+      await this.api.addPanier({ idProduit: produit.id_produit, quantite });
       const cmd = await this.api.creerCommande({
         modeRemise: 'RETRAIT',
-        idCreneau: creneaux.data[0]?.id_creneau,
-        nomVisiteur: this.nom,
+        idCreneau,
+        nomVisiteur: this.nom.trim(),
         canalVente: 'VENTE_DIRECTE',
       });
-      this.toast.show(`Vente ${cmd.reference} enregistrée.`);
+      this.toast.success(`Vente ${cmd.reference} enregistrée : ${quantite} × ${produit.nom}.`);
       await this.load();
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'La vente n’a pas pu être enregistrée.'));
+    } finally {
+      this.busy.set(false);
     }
   }
 }

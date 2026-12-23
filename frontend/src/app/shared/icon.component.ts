@@ -35,6 +35,8 @@ import {
   LucideSendHorizontal,
   LucideSparkles,
   LucideX,
+  LucideCircleCheck,
+  LucideInfo,
 } from '@lucide/angular';
 
 @Component({
@@ -46,6 +48,7 @@ import {
     LucidePlus, LucideSearch, LucideSettings, LucideShoppingBag, LucideStar, LucideStore,
     LucideTrash2, LucideTriangleAlert, LucideUser, LucideUsers, LucideUtensils, LucideWallet,
     LucideImagePlus, LucideEye, LucideEyeOff, LucideSendHorizontal, LucideSparkles, LucideX,
+    LucideCircleCheck, LucideInfo,
   ],
   template: `
     @switch (name()) {
@@ -84,6 +87,8 @@ import {
       @case ('send') { <svg lucideSendHorizontal [size]="size()" [strokeWidth]="1.8"></svg> }
       @case ('sparkles') { <svg lucideSparkles [size]="size()" [strokeWidth]="1.8"></svg> }
       @case ('close') { <svg lucideX [size]="size()" [strokeWidth]="1.8"></svg> }
+      @case ('check-circle') { <svg lucideCircleCheck [size]="size()" [strokeWidth]="1.8"></svg> }
+      @case ('info') { <svg lucideInfo [size]="size()" [strokeWidth]="1.8"></svg> }
     }
   `,
   styles: `:host { display: inline-flex; line-height: 0; pointer-events: none; }`,

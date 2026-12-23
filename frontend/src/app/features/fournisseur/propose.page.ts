@@ -37,7 +37,7 @@ import { PhotoPickComponent } from '../../shared/photo-pick.component';
           <div class="field"><label>Stock</label><input name="stock" type="number" min="0" [(ngModel)]="stock" /></div>
           <div class="field"><label>Composition</label><textarea name="comp" [(ngModel)]="composition"></textarea></div>
           <app-photo-pick label="Photo du plat" [value]="imageUrl" [fallback]="nom || 'okok'" (valueChange)="imageUrl = $event" />
-          <button class="btn" type="submit">Publier</button>
+          <button class="btn" type="submit" [disabled]="busy()">Publier</button>
         </form>
         <section class="card">
           <h2>Déjà en carte</h2>
@@ -62,6 +62,7 @@ export class ProposePage {
   private readonly api = inject(ApiFacade);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  readonly busy = signal(false);
   readonly menus = signal<Menu[]>([]);
   readonly produits = signal<Produit[]>([]);
   readonly fcfa = fcfa;
@@ -75,33 +76,59 @@ export class ProposePage {
   imageUrl = '';
 
   constructor() {
-    void Promise.all([this.api.menus(), this.api.produits(undefined, true)]).then(([menus, produits]) => {
-      this.menus.set(menus.data);
-      this.produits.set(produits.data);
-      this.idMenu = menus.data[0]?.id_menu || '';
-    });
+    Promise.all([this.api.menus(), this.api.produits(undefined, true)])
+      .then(([menus, produits]) => {
+        this.menus.set(menus.data);
+        this.produits.set(produits.data);
+        this.idMenu = menus.data[0]?.id_menu || '';
+      })
+      .catch((err) => this.toast.error(detailOf(err, 'Impossible de charger les menus.')));
   }
 
   async submit(): Promise<void> {
+    if (this.busy()) return;
     const poids = Math.round(Number(this.poidsNetG));
-    if (!poids || poids < 1) {
-      this.toast.show('Indiquez le poids net en grammes.');
+    const prix = Number(this.prix);
+    const stock = Number(this.stock);
+    if (!this.idMenu) {
+      this.toast.error('Choisissez le menu auquel rattacher le plat.');
       return;
     }
+    if (!this.nom.trim()) {
+      this.toast.error('Indiquez le nom du plat.');
+      return;
+    }
+    if (!Number.isFinite(prix) || prix <= 0) {
+      this.toast.error('Indiquez un prix supérieur à 0 FCFA.');
+      return;
+    }
+    if (!poids || poids < 1) {
+      this.toast.error('Indiquez le poids net en grammes.');
+      return;
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      this.toast.error('Le stock doit être un nombre entier positif ou nul.');
+      return;
+    }
+    this.busy.set(true);
     try {
       await this.api.sauverProduit({
         idMenu: this.idMenu,
-        nom: this.nom,
+        nom: this.nom.trim(),
         poids_net_g: poids,
-        prix_fcfa: String(this.prix),
-        stock_disponible: this.stock,
-        composition: this.composition,
+        prix_fcfa: String(prix),
+        stock_disponible: stock,
+        composition: this.composition.trim(),
         imageUrl: this.imageUrl || undefined,
       });
-      this.toast.show('Produit proposé.');
+      this.toast.success(
+        stock > 0 ? `${this.nom.trim()} est en ligne sur la carte.` : `${this.nom.trim()} est enregistré, indisponible tant que le stock est à 0.`,
+      );
       await this.router.navigateByUrl('/fournisseur/produits');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Le plat n’a pas pu être proposé.'));
+    } finally {
+      this.busy.set(false);
     }
   }
 }

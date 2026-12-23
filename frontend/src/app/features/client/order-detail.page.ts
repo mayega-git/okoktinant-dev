@@ -58,8 +58,16 @@ import { LabelPipe } from '../../shared/label.pipe';
               <a class="btn" [routerLink]="['/suivi', cmd.id_commande]">Suivre</a>
             </div>
             @if (cmd.statut_commande === 'CONFIRMEE' || cmd.statut_commande === 'EN_ATTENTE_PAIEMENT') {
-              <div class="field"><label>Motif d’annulation</label><input [(ngModel)]="motif" /></div>
-              <button class="btn-danger" type="button" (click)="cancel()">Annuler la commande</button>
+              <div class="field"><label>Motif d’annulation</label><input [(ngModel)]="motif" maxlength="255" /></div>
+              @if (confirming()) {
+                <p class="tiny">L’annulation est définitive. Confirmer ?</p>
+                <div class="row wrap">
+                  <button class="btn-danger" type="button" [disabled]="busy()" (click)="cancel()">Oui, annuler</button>
+                  <button class="btn-ghost" type="button" [disabled]="busy()" (click)="confirming.set(false)">Garder la commande</button>
+                </div>
+              } @else {
+                <button class="btn-danger" type="button" (click)="askCancel()">Annuler la commande</button>
+              }
             }
           </div>
         </div>
@@ -76,6 +84,8 @@ export class OrderDetailPage {
   readonly commande = signal<Commande | null>(null);
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
+  readonly confirming = signal(false);
+  readonly busy = signal(false);
   motif = 'Changement d’horaire';
 
   constructor() {
@@ -91,18 +101,35 @@ export class OrderDetailPage {
     try {
       this.commande.set(await this.api.commande(this.route.snapshot.paramMap.get('id') || ''));
     } catch (err) {
-      this.toast.show(detailOf(err));
+      const status = (err as { status?: number }).status;
+      this.toast.error(
+        status === 404 || status === 403
+          ? 'Commande introuvable avec ce lien. Recherchez-la par référence et téléphone.'
+          : detailOf(err, 'Impossible de charger la commande.'),
+      );
     }
+  }
+
+  askCancel(): void {
+    if (!this.motif.trim()) {
+      this.toast.error('Indiquez le motif de l’annulation.');
+      return;
+    }
+    this.confirming.set(true);
   }
 
   async cancel(): Promise<void> {
     const cmd = this.commande();
     if (!cmd) return;
+    this.busy.set(true);
     try {
-      this.commande.set(await this.api.annulerCommande(cmd.id_commande, this.motif));
-      this.toast.show('Commande annulée.');
+      this.commande.set(await this.api.annulerCommande(cmd.id_commande, this.motif.trim()));
+      this.toast.success(`Commande ${cmd.reference} annulée.`);
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'L’annulation n’a pas abouti.'));
+    } finally {
+      this.busy.set(false);
+      this.confirming.set(false);
     }
   }
 }

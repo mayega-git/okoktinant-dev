@@ -109,7 +109,7 @@ export class FournisseurDeliveriesPage implements OnDestroy {
       );
       this.error.set('');
     } catch (err) {
-      this.error.set(detailOf(err));
+      this.error.set(detailOf(err, 'Impossible de charger les livraisons.'));
     }
   }
 }

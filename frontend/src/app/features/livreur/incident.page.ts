@@ -57,22 +57,29 @@ export class IncidentPage {
   description = '';
 
   constructor() {
-    void this.api.courseActive().then((c) => this.course.set(c));
+    this.api
+      .courseActive()
+      .then((c) => this.course.set(c))
+      .catch((err) => this.toast.error(detailOf(err, 'Impossible de charger la course.')));
   }
 
   async submit(): Promise<void> {
     const course = this.course();
     if (!course) {
-      this.toast.show('Aucune course active.');
+      this.toast.error('Aucune course active : un incident se signale sur la course en cours.');
+      return;
+    }
+    if (!this.description.trim()) {
+      this.toast.error('Décrivez l’incident en quelques mots.');
       return;
     }
     this.busy.set(true);
     try {
-      await this.api.signalerIncident(course.id_livraison, this.type, this.description);
-      this.toast.show('Incident transmis.');
+      await this.api.signalerIncident(course.id_livraison, this.type, this.description.trim());
+      this.toast.success('Incident transmis au superviseur.');
       await this.router.navigateByUrl('/livreur/course');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'L’incident n’a pas pu être transmis.'));
     } finally {
       this.busy.set(false);
     }

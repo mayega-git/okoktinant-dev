@@ -57,18 +57,22 @@ export class ReviewPage {
   async submit(): Promise<void> {
     const note = Math.round(Number(this.note));
     if (!Number.isInteger(note) || note < 1 || note > 5) {
-      this.toast.show('Choisissez une note entière entre 1 et 5.');
+      this.toast.error('Choisissez une note entière entre 1 et 5.');
       return;
     }
     const commentaire = this.commentaire.trim().slice(0, COMMENT_MAX);
     const commande = this.route.snapshot.queryParamMap.get('commande') || '';
+    if (!commande) {
+      this.toast.error('Ouvrez la notation depuis une commande livrée (Mes commandes, puis « Noter ce plat »).');
+      return;
+    }
     this.busy.set(true);
     try {
       await this.api.deposerAvis(this.route.snapshot.paramMap.get('id') || '', commande, note, commentaire);
-      this.toast.show('Merci pour votre avis.');
+      this.toast.success(this.nom ? `Merci ! Votre avis sur ${this.nom} est publié.` : 'Merci ! Votre avis est publié.');
       await this.router.navigateByUrl(commande ? `/commandes/${commande}` : '/commandes');
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err, 'Votre avis n’a pas pu être envoyé.'));
     } finally {
       this.busy.set(false);
     }

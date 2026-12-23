@@ -2,6 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { AuthService } from '../../core/auth.service';
 import { fcfa } from '../../core/money';
 import { Avis, Commande, Produit } from '../../core/models';
@@ -87,6 +89,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 export class FournisseurAccountPage {
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly produits = signal<Produit[]>([]);
   readonly commandes = signal<Commande[]>([]);
   readonly avis = signal<Avis[]>([]);
@@ -105,11 +108,13 @@ export class FournisseurAccountPage {
   }
 
   private async load(): Promise<void> {
-    const [produits, commandes, avis] = await Promise.all([
-      this.api.produits(undefined, true),
-      this.api.commandes(),
-      this.api.avis(),
-    ]);
+    let produits, commandes, avis;
+    try {
+      [produits, commandes, avis] = await Promise.all([this.api.produits(undefined, true), this.api.commandes(), this.api.avis()]);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger votre compte.'));
+      return;
+    }
     this.produits.set(produits.data);
     this.commandes.set(commandes.data);
     this.avis.set(avis);

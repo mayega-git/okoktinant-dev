@@ -2,6 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
+import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
 import { Commande, NotificationItem, Produit } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -63,6 +65,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 })
 export class FournisseurDashboardPage {
   private readonly api = inject(ApiFacade);
+  private readonly toast = inject(ToastService);
   readonly commandes = signal<Commande[]>([]);
   readonly bas = signal<Produit[]>([]);
   readonly notifs = signal<NotificationItem[]>([]);
@@ -79,10 +82,14 @@ export class FournisseurDashboardPage {
   }
 
   private async load(): Promise<void> {
-    const [dash, notifs] = await Promise.all([this.api.tableauFournisseur(), this.api.notifications()]);
-    this.commandes.set(dash.dernieres_commandes);
-    this.bas.set(dash.produits_stock_bas);
-    this.ca.set(Number(dash.chiffre_affaires_fcfa));
-    this.notifs.set(notifs.data);
+    try {
+      const [dash, notifs] = await Promise.all([this.api.tableauFournisseur(), this.api.notifications()]);
+      this.commandes.set(dash.dernieres_commandes);
+      this.bas.set(dash.produits_stock_bas);
+      this.ca.set(Number(dash.chiffre_affaires_fcfa));
+      this.notifs.set(notifs.data);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Impossible de charger le tableau de bord.'));
+    }
   }
 }

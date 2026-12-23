@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
+import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Commande } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
@@ -33,7 +34,13 @@ import { LabelPipe } from '../../shared/label.pipe';
           </div>
         </div>
       } @else {
-        <div class="empty">Confirmation indisponible. Conservez la référence de commande.</div>
+        <div class="empty">
+          <p>{{ error() || 'Chargement de la confirmation…' }}</p>
+          @if (error()) {
+            @if (ref) { <p class="tiny">Votre référence : {{ ref }}. Conservez-la pour le suivi.</p> }
+            <button class="btn" type="button" (click)="load()">Réessayer</button>
+          }
+        </div>
       }
     </main>
   `,
@@ -42,18 +49,22 @@ export class ConfirmPage {
   private readonly api = inject(ApiFacade);
   private readonly route = inject(ActivatedRoute);
   readonly commande = signal<Commande | null>(null);
+  readonly error = signal('');
+  readonly ref = sessionStorage.getItem('okok_last_ref') || '';
   readonly fcfa = fcfa;
 
   constructor() {
     void this.load();
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id') || '';
+    this.error.set('');
     try {
       this.commande.set(await this.api.commande(id));
-    } catch {
+    } catch (err) {
       this.commande.set(null);
+      this.error.set(detailOf(err, 'La confirmation n’a pas pu être chargée.'));
     }
   }
 }

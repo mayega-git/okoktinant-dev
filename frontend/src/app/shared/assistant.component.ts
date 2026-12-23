@@ -223,8 +223,15 @@ export class AssistantComponent {
       } else {
         this.push({ from: 'bot', text: 'Je n’ai pas de suggestion pour le moment : les plats du jour sont épuisés. Parcourez la carte.', empty: true });
       }
-    } catch {
-      this.push({ from: 'bot', text: 'L’assistant ne répond pas pour le moment. La carte reste disponible.', empty: true });
+    } catch (err) {
+      const offline = (err as { status?: number }).status === 0;
+      this.push({
+        from: 'bot',
+        text: offline
+          ? 'Pas de connexion Internet : je ne peux pas répondre. Réessayez une fois reconnecté.'
+          : 'L’assistant ne répond pas pour le moment. La carte reste disponible.',
+        empty: true,
+      });
     } finally {
       this.busy.set(false);
     }

@@ -9,6 +9,8 @@ const ACCESS = 'okok_access';
 const REFRESH = 'okok_refresh';
 const ROLE = 'okok_role';
 const CHANGE_MDP = 'okok_doit_changer_mdp';
+/** E-mail saisi à l'inscription, affiché sur la page OTP (sessionStorage, pas dans l'URL). */
+export const OTP_EMAIL_KEY = 'okok_otp_email';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

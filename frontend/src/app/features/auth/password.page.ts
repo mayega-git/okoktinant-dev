@@ -39,13 +39,25 @@ export class PasswordPage {
   nouveau = '';
 
   async submit(): Promise<void> {
+    if (!this.ancien || !this.nouveau) {
+      this.toast.error('Remplissez l’ancien et le nouveau mot de passe.');
+      return;
+    }
+    if (this.nouveau.length < 8) {
+      this.toast.error('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
+    if (this.nouveau === this.ancien) {
+      this.toast.error('Le nouveau mot de passe doit être différent de l’ancien.');
+      return;
+    }
     this.busy.set(true);
     try {
       await this.auth.changePassword(this.ancien, this.nouveau);
-      this.toast.show('Mot de passe mis à jour.');
+      this.toast.success('Mot de passe mis à jour.');
       await this.router.navigateByUrl(this.auth.homeForRole(this.auth.role()));
     } catch (err) {
-      this.toast.show(detailOf(err));
+      this.toast.error(detailOf(err));
     } finally {
       this.busy.set(false);
     }
