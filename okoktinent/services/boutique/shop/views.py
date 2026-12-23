@@ -646,6 +646,19 @@ class CommandeDetailView(APIView):
         return Response(CommandeSerializer(cmd, context={"hide_phone": hide_phone}).data, status=status.HTTP_200_OK)
 
 
+class CommandeCodeRemiseView(APIView):
+    """Nouveau code de remise, affiche uniquement au compte qui a passe la commande."""
+
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, id_commande: str):
+        cmd = Commande.objects.select_for_update().filter(id_commande=id_commande, id_client_ref=request.user.id).first()
+        if not cmd:
+            raise NotFoundProblem("Commande introuvable.")
+        return Response({"codeRemise": BoutiqueService.renew_pin(cmd)}, status=status.HTTP_200_OK)
+
+
 class CommandeSuiviVisiteurView(APIView):
     """Recherche publique sécurisée d'une commande par référence + téléphone."""
 

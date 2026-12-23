@@ -92,6 +92,9 @@ def _docs() -> dict[str, dict[str, dict[str, Any]]]:
         "CommandePaiementView": {
             "get": dict(tags=[_T_CMD], summary="Retrouver le paiement d'une commande", description="Retourne le paiement rattache a la commande. Reserve au client proprietaire, a l'administrateur et au livreur assigne a la livraison.", responses={200: OBJ}),
         },
+        "CommandeCodeRemiseView": {
+            "post": dict(tags=[_T_CMD], summary="Obtenir un nouveau code de remise", description="Reserve au compte qui a passe la commande, entre la confirmation et la livraison. Remplace le code precedent ; le corps est vide.", request={"application/json": {"type": "object"}}, responses={200: s.CodeRemiseOutSerializer}),
+        },
         "CommandeAnnulerView": {
             "post": dict(tags=[_T_CMD], summary="Annuler une commande", description="Annule une commande (client proprietaire ou administrateur) tant qu'elle n'est pas en livraison. Un motif peut etre fourni.", request=s.CommandeAnnulerInSerializer, responses={200: s.CommandeSerializer}),
         },
