@@ -733,7 +733,7 @@ class LivraisonIncidentsView(APIView):
     )
     @transaction.atomic
     def post(self, request, id_livraison: str):
-        liv = Livraison.objects.select_for_update().select_related("livreur").filter(id_livraison=id_livraison).first()
+        liv = Livraison.objects.select_for_update(of=("self",)).select_related("livreur").filter(id_livraison=id_livraison).first()
         if not liv:
             raise NotFoundProblem("Livraison introuvable.")
         if request.user.role.upper() == "LIVREUR":
