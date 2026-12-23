@@ -512,6 +512,16 @@ class BoutiqueService:
         return cmd, pin
 
     @staticmethod
+    def renew_pin(cmd: Commande) -> str:
+        """Remplace le code de remise (seul son hache est conserve, il ne se relit pas)."""
+        if cmd.statut_commande not in ("CONFIRMEE", "EN_PREPARATION", "PRETE", "EN_LIVRAISON"):
+            raise ConflictProblem(f"Aucun code de remise pour une commande {cmd.statut_commande}.")
+        pin = f"{secrets.randbelow(10000):04d}"
+        cmd.code_remise_hache = _hash_pin(pin)
+        cmd.save(update_fields=["code_remise_hache"])
+        return pin
+
+    @staticmethod
     def verify_pin(*, cmd: Commande, code_pin: str) -> bool:
         if not cmd.code_remise_hache:
             return False

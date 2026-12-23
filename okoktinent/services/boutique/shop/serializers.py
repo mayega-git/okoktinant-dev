@@ -311,6 +311,10 @@ class CommandeCreateInSerializer(serializers.Serializer):
     idempotencyKey = serializers.CharField(required=False, help_text="Alternative a l'en-tete Idempotency-Key.")
 
 
+class CodeRemiseOutSerializer(serializers.Serializer):
+    codeRemise = serializers.CharField(help_text="Code a 4 chiffres a donner au livreur.")
+
+
 class CommandeAnnulerInSerializer(serializers.Serializer):
     motifAnnulation = serializers.CharField(required=False, allow_blank=True)
 
