@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
+import { ProfileFormComponent } from '../../shared/profile-form.component';
 import { detailOf } from '../../core/errors';
 import { ToastService } from '../../core/toast.service';
 import { fcfa } from '../../core/money';
@@ -12,7 +13,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
   selector: 'app-account-page',
-  imports: [RouterLink, IconComponent, LabelPipe],
+  imports: [RouterLink, IconComponent, LabelPipe, ProfileFormComponent],
   template: `
     <main class="page account-page">
       <div class="page-head">
@@ -139,6 +140,9 @@ import { LabelPipe } from '../../shared/label.pipe';
             </section>
           </div>
         </div>
+      }
+      @if (auth.profile()) {
+        <app-profile-form />
       }
     </main>
   `,

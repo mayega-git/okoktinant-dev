@@ -4,6 +4,7 @@ import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { ToastService } from '../../core/toast.service';
+import { ProfileFormComponent } from '../../shared/profile-form.component';
 import { AuthService } from '../../core/auth.service';
 import { fcfa } from '../../core/money';
 import { Avis, Commande, Produit } from '../../core/models';
@@ -12,7 +13,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
   selector: 'app-fourn-account-page',
-  imports: [RouterLink, IconComponent, LabelPipe],
+  imports: [RouterLink, IconComponent, LabelPipe, ProfileFormComponent],
   template: `
     <main class="page-desk account-page">
       <div class="page-head">
@@ -83,6 +84,9 @@ import { LabelPipe } from '../../shared/label.pipe';
           </section>
         </div>
       </div>
+      @if (auth.profile()) {
+        <app-profile-form />
+      }
     </main>
   `,
 })

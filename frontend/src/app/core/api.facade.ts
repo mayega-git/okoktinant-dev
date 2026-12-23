@@ -28,6 +28,8 @@ import {
   UserProfile,
   UserRole,
   Zone,
+  Accompagnement,
+  Supplement,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -395,11 +397,23 @@ export class ApiFacade {
     return this.demoOr(() => this.demo.tableauFournisseur(), () => this.get('/fournisseur/tableau-de-bord'));
   }
 
-  optionsMenus(): Promise<{ accompagnements: unknown[]; supplements: unknown[] }> {
+  /** Renvoie true si le nouveau numéro doit être confirmé par un code. */
+  async majProfil(body: Record<string, unknown>): Promise<boolean> {
+    if (environment.demoMode) return false;
+    const r = await this.patch<{ statut?: string }>('/users/me', body);
+    return r?.statut === 'EN_ATTENTE_OTP';
+  }
+
+  nouveauCodeRemise(id: string): Promise<{ codeRemise: string }> {
+    if (environment.demoMode) return Promise.resolve({ codeRemise: '0000' });
+    return this.post(`/commandes/${id}/code-remise`, {});
+  }
+
+  optionsMenus(): Promise<{ accompagnements: Accompagnement[]; supplements: Supplement[] }> {
     if (environment.demoMode) {
       return Promise.resolve({
-        accompagnements: this.demo.menus[0]?.accompagnements ?? [],
-        supplements: this.demo.menus[0]?.supplements ?? [],
+        accompagnements: (this.demo.menus[0]?.accompagnements ?? []) as Accompagnement[],
+        supplements: (this.demo.menus[0]?.supplements ?? []) as Supplement[],
       });
     }
     return this.get('/menus/options');
