@@ -93,6 +93,9 @@ services:
       DB_SCHEMA: schema_auth
       # Doit etre le point de montage du volume media, sinon les images sont perdues.
       MEDIA_ROOT: /app/media
+      # Vide = pas de copie S3. En production : variable d'environnement de la console EB.
+      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-eu-north-1}
       JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:-}
       JWT_PRIVATE_KEY_FILE: /run/secrets_dev/jwt_private.pem
       APP_KEY_PEPPER: ${APP_KEY_PEPPER:-}
@@ -110,6 +113,7 @@ services:
     networks:
       - backend_net
       - data_net
+      - egress_net
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')\""]
       interval: 15s
@@ -129,6 +133,9 @@ services:
       DB_SCHEMA: schema_boutique
       # Doit etre le point de montage du volume media, sinon les images sont perdues.
       MEDIA_ROOT: /app/media
+      # Vide = pas de copie S3. En production : variable d'environnement de la console EB.
+      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-eu-north-1}
       LIVRAISON_INTERNAL_URL: http://livraison:8000/internal
       PAIEMENT_INTERNAL_URL: http://paiement:8000/internal
       OKOK_IA_BASE_URL: ${OKOK_IA_BASE_URL:-https://okok-ia-kjab.onrender.com}

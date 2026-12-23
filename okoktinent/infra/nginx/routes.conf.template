@@ -32,12 +32,44 @@ location = /_verify_app_key {
 # EXEMPTÉ X-App-Key : images (photos de produits et de profil) servies directement depuis les volumes.
 # Une balise <img> ne peut pas envoyer d'en-tête : pas de clé d'application ici. Seuls les noms générés
 # par les services (32 caractères hexadécimaux + extension d'image) sont servis ; tout le reste répond 404.
-location ~ "^/media/(produits|profils)/[0-9a-f]{32}\.(jpg|png|webp)$" {
+location ~ "^/media/produits/[0-9a-f]{32}\.(jpg|png|webp)$" {
     root /var/www;
     include /etc/nginx/snippets/api_headers.conf;
     add_header Cache-Control "public, max-age=604800, immutable" always;
     add_header Content-Security-Policy "default-src 'none'" always;
     access_log off;
+    try_files $uri @media_produits;
+}
+
+# Fichier absent du volume : le service le restaure depuis S3 (404 si S3 est desactive).
+location @media_produits {
+    limit_req zone=api_limit burst=40 nodelay;
+    include /etc/nginx/snippets/api_headers.conf;
+    add_header Content-Security-Policy "default-src 'none'" always;
+    proxy_pass http://svc_boutique;
+    proxy_set_header Host nginx;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    proxy_set_header X-Correlation-ID $correlation_id;
+}
+
+location ~ "^/media/profils/[0-9a-f]{32}\.(jpg|png|webp)$" {
+    root /var/www;
+    include /etc/nginx/snippets/api_headers.conf;
+    add_header Cache-Control "public, max-age=604800, immutable" always;
+    add_header Content-Security-Policy "default-src 'none'" always;
+    access_log off;
+    try_files $uri @media_profils;
+}
+
+# Fichier absent du volume : le service le restaure depuis S3 (404 si S3 est desactive).
+location @media_profils {
+    limit_req zone=api_limit burst=40 nodelay;
+    include /etc/nginx/snippets/api_headers.conf;
+    add_header Content-Security-Policy "default-src 'none'" always;
+    proxy_pass http://svc_auth;
+    proxy_set_header Host nginx;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    proxy_set_header X-Correlation-ID $correlation_id;
 }
 
 location /media/ {
