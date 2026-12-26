@@ -94,6 +94,26 @@ class PaiementsView(APIView):
         )
 
 
+class PaiementModeView(APIView):
+    """R41 : indique publiquement si les paiements sont reels ou simules, pour l'afficher sur le site."""
+
+    permission_classes = [AllowAny]
+
+    @safe_extend_schema(
+        tags=TAG,
+        summary="Connaître le mode de paiement",
+        description="Indique si les paiements mobile money sont réels ou simulés (démonstration : aucun argent n'est débité). "
+        "Le site l'affiche dans un bandeau. Accessible à tous, sans corps.",
+        responses={200: inline_serializer("PaiementModeOut", {
+            "mode": serializers.CharField(help_text="SANDBOX (démonstration) ou PRODUCTION."),
+            "paiementsReels": serializers.BooleanField(),
+        })},
+    )
+    def get(self, request):
+        mode = str(settings.PAYMENT_MODE or "SANDBOX").upper()
+        return Response({"mode": mode, "paiementsReels": mode != "SANDBOX"}, status=status.HTTP_200_OK)
+
+
 class PaiementDetailView(APIView):
     permission_classes = [AllowAny]
 

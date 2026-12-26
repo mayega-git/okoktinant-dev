@@ -155,6 +155,12 @@ export class ApiFacade {
     return this.demoOr(() => this.demo.getPaiement(id), () => this.get(`/paiements/${id}${q}`));
   }
 
+  /** Paiements réels ou simulés (bandeau de démonstration). */
+  modePaiement(): Promise<{ mode: string; paiementsReels: boolean }> {
+    if (environment.demoMode) return Promise.resolve({ mode: 'SANDBOX', paiementsReels: false });
+    return this.get('/paiements/mode');
+  }
+
   paiements(statut?: string): Promise<CursorPage<Paiement>> {
     const q = statut ? `?statut=${encodeURIComponent(statut)}` : '';
     return this.demoOr(() => this.demo.listPaiements(statut), () => this.get(`/paiements${q}`));

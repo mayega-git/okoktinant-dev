@@ -5,6 +5,7 @@ from .views import (
     InternalPaiementRefundView,
     PaiementDetailView,
     PaiementEncaisserEspecesView,
+    PaiementModeView,
     PaiementRembourserAdminView,
     PaiementsView,
     RemboursementsAdminView,
@@ -15,6 +16,7 @@ from .views import (
 
 urlpatterns = [
     path("paiements", PaiementsView.as_view(), name="paiements"),
+    path("paiements/mode", PaiementModeView.as_view(), name="paiements-mode"),
     path("paiements/remboursements", RemboursementsAdminView.as_view(), name="remboursements-admin"),
     path("paiements/remboursements/<uuid:id_remboursement>/traiter", RemboursementTraiterAdminView.as_view(), name="remboursement-traiter"),
     path("paiements/<uuid:id_paiement>", PaiementDetailView.as_view(), name="paiement-detail"),

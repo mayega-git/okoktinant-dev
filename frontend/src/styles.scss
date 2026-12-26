@@ -519,6 +519,17 @@ body:has(app-desk-layout) app-desk-layout {
   overflow-x: auto;
 }
 .demo-bar strong, .demo-bar .demo-note { white-space: nowrap; }
+.payment-mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: center;
+  padding: 6px 16px;
+  background: #fff3c4;
+  color: #4a3b00;
+  font-size: 0.875rem;
+  text-align: center;
+}
 .demo-bar .demo-note { opacity: 0.72; }
 .demo-bar button {
   min-height: 32px;
