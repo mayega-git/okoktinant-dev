@@ -27,6 +27,8 @@ DEFAULT_TEMPLATES = {
     ("OTP_CHANGEMENT_NUMERO", "en", "SMS"): ("Phone Change OTP", "OkokTinent: OTP code {code} to confirm your new phone number."),
     ("COMPTE_ACTIVE", "fr", "IN_APP"): ("Compte activé", "Bienvenue {nom} ! Votre compte OkokTinent est maintenant actif."),
     ("COMPTE_ACTIVE", "en", "IN_APP"): ("Account Activated", "Welcome {nom}! Your OkokTinent account is now active."),
+    ("INSCRIPTION_COMPTE_EXISTANT", "fr", "SMS"): ("Tentative d'inscription", "OkokTinent : une inscription a été demandée avec votre numéro ou votre adresse, déjà liés à votre compte. Si c'est vous, connectez-vous. Sinon, ignorez ce message."),
+    ("INSCRIPTION_COMPTE_EXISTANT", "en", "SMS"): ("Sign-up attempt", "OkokTinent: someone tried to sign up with your phone number or e-mail, already linked to your account. If it was you, just log in. Otherwise, ignore this message."),
     ("IDENTIFIANTS_STAFF", "fr", "SMS"): ("Identifiants OkokTinent", "Bonjour {nom} ({role}), mot de passe provisoire : {password} (valable 72h)."),
     ("IDENTIFIANTS_STAFF", "en", "SMS"): ("Staff Credentials", "Hello {nom} ({role}), temporary password: {password} (valid 72h)."),
     ("STATUT_COMPTE", "fr", "IN_APP"): ("Statut du compte", "Le statut de votre compte est désormais : {statut}."),
