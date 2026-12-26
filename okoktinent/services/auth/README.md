@@ -87,7 +87,9 @@
   "doitChangerMdp": false
 }
 ```
-> **UX Frontend critique** : si `doitChangerMdp === true` (première connexion d'un `LIVREUR` ou `FOURNISSEUR`), rediriger immédiatement vers l'écran de changement de mot de passe (`POST /api/v1/auth/change-password`). Après **5 échecs** de connexion, compte bloqué **15 minutes** (`429`).
+> **UX Frontend critique** : si `doitChangerMdp === true` (première connexion d'un `LIVREUR` ou `FOURNISSEUR`), rediriger immédiatement vers l'écran de changement de mot de passe (`POST /api/v1/auth/change-password`). Après **5 échecs** sur un numéro, ou **20 échecs** depuis une même adresse IP, blocage temporaire (`429`, en-tête `Retry-After`) : 15 min, puis 30 min, 1 h... (la durée double à chaque nouveau blocage, plafond 24 h). Un numéro inconnu est traité comme un mot de passe faux : même message `401 Identifiants invalides.`, même blocage.
+
+> **Pas de fuite sur l'existence d'un compte (R31)** : `POST /auth/register` répond toujours `201` avec le même corps (`telephone`, `statut_compte`, `message`), même si le numéro ou l'e-mail a déjà un compte (rien n'est alors créé, le titulaire reçoit le message `INSCRIPTION_COMPTE_EXISTANT`). `POST /auth/resend-otp` répond toujours `200` ; `POST /auth/verify-otp` répond `422 Code incorrect ou expiré.` que le numéro existe ou non (`429` après 10 codes faux). Mots de passe refusés (`422`) : moins de 8 caractères, courants, uniquement numériques, ou reprenant nom, numéro ou e-mail. Jusqu'à 128 caractères acceptés. Changement de mot de passe : `429` après 5 mots de passe actuels faux.
 
 ### `POST /api/v1/auth/change-password`
 **Headers** : `Authorization: Bearer <accessToken>`

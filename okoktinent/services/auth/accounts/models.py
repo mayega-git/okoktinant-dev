@@ -131,3 +131,16 @@ class ApplicationClient(models.Model):
     class Meta:
         db_table = "application_client"
         ordering = ["-date_creation"]
+
+
+class LimiteEssais(models.Model):
+    """Compteur d'echecs par cle (numero, adresse IP, compte) pour limiter les essais (R02)."""
+
+    cle = models.CharField(max_length=120, primary_key=True)
+    nb_echecs = models.SmallIntegerField(default=0)
+    niveau = models.SmallIntegerField(default=0)
+    bloque_jusqua = models.DateTimeField(null=True, blank=True, db_index=True)
+    date_dernier_echec = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "limite_essais"
