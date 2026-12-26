@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
@@ -11,7 +11,7 @@ import { ToastService } from '../../core/toast.service';
 
 @Component({
   selector: 'app-checkout-page',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <main class="page">
       <div class="page-head">
@@ -59,6 +59,7 @@ import { ToastService } from '../../core/toast.service';
           @if (!creneaux().length) {
             <p class="chip warn">Aucun créneau ouvert pour le moment.</p>
           }
+          <p class="tiny">Nom, téléphone et adresse servent uniquement à préparer et livrer cette commande. <a routerLink="/confidentialite">En savoir plus</a></p>
           <button class="btn" type="submit" [disabled]="busy() || !idCreneau">Confirmer la commande</button>
         </form>
         <aside class="card stack">

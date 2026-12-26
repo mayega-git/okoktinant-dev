@@ -72,6 +72,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               </button>
             </div>
           </div>
+          <label class="row tiny" for="consentement">
+            <input id="consentement" name="consentement" type="checkbox" [(ngModel)]="consentement" />
+            <span>J’accepte que mes données soient traitées pour gérer mon compte et mes commandes, comme décrit dans la
+              <a routerLink="/confidentialite" target="_blank">politique de confidentialité</a>.</span>
+          </label>
           <button class="btn" type="submit" [disabled]="busy()">Recevoir le code OTP</button>
           <div class="auth-links">
             <a routerLink="/connexion">J’ai déjà un compte</a>
@@ -95,6 +100,7 @@ export class RegisterPage {
   email = '';
   adresse = '';
   motDePasse = '';
+  consentement = false;
 
   async submit(): Promise<void> {
     const email = this.email.trim();
@@ -115,6 +121,10 @@ export class RegisterPage {
       this.toast.error('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
+    if (!this.consentement) {
+      this.toast.error('Cochez la case d’acceptation de la politique de confidentialité pour créer un compte.');
+      return;
+    }
     this.busy.set(true);
     try {
       this.telephone = telephone;
@@ -125,6 +135,7 @@ export class RegisterPage {
         email,
         adresse: this.adresse.trim(),
         motDePasse: this.motDePasse,
+        acceptePolitique: true,
       });
       sessionStorage.setItem(OTP_EMAIL_KEY, email);
       // Reponse identique si le numero ou l'e-mail a deja un compte (le titulaire est alors prevenu par message).

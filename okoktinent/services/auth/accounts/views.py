@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db.models import Q
+from django.utils import timezone
 from okok_common.media import delete_image, store_image
 from okok_common.exceptions import ForbiddenProblem, NotFoundProblem
 from okok_common.openapi import safe_extend_schema
@@ -27,6 +28,7 @@ from .serializers import (
     DeleteAccountSerializer,
     LoginSerializer,
     LogoutSerializer,
+    ExportDonneesSerializer,
     ProfileOutSerializer,
     ProfilePatchSerializer,
     RefreshSerializer,
@@ -37,7 +39,7 @@ from .serializers import (
     StatutChangeSerializer,
     VerifyOtpSerializer,
 )
-from .services import AuthService
+from .services import AuthService, _log_audit
 
 try:
     from drf_spectacular.types import OpenApiTypes
@@ -397,6 +399,34 @@ class UsersMeView(APIView):
             correlation_id=getattr(request, "correlation_id", ""),
         )
         return Response({"ok": True}, status=status.HTTP_200_OK)
+
+
+class UsersMeExportView(APIView):
+    """Droit d'acces (R47) : copie des donnees personnelles gardees par ce service, en JSON."""
+
+    permission_classes = [IsAuthenticated]
+
+    @safe_extend_schema(
+        summary="Exporter mes données",
+        description="Retourne, au format JSON, les données personnelles du compte connecté gardées par le service d'authentification : "
+        "profil, date et version du consentement, et les 500 dernières actions du journal d'activité (type, adresse IP, date). "
+        "Les commandes, paiements et avis se consultent dans leurs pages respectives. Erreurs : 401 non connecté, 403 compte suspendu ou supprimé.",
+        responses={200: ExportDonneesSerializer},
+        tags=[T_ME],
+    )
+    def get(self, request):
+        user = UsersMeView()._get_user(request.user.id)
+        journal = JournalActivite.objects.filter(utilisateur=user).order_by("-horodatage")[:500]
+        data = ExportDonneesSerializer(
+            {
+                "profil": user,
+                "journal": list(journal),
+                "date_export": timezone.now(),
+                "autres_donnees": "Commandes, paiements et avis : voir « Mes commandes » et « Mes avis ».",
+            }
+        ).data
+        _log_audit(user, "EXPORT_DONNEES", _client_ip(request))
+        return Response(data, status=status.HTTP_200_OK)
 
 
 class UsersMePhotoView(APIView):

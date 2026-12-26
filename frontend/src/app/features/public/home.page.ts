@@ -610,6 +610,7 @@ import { SectionWaveComponent } from '../../shared/section-wave.component';
             <a routerLink="/panier">Panier</a>
             <a routerLink="/commandes">Suivre une commande</a>
             <a routerLink="/connexion">Connexion</a>
+            <a routerLink="/confidentialite">Confidentialité</a>
           </div>
         </div>
         <div class="band-inner footer-base">

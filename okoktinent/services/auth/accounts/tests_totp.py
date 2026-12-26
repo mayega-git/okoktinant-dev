@@ -87,7 +87,7 @@ class TotpConnexionTests(APITestCase):
         self.assertEqual(codes, [401, 401, 401, 401, 429])
 
     def test_un_client_ne_passe_pas_par_le_totp(self):
-        r = self.client.post("/api/v1/auth/register", {"nom": "Cli", "telephone": "+237690300001", "motDePasse": "SecretOkok123!"}, format="json")
+        r = self.client.post("/api/v1/auth/register", {"acceptePolitique": True, "nom": "Cli", "telephone": "+237690300001", "motDePasse": "SecretOkok123!"}, format="json")
         self.assertEqual(r.status_code, 201)
         CompteUtilisateur.objects.filter(telephone="+237690300001").update(statut_compte="ACTIF")
         login = self.client.post("/api/v1/auth/login", {"telephone": "+237690300001", "motDePasse": "SecretOkok123!"}, format="json")

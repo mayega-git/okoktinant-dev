@@ -46,6 +46,9 @@ class CompteUtilisateur(models.Model):
     totp_secret_chiffre = models.CharField(max_length=255, blank=True, default="")
     totp_actif = models.BooleanField(default=False)
     totp_dernier_pas = models.BigIntegerField(null=True, blank=True)
+    # R47 : preuve du consentement donne a l'inscription (case non pre-cochee) et version du texte accepte.
+    date_consentement = models.DateTimeField(null=True, blank=True)
+    version_politique = models.CharField(max_length=20, blank=True, default="")
     date_inscription = models.DateTimeField(auto_now_add=True)
 
     class Meta:

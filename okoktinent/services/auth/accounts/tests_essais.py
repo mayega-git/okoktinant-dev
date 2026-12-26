@@ -16,7 +16,7 @@ MDP = "SecretOkok123!"
 @override_settings(JWT_PRIVATE_KEY=_PRIV_PEM, JWT_PUBLIC_KEY=_PUB_PEM)
 class EssaisEtEnumerationTests(APITestCase):
     def _inscrire(self, tel, email=None, mdp=MDP, nom="Mbarga"):
-        body = {"nom": nom, "telephone": tel, "motDePasse": mdp}
+        body = {"nom": nom, "telephone": tel, "motDePasse": mdp, "acceptePolitique": True}
         if email:
             body["email"] = email
         return self.client.post("/api/v1/auth/register", body, format="json")

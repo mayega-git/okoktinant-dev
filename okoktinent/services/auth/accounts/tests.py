@@ -58,7 +58,7 @@ class AuthEndpointsTests(APITestCase):
     def _register_and_activate(self, tel: str, pwd: str = "SecretOkok123!", nom: str = "Mbarga"):
         r = self.client.post(
             "/api/v1/auth/register",
-            {"nom": nom, "telephone": tel, "motDePasse": pwd, "confirmationMotDePasse": pwd},
+            {"acceptePolitique": True, "nom": nom, "telephone": tel, "motDePasse": pwd, "confirmationMotDePasse": pwd},
             format="json",
         )
         self.assertEqual(r.status_code, 201)
@@ -72,7 +72,7 @@ class AuthEndpointsTests(APITestCase):
     def test_register_resend_otp_3_strikes_and_lockout_persists(self):
         r = self.client.post(
             "/api/v1/auth/register",
-            {"nom": "Ndi", "telephone": "+237690000101", "motDePasse": "SecretOkok123!"},
+            {"acceptePolitique": True, "nom": "Ndi", "telephone": "+237690000101", "motDePasse": "SecretOkok123!"},
             format="json",
         )
         self.assertEqual(r.status_code, 201)
@@ -81,7 +81,7 @@ class AuthEndpointsTests(APITestCase):
         # R31 : meme reponse pour un numero deja inscrit ; pas de nouveau code avant 60 s (ni a l'inscription, ni au renvoi)
         dup = self.client.post(
             "/api/v1/auth/register",
-            {"nom": "Ndi", "telephone": "+237690000101", "motDePasse": "SecretOkok123!"},
+            {"acceptePolitique": True, "nom": "Ndi", "telephone": "+237690000101", "motDePasse": "SecretOkok123!"},
             format="json",
         )
         self.assertEqual(dup.status_code, 201)
@@ -309,7 +309,7 @@ class AppKeyAndSeedTests(APITestCase):
                 call_command("seed_admin")
                 # Client non-admin interdit (403)
                 RoleActeur.objects.get_or_create(code_role="CLIENT", defaults={"libelle": "Client", "permissions_json": {}})
-                self.client.post("/api/v1/auth/register", {"nom": "User", "telephone": "+237690009999", "motDePasse": "SecretOkok123!"}, format="json")
+                self.client.post("/api/v1/auth/register", {"acceptePolitique": True, "nom": "User", "telephone": "+237690009999", "motDePasse": "SecretOkok123!"}, format="json")
                 otp = VerificationOtp.objects.filter(telephone_cible="+237690009999").latest("date_creation")
                 otp.code_hache = _hash_otp("123456")
                 otp.save(update_fields=["code_hache"])
@@ -540,7 +540,7 @@ class OtpEmailCopyTests(APITestCase):
     def _register_with_email(self, mock_pub):
         r = self.client.post(
             "/api/v1/auth/register",
-            {"nom": "Ndi", "telephone": "+237690004001", "email": "ndi@example.com", "motDePasse": "SecretOkok123!", "confirmationMotDePasse": "SecretOkok123!"},
+            {"acceptePolitique": True, "nom": "Ndi", "telephone": "+237690004001", "email": "ndi@example.com", "motDePasse": "SecretOkok123!", "confirmationMotDePasse": "SecretOkok123!"},
             format="json",
         )
         self.assertEqual(r.status_code, 201)
@@ -563,7 +563,7 @@ class OtpEmailCopyTests(APITestCase):
     def test_register_without_email_publishes_sms_only(self, mock_pub):
         self.client.post(
             "/api/v1/auth/register",
-            {"nom": "Ndi", "telephone": "+237690004002", "motDePasse": "SecretOkok123!", "confirmationMotDePasse": "SecretOkok123!"},
+            {"acceptePolitique": True, "nom": "Ndi", "telephone": "+237690004002", "motDePasse": "SecretOkok123!", "confirmationMotDePasse": "SecretOkok123!"},
             format="json",
         )
         self.assertEqual([e["canal"] for e in self._events(mock_pub) if e["code_evenement"] == "OTP_INSCRIPTION"], ["SMS"])

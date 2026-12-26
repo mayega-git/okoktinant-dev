@@ -45,6 +45,8 @@ export interface UserProfile {
   langue_preferee: Lang;
   doit_changer_mdp: boolean;
   date_inscription: string;
+  date_consentement?: string | null;
+  version_politique?: string;
 }
 
 export interface Accompagnement {

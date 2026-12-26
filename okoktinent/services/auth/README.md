@@ -27,6 +27,7 @@
 | `GET` | `/api/v1/users/me` | `Authentifié` (`ACTIF`) | Consulter son profil courant | `200`, `401`, `403`, `404` |
 | `PATCH` | `/api/v1/users/me` | `Authentifié` (`ACTIF`) | Modifier profil (`adresse`, `nom`, `languePreferee` ; OTP si `telephone`) | `200`, `202`, `409`, `422`, `429` |
 | `DELETE` | `/api/v1/users/me` | `CLIENT` (`ACTIF`) | Auto-suppression RGPD (vérifie commandes actives via Boutique) | `200`, `401`, `403`, `409`, `429` |
+| `GET` | `/api/v1/users/me/export` | `Authentifié` (`ACTIF`) | Export JSON de ses données (profil, consentement, 500 dernières actions du journal) | `200`, `401`, `403` |
 | `GET` | `/api/v1/users/staff` | `ADMIN` | Lister livreurs / fournisseurs (`?role=LIVREUR\|FOURNISSEUR`) | `200`, `401`, `403` |
 | `POST` | `/api/v1/users/staff` | `ADMIN` | Créer un compte `LIVREUR` ou `FOURNISSEUR` (mot de passe 72 h par SMS) | `201`, `403`, `409`, `422` |
 | `PATCH` | `/api/v1/users/staff/{id}` | `ADMIN` | Mettre à jour un compte staff | `200`, `403`, `404`, `409`, `422` |
@@ -55,7 +56,8 @@
   "languePreferee": "fr"
 }
 ```
-> Champs optionnels : `prenom`, `email`, `adresse`, `confirmationMotDePasse` (si présent doit être égal à `motDePasse`), `acceptePolitique` (défaut `true`, refusé si `false`), `languePreferee` (`fr` ou `en`, défaut `fr`).
+> Champs optionnels : `prenom`, `email`, `adresse`, `confirmationMotDePasse` (si présent doit être égal à `motDePasse`), `languePreferee` (`fr` ou `en`, défaut `fr`).
+> `acceptePolitique` est **obligatoire et doit valoir `true`** (case non pré-cochée côté site). La date et la version du texte accepté (`POLITIQUE_CONFIDENTIALITE_VERSION`) sont enregistrées sur le compte (`date_consentement`, `version_politique`, renvoyées par `GET /users/me`).
 
 **Réponse `201 Created` (`ProfileOut`) :**
 ```json

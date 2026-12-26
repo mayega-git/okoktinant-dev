@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from rest_framework import serializers
 
-from .models import ApplicationClient, CompteUtilisateur
+from .models import ApplicationClient, CompteUtilisateur, JournalActivite
 
 PHONE_REGEX = re.compile(r"^\+?[0-9]{8,15}$")
 
@@ -17,7 +17,9 @@ class RegisterSerializer(serializers.Serializer):
     adresse = serializers.CharField(max_length=255, required=False, default="", allow_blank=True)
     motDePasse = serializers.CharField(min_length=8, max_length=128)
     confirmationMotDePasse = serializers.CharField(min_length=8, max_length=128, required=False, allow_blank=False)
-    acceptePolitique = serializers.BooleanField(required=False, default=True)
+    acceptePolitique = serializers.BooleanField(
+        help_text="Consentement explicite au traitement des donnees personnelles (case non pre-cochee) : doit valoir true."
+    )
     languePreferee = serializers.ChoiceField(choices=["fr", "en"], default="fr")
 
     def validate_telephone(self, value: str) -> str:
@@ -29,7 +31,7 @@ class RegisterSerializer(serializers.Serializer):
         confirm = attrs.get("confirmationMotDePasse")
         if confirm is not None and confirm != attrs["motDePasse"]:
             raise serializers.ValidationError({"confirmationMotDePasse": "Les mots de passe ne correspondent pas."})
-        if attrs.get("acceptePolitique") is False:
+        if attrs.get("acceptePolitique") is not True:
             raise serializers.ValidationError({"acceptePolitique": "L'acceptation de la politique de confidentialité est obligatoire."})
         return attrs
 
@@ -93,7 +95,24 @@ class ProfileOutSerializer(serializers.ModelSerializer):
             "langue_preferee",
             "doit_changer_mdp",
             "date_inscription",
+            "date_consentement",
+            "version_politique",
         ]
+
+
+class ExportJournalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = JournalActivite
+        fields = ["type_action", "adresse_ip", "horodatage"]
+
+
+class ExportDonneesSerializer(serializers.Serializer):
+    """Export des donnees personnelles gardees par le service d'authentification (R47, droit d'acces)."""
+
+    profil = ProfileOutSerializer()
+    journal = ExportJournalSerializer(many=True)
+    date_export = serializers.DateTimeField()
+    autres_donnees = serializers.CharField()
 
 
 class ProfilePatchSerializer(serializers.Serializer):

@@ -236,9 +236,16 @@ class AuthService:
             existing.email = email or None
             existing.mot_de_passe_hache = make_password(mot_de_passe)
             existing.langue_preferee = langue
+            existing.date_consentement = timezone.now()
+            existing.version_politique = settings.POLITIQUE_CONFIDENTIALITE_VERSION
             try:
                 with transaction.atomic():
-                    existing.save(update_fields=["nom", "prenom", "adresse", "email", "mot_de_passe_hache", "langue_preferee"])
+                    existing.save(
+                        update_fields=[
+                            "nom", "prenom", "adresse", "email", "mot_de_passe_hache", "langue_preferee",
+                            "date_consentement", "version_politique",
+                        ]
+                    )
                     code = _issue_otp(existing, telephone, "INSCRIPTION")
             except IntegrityError:
                 return
@@ -257,6 +264,8 @@ class AuthService:
                         mot_de_passe_hache=make_password(mot_de_passe),
                         statut_compte=CompteUtilisateur.Statut.NON_ACTIVE,
                         langue_preferee=langue,
+                        date_consentement=timezone.now(),
+                        version_politique=settings.POLITIQUE_CONFIDENTIALITE_VERSION,
                     )
                     code = _issue_otp(user, telephone, "INSCRIPTION")
             except IntegrityError:

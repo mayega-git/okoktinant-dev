@@ -50,6 +50,10 @@ PASSWORD_HASHERS = [
 ]
 
 # R31 : longueur minimale, mots de passe courants et uniquement numeriques refuses.
+# R47 : version du texte d'information sur les donnees personnelles, enregistree avec chaque consentement.
+# A changer a chaque modification du texte (frontend : features/legal/confidentialite.page.ts).
+POLITIQUE_CONFIDENTIALITE_VERSION = os.environ.get("POLITIQUE_CONFIDENTIALITE_VERSION", "2026-12-v1")
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},

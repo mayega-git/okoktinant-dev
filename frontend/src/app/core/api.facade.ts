@@ -410,6 +410,17 @@ export class ApiFacade {
     return r?.statut === 'EN_ATTENTE_OTP';
   }
 
+  /** Copie JSON des données personnelles gardées par le service d'authentification. */
+  exporterMesDonnees(): Promise<Record<string, unknown>> {
+    if (environment.demoMode) return Promise.resolve({ profil: this.auth.profile(), journal: [], date_export: new Date().toISOString() });
+    return this.get('/users/me/export');
+  }
+
+  supprimerMonCompte(motDePasse: string, motif = ''): Promise<{ ok: boolean }> {
+    if (environment.demoMode) return Promise.resolve({ ok: true });
+    return firstValueFrom(this.http.request<{ ok: boolean }>('DELETE', `${this.base}/users/me`, { body: { motDePasse, motif } }));
+  }
+
   nouveauCodeRemise(id: string): Promise<{ codeRemise: string }> {
     if (environment.demoMode) return Promise.resolve({ codeRemise: '0000' });
     return this.post(`/commandes/${id}/code-remise`, {});
