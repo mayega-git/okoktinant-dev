@@ -11,6 +11,8 @@ x-django-env: &django-env
   REDIS_BROKER_URL: redis://:${REDIS_BROKER_PASSWORD:-dev_broker_pass}@redis-broker:6379/0
   REDIS_CACHE_URL: redis://:${REDIS_CACHE_PASSWORD:-dev_cache_pass}@redis-cache:6379/0
   INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev_internal_s2s_token}
+  # R43 : empreintes des jetons internes de chaque service (vide en local : jeton commun ci-dessus).
+  INTERNAL_TOKENS_ACCEPTES: ${INTERNAL_TOKENS_ACCEPTES:-}
   HTTPS_ENABLED: ${HTTPS_ENABLED:-false}
   JWT_PUBLIC_KEY_PEM: ${JWT_PUBLIC_KEY_PEM:-}
   JWT_PUBLIC_KEY_FILE: /run/secrets_dev/jwt_public.pem
@@ -88,6 +90,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_AUTH:-dev_secret_auth_key_change_in_prod_32chars}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_AUTH:-}
       POSTGRES_USER: svc_auth
       POSTGRES_PASSWORD: ${SVC_AUTH_DB_PASS:-CHANGE_ME_AUTH_PASS}
       DB_SCHEMA: schema_auth
@@ -128,6 +131,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_BOUTIQUE:-dev_secret_boutique_key_change_in_prod_32ch}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_BOUTIQUE:-}
       POSTGRES_USER: svc_boutique
       POSTGRES_PASSWORD: ${SVC_BOUTIQUE_DB_PASS:-CHANGE_ME_BOUTIQUE_PASS}
       DB_SCHEMA: schema_boutique
@@ -169,6 +173,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_BOUTIQUE:-dev_secret_boutique_key_change_in_prod_32ch}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_BOUTIQUE:-}
       POSTGRES_USER: svc_boutique
       POSTGRES_PASSWORD: ${SVC_BOUTIQUE_DB_PASS:-CHANGE_ME_BOUTIQUE_PASS}
       DB_SCHEMA: schema_boutique
@@ -193,6 +198,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_PAIEMENT:-dev_secret_paiement_key_change_in_prod_32ch}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_PAIEMENT:-}
       POSTGRES_USER: svc_paiement
       POSTGRES_PASSWORD: ${SVC_PAIEMENT_DB_PASS:-CHANGE_ME_PAIEMENT_PASS}
       DB_SCHEMA: schema_paiement
@@ -224,6 +230,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_LIVRAISON:-dev_secret_livraison_key_change_in_prod_32ch}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_LIVRAISON:-}
       POSTGRES_USER: svc_livraison
       POSTGRES_PASSWORD: ${SVC_LIVRAISON_DB_PASS:-CHANGE_ME_LIVRAISON_PASS}
       DB_SCHEMA: schema_livraison
@@ -252,6 +259,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_NOTIFICATION:-dev_secret_notif_key_change_in_prod_32chars}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_NOTIFICATION:-}
       POSTGRES_USER: svc_notification
       POSTGRES_PASSWORD: ${SVC_NOTIFICATION_DB_PASS:-CHANGE_ME_NOTIF_PASS}
       DB_SCHEMA: schema_notification
@@ -284,6 +292,7 @@ services:
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_NOTIFICATION:-dev_secret_notif_key_change_in_prod_32chars}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN_NOTIFICATION:-}
       POSTGRES_USER: svc_notification
       POSTGRES_PASSWORD: ${SVC_NOTIFICATION_DB_PASS:-CHANGE_ME_NOTIF_PASS}
       DB_SCHEMA: schema_notification
@@ -307,6 +316,7 @@ services:
     entrypoint: ["/bin/sh", "/etc/nginx/entrypoint.sh"]
     environment:
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev_internal_s2s_token}
+      INTERNAL_TOKEN_NGINX: ${INTERNAL_TOKEN_NGINX:-}
       CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-*}
       HTTPS_ENABLED: ${HTTPS_ENABLED:-true}
       TLS_MODE: ${TLS_MODE:-selfsigned}

@@ -272,9 +272,12 @@ class RemboursementTraiterAdminView(APIView):
         return Response(RemboursementSerializer(remb).data, status=status.HTTP_200_OK)
 
 
+from okok_common.permissions import internal_from  # noqa: E402  (R43, place ici pour limiter les conflits)
+
+
 class InternalPaiementRefundView(APIView):
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("boutique", "livraison")]
 
     @safe_extend_schema(
         tags=["Interne"],

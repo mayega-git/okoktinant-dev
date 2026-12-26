@@ -140,6 +140,21 @@ for secret_key in (
 ):
     ensure_secret(secret_key, 24)
 
+# R43 : un jeton interne par service (et pour nginx). Chaque conteneur ne recoit que le sien, en clair,
+# et les empreintes SHA-256 de tous (INTERNAL_TOKENS_ACCEPTES) pour reconnaitre l'appelant.
+# INTERNAL_TOKENS_SEPARES=false (console EB) : retour au seul jeton commun INTERNAL_SERVICE_TOKEN.
+import hashlib
+appelants_internes = ("auth", "boutique", "paiement", "livraison", "notification", "nginx")
+for nom in appelants_internes:
+    ensure_secret(f"INTERNAL_TOKEN_{nom.upper()}", 24)
+if env_map.get("INTERNAL_TOKENS_SEPARES", "true").strip().lower() == "false":
+    env_map["INTERNAL_TOKENS_ACCEPTES"] = ""
+else:
+    env_map["INTERNAL_TOKENS_ACCEPTES"] = ",".join(
+        f"{nom}:{hashlib.sha256(env_map[f'INTERNAL_TOKEN_{nom.upper()}'].encode('utf-8')).hexdigest()}"
+        for nom in appelants_internes
+    )
+
 if not env_map.get("APP_KEY_PEPPER") or env_map["APP_KEY_PEPPER"].startswith("CHANGE_ME"):
     env_map["APP_KEY_PEPPER"] = secrets.token_urlsafe(48)
 

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import urllib.error
 import urllib.request
 from typing import Any
 
 from django.conf import settings
+
+from .internes import jeton_sortant
 
 logger = logging.getLogger("okok.events")
 
@@ -39,7 +40,7 @@ def call_internal_service(
     """Invoke another microservice's /internal/* endpoint on backend_net."""
     headers = {
         "Content-Type": "application/json",
-        "X-Internal-Service-Token": os.environ.get("INTERNAL_SERVICE_TOKEN", ""),
+        "X-Internal-Service-Token": jeton_sortant(),
     }
     if correlation_id:
         headers["X-Correlation-ID"] = correlation_id

@@ -985,9 +985,12 @@ class FournisseurDashboardView(APIView):
         )
 
 
+from okok_common.permissions import internal_from  # noqa: E402  (R43, place ici pour limiter les conflits)
+
+
 class InternalVerifyPinView(APIView):
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("livraison")]
 
     def post(self, request, id_commande: str):
         cmd = Commande.objects.filter(id_commande=id_commande).first()
@@ -1000,7 +1003,7 @@ class InternalVerifyPinView(APIView):
 
 class InternalPaymentConfirmedView(APIView):
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("paiement")]
 
     def post(self, request, id_commande: str):
         cmd, _ = BoutiqueService.confirm_payment(
@@ -1012,7 +1015,7 @@ class InternalPaymentConfirmedView(APIView):
 
 class InternalCommandeStatusView(APIView):
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("livraison")]
 
     @transaction.atomic
     def post(self, request, id_commande: str):
@@ -1035,7 +1038,7 @@ class InternalCommandeStatusView(APIView):
 
 class InternalCommandePaymentInfoView(APIView):
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("paiement")]
 
     def get(self, _request, id_commande: str):
         cmd = Commande.objects.filter(id_commande=id_commande).first()

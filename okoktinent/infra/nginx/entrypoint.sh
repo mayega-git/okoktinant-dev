@@ -4,7 +4,8 @@ set -eu
 TLS_MODE="${TLS_MODE:-selfsigned}"
 HTTPS_ENABLED="${HTTPS_ENABLED:-true}"
 CORS_ALLOW_ORIGIN="${CORS_ALLOW_ORIGIN:-*}"
-INTERNAL_SERVICE_TOKEN="${INTERNAL_SERVICE_TOKEN:-dev_internal_s2s_token}"
+# R43 : jeton interne propre a la passerelle s'il existe, sinon l'ancien jeton commun.
+INTERNAL_SERVICE_TOKEN="${INTERNAL_TOKEN_NGINX:-${INTERNAL_SERVICE_TOKEN:-dev_internal_s2s_token}}"
 APP_KEY_REQUIRED_ON_LOGIN="${APP_KEY_REQUIRED_ON_LOGIN:-true}"
 TLS_CERT_DIR="${TLS_CERT_DIR:-/etc/nginx/certs}"
 TLS_CERT_FILE="${TLS_CERT_FILE:-$TLS_CERT_DIR/okok.crt}"
