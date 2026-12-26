@@ -76,7 +76,7 @@ class PaiementService:
         if op not in ALLOWED_OPERATORS:
             raise UnprocessableProblem("Opérateur invalide (MTN_MOMO, ORANGE_MONEY, SANDBOX, ESPECES).")
 
-        # Server-authoritative check against Boutique order when reachable
+        # Montant, statut et proprietaire controles par Boutique : sans sa reponse, aucun paiement (refus par defaut).
         code_http, info = call_internal_service(
             f"{settings.BOUTIQUE_INTERNAL_URL}/commandes/{id_commande}/payment-info",
             method="GET",
@@ -84,6 +84,8 @@ class PaiementService:
         )
         if code_http == 404:
             raise NotFoundProblem("Commande introuvable pour ce paiement.")
+        if code_http != 200:
+            raise ServiceUnavailableProblem("Vérification de la commande impossible pour le moment, réessayez dans un instant.")
         if code_http == 200:
             statut_cmd = info.get("statutCommande")
             # Nouvel essai en especes apres une reponse perdue : Boutique a deja confirme la commande
@@ -108,8 +110,6 @@ class PaiementService:
                 )
 
         is_cash = op == "ESPECES"
-        if is_cash and code_http != 200:
-            raise ServiceUnavailableProblem("Boutique injoignable : paiement en espèces impossible pour le moment.")
         mode = "ESPECES_LIVRAISON" if is_cash else "MOBILE_MONEY"
         ref_tx = f"TX-{secrets.token_hex(5).upper()}"
 
@@ -197,15 +197,21 @@ class PaiementService:
             raise ConflictProblem("Opérateur du webhook incohérent avec la transaction.")
         if paiement.statut_paiement != "EN_ATTENTE":
             raise ConflictProblem(f"Transaction déjà finalisée ({paiement.statut_paiement}).")
-        if "montantFcfa" in payload:
+        statut_op = str(payload.get("statut", "")).upper()
+        # Un succes doit confirmer le montant ; un montant ou une devise fournis sont toujours controles.
+        if statut_op == "SUCCES" and payload.get("montantFcfa") in (None, ""):
+            raise UnprocessableProblem("montantFcfa obligatoire pour confirmer un paiement.")
+        if payload.get("montantFcfa") not in (None, ""):
             try:
                 hook_amount = Decimal(str(payload["montantFcfa"]))
             except Exception as exc:
                 raise UnprocessableProblem("montantFcfa webhook invalide.") from exc
-            if hook_amount != paiement.montant_fcfa:
+            if not hook_amount.is_finite() or hook_amount != paiement.montant_fcfa:
                 raise ConflictProblem("Montant webhook différent du montant initié.")
+        devise = str(payload.get("devise") or "").strip().upper()
+        if devise and devise != (paiement.devise or "XAF").upper():
+            raise ConflictProblem("Devise du webhook différente de celle du paiement (XAF).")
 
-        statut_op = str(payload.get("statut", "")).upper()
         paiement.id_evenement_operateur = id_evt
         try:
             if statut_op == "SUCCES":
