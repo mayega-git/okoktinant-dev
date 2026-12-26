@@ -69,5 +69,7 @@ class WebhookOperateurSerializer(serializers.Serializer):
     referenceTransaction = serializers.CharField(help_text="Référence de transaction communiquée au client lors de l'initiation.")
     statut = serializers.CharField(help_text="Résultat du paiement selon l'opérateur (par exemple SUCCESSFUL ou FAILED).")
     montantFcfa = serializers.DecimalField(
-        max_digits=12, decimal_places=2, required=False, help_text="Montant confirmé par l'opérateur, contrôlé côté serveur."
+        max_digits=12, decimal_places=2, required=False,
+        help_text="Montant confirmé par l'opérateur, contrôlé côté serveur. Obligatoire quand statut vaut SUCCES.",
     )
+    devise = serializers.CharField(required=False, help_text="Devise ISO 4217 ; si présente, doit être XAF.")

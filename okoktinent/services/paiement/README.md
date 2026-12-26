@@ -76,6 +76,8 @@
 ### Webhooks Opérateurs (`/api/v1/webhooks/momo` et `/webhooks/om`) — Référence Sandbox/Tests
 * **En-têtes requis** : `X-Webhook-Timestamp` (epoch UNIX ±300 s) et `X-Signature-HMAC` (`HMAC-SHA256(secret, "{timestamp}." + raw_body)` en hexadécimal).
 * **Anti-rejeu** : `idEvenementOperateur` unique ; un second envoi renvoie `409 Conflict`.
+* **Montant et devise** : un webhook `statut: SUCCES` doit porter `montantFcfa`, égal au montant initié (`422` s'il manque, `409` s'il diffère). Une `devise` fournie doit valoir `XAF` (`409` sinon).
+* **Initiation** : le montant, le statut et le propriétaire de la commande sont toujours vérifiés auprès de Boutique ; si Boutique ne répond pas, aucun paiement n'est créé (`503`, le client réessaie).
 
 ---
 
