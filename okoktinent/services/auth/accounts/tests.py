@@ -22,6 +22,20 @@ _PRIV_PEM = _KEY.private_bytes(serialization.Encoding.PEM, serialization.Private
 _PUB_PEM = _KEY.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
 
 
+def connexion_admin(client, telephone: str, mot_de_passe: str):
+    """Connexion d'un ADMIN en deux etapes (mot de passe puis code TOTP calcule ici), R29."""
+    from accounts import totp
+
+    r = client.post("/api/v1/auth/login", {"telephone": telephone, "motDePasse": mot_de_passe}, format="json")
+    if r.status_code != 200 or not r.data.get("totpRequis"):
+        return r
+    user = CompteUtilisateur.objects.get(telephone=telephone)
+    secret = r.data.get("secretTotp") or totp.dechiffrer(user.totp_secret_chiffre)
+    CompteUtilisateur.objects.filter(pk=user.pk).update(totp_dernier_pas=None)  # plusieurs connexions dans le meme pas de 30 s
+    code = totp.code_au_pas(secret, totp.pas_courant())
+    return client.post("/api/v1/auth/login/totp", {"jetonTotp": r.data["jetonTotp"], "code": code}, format="json")
+
+
 class _FakeRedisCache:
     def __init__(self):
         self.store: dict[str, str] = {}
@@ -190,7 +204,7 @@ class AuthEndpointsTests(APITestCase):
             admin_role, _ = RoleActeur.objects.get_or_create(code_role="ADMIN", defaults={"libelle": "Admin", "permissions_json": {"all": True}})
             CompteUtilisateur.objects.filter(id_utilisateur=admin_data["id_utilisateur"]).update(role=admin_role)
 
-            admin_tok = self.client.post("/api/v1/auth/login", {"telephone": "+237690000400", "motDePasse": "SecretOkok123!"}, format="json").data["accessToken"]
+            admin_tok = connexion_admin(self.client, "+237690000400", "SecretOkok123!").data["accessToken"]
             self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_tok}")
 
             # POST /users/staff creates NON_ACTIVE staff & publishes temp_password
@@ -306,7 +320,7 @@ class AppKeyAndSeedTests(APITestCase):
 
                 # Admin seed login + creation cle
                 self.client.credentials()
-                admin_tok = self.client.post("/api/v1/auth/login", {"telephone": "+237600000000", "motDePasse": "SeedAdminPass123!"}, format="json").data["accessToken"]
+                admin_tok = connexion_admin(self.client, "+237600000000", "SeedAdminPass123!").data["accessToken"]
                 self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_tok}")
 
                 r_create = self.client.post("/api/v1/admin/app-keys", {"nom": "front-angular", "description": "SPA Angular"}, format="json")
