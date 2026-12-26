@@ -12,6 +12,7 @@ from okok_common.exceptions import (
 )
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
+from okok_common.suivi import jeton_de_la_requete, jeton_suivi_valide
 from okok_common.permissions import IsInternalService, require_roles
 from drf_spectacular.utils import OpenApiParameter, inline_serializer
 from rest_framework import serializers, status
@@ -101,10 +102,13 @@ class PaiementDetailView(APIView):
         tags=TAG,
         summary="Consulter un paiement",
         description="Retourne le détail d'un paiement. Un client connecté ne peut voir que ses propres paiements, un administrateur les voit tous. "
-        "Un visiteur non connecté peut le consulter en indiquant le numéro de téléphone du payeur ou du destinataire de la commande.",
+        "Un visiteur non connecté envoie le jeton du lien de suivi de la commande dans l'en-tête X-Suivi-Token (le téléphone ne suffit pas).",
         parameters=[
             _ID_PAIEMENT,
-            OpenApiParameter("telephone", str, description="Téléphone du payeur ou du destinataire (format +237...), requis pour un visiteur non connecté."),
+            OpenApiParameter(
+                "X-Suivi-Token", str, location=OpenApiParameter.HEADER, required=False,
+                description="Jeton du lien de suivi de la commande, requis pour un visiteur non connecté.",
+            ),
         ],
         responses={200: PaiementSerializer, 403: None, 404: None},
     )
@@ -117,17 +121,10 @@ class PaiementDetailView(APIView):
                 raise ForbiddenProblem("Accès refusé.")
             return Response(PaiementSerializer(p).data, status=status.HTTP_200_OK)
 
-        tel = request.query_params.get("telephone", "").strip()
-        if not tel:
-            raise NotFoundProblem("Paiement introuvable.")
-        if p.tel_payeur and tel == p.tel_payeur:
-            return Response(PaiementSerializer(p).data, status=status.HTTP_200_OK)
-        code_http, info = call_internal_service(
-            f"{settings.BOUTIQUE_INTERNAL_URL}/commandes/{p.id_commande_ref}/payment-info",
-            method="GET",
-            correlation_id=getattr(request, "correlation_id", ""),
-        )
-        if code_http == 200 and info.get("telDestinataire") and tel == info.get("telDestinataire"):
+        # R32 : un visiteur prouve son droit avec le jeton du lien de suivi, verifie par Boutique.
+        if jeton_suivi_valide(
+            str(p.id_commande_ref), jeton_de_la_requete(request), correlation_id=getattr(request, "correlation_id", "")
+        ):
             return Response(PaiementSerializer(p).data, status=status.HTTP_200_OK)
         raise NotFoundProblem("Paiement introuvable.")
 

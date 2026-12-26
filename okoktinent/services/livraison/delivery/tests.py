@@ -95,10 +95,14 @@ class LivraisonTests(APITestCase):
         self.assertEqual(self.client.post(f"/api/v1/livraisons/{liv1_id}/position", {"latitude": 999, "longitude": 11.5}, format="json").status_code, 422)
         self.assertEqual(self.client.post(f"/api/v1/livraisons/{liv1_id}/position", {"latitude": 3.866, "longitude": 11.516}, format="json").status_code, 200)
 
-        # Visitor tracking requires ref+tel and shows GPS while EN_COURS
+        # R32 : suivi visiteur par jeton du lien de suivi (verifie par Boutique), pas par reference + telephone
         self.client.credentials()
         self.assertEqual(self.client.get(f"/api/v1/livraisons/{liv1_id}/suivi").status_code, 403)
-        r_suivi = self.client.get(f"/api/v1/livraisons/{liv1_id}/suivi?reference=OKK-LIVE1&telephone=%2B237690000111")
+        with patch("okok_common.suivi.call_internal_service", return_value=(200, {"valide": False})):
+            self.assertEqual(self.client.get(f"/api/v1/livraisons/{liv1_id}/suivi?reference=OKK-LIVE1&telephone=%2B237690000111").status_code, 403)
+        with patch("okok_common.suivi.call_internal_service", return_value=(200, {"valide": True})) as verif:
+            r_suivi = self.client.get(f"/api/v1/livraisons/{liv1_id}/suivi", HTTP_X_SUIVI_TOKEN="jeton-suivi")
+        self.assertTrue(verif.call_args.args[0].endswith(f"/commandes/{cmd_ok_id}/verifier-suivi"))
         self.assertEqual(r_suivi.status_code, 200)
         self.assertTrue(r_suivi.data["carteDisponible"])
 
@@ -134,9 +138,13 @@ class LivraisonTests(APITestCase):
         self.assertEqual(len(self.client.get("/api/v1/livraisons/historique").data["data"]), 1)
         self.assertEqual(len(self.client.get("/api/v1/livraisons/tournee").data["data"]), 1)
 
-        # B-11 : Public suivi by ?reference + ?telephone & internal by-commande
+        # B-11 / R32 : suivi visiteur par commande + jeton du lien de suivi & internal by-commande
         self.client.credentials()
-        self.assertEqual(self.client.get("/api/v1/livraisons/suivi?reference=OKK-LIVE1&telephone=%2B237690000111").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/livraisons/suivi?reference=OKK-LIVE1&telephone=%2B237690000111").status_code, 404)
+        with patch("okok_common.suivi.call_internal_service", return_value=(200, {"valide": True})):
+            self.assertEqual(self.client.get(f"/api/v1/livraisons/suivi?idCommande={cmd_ok_id}", HTTP_X_SUIVI_TOKEN="jeton-suivi").status_code, 200)
+        with patch("okok_common.suivi.call_internal_service", return_value=(200, {"valide": False})):
+            self.assertEqual(self.client.get(f"/api/v1/livraisons/suivi?idCommande={cmd_ok_id}", HTTP_X_SUIVI_TOKEN="faux").status_code, 404)
         self.assertEqual(
             self.client.get(f"/internal/livraisons/by-commande/{cmd_ok_id}", HTTP_X_INTERNAL_SERVICE_TOKEN="test-s2s-secret").status_code,
             200,

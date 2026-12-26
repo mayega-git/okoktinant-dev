@@ -153,6 +153,15 @@ def normalize_supplements(raw_supps: Any, menu_supps_by_id: dict[str, Supplement
     return [{"id_supplement": sid, "quantite": q} for sid, q in sorted(aggregated.items())]
 
 
+def texte_lien_suivi(cmd: Commande) -> str:
+    """Lien secret de suivi (R32) ajoute au message de commande, si l'adresse publique du site est configuree."""
+    base = getattr(settings, "FRONTEND_BASE_URL", "").rstrip("/")
+    if not base or not cmd.jeton_suivi:
+        return ""
+    # Le jeton est dans le fragment (#) : il n'est jamais envoye au serveur ni ecrit dans ses journaux.
+    return f" Suivi : {base}/suivi/{cmd.id_commande}#{cmd.jeton_suivi}"
+
+
 class BoutiqueService:
     @staticmethod
     @transaction.atomic
@@ -408,7 +417,7 @@ class BoutiqueService:
                 "canal": "SMS",
                 "contact_destinataire": final_tel or "client",
                 "langue": "fr",
-                "variables": {"reference": cmd.reference, "montant": str(montant_total)},
+                "variables": {"reference": cmd.reference, "montant": str(montant_total), "suivi": texte_lien_suivi(cmd)},
             },
         )
         return cmd

@@ -260,6 +260,7 @@ export class DemoApi {
     const cmd: Commande = {
       id_commande: uid('cmd'),
       reference: `OKT-${Math.floor(1000 + Math.random() * 9000)}`,
+      jeton_suivi: crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, ''),
       id_creneau_ref: payload.idCreneau,
       id_zone_ref: payload.idZone || null,
       mode_remise: payload.modeRemise,
@@ -307,19 +308,17 @@ export class DemoApi {
     return page(clone(this.commandes.map((c) => this.normalizeCommande(c))));
   }
 
-  getCommande(id: string, telephone?: string): Commande {
+  getCommande(id: string): Commande {
     const cmd = this.commandes.find((c) => c.id_commande === id || c.reference === id);
     if (!cmd) throw { status: 404, detail: 'Commande introuvable.' };
-    if (telephone && cmd.tel_visiteur && telephone !== cmd.tel_visiteur && telephone !== cmd.tel_destinataire) {
-      throw { status: 404, detail: 'Commande introuvable.' };
-    }
-    return clone(this.normalizeCommande(cmd));
+    const { jeton_suivi: _jeton, ...rest } = this.normalizeCommande(cmd);
+    return clone(rest as Commande);
   }
 
-  suiviCommande(reference: string, telephone: string): Commande {
-    const cmd = this.commandes.find((c) => c.reference.toLowerCase() === reference.toLowerCase() && (c.tel_visiteur === telephone || c.tel_destinataire === telephone));
+  suiviCommande(jeton: string): Commande {
+    const cmd = this.commandes.find((c) => !!jeton && c.jeton_suivi === jeton);
     if (!cmd) throw { status: 404, detail: 'Commande introuvable.' };
-    return clone(this.normalizeCommande(cmd));
+    return this.getCommande(cmd.id_commande);
   }
 
   livraisonCommande(id: string): SuiviLivraison {
@@ -519,11 +518,6 @@ export class DemoApi {
     inc.commentaire_admin = commentaireAdmin;
     this.persist();
     return clone(inc);
-  }
-
-  suiviReference(reference: string, telephone: string): SuiviLivraison {
-    const cmd = this.suiviCommande(reference, telephone);
-    return this.livraisonCommande(cmd.id_commande);
   }
 
   avisProduit(id: string): { data: Avis[]; summary: AvisSummary } {
