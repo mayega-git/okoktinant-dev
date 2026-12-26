@@ -21,10 +21,25 @@ import tempfile  # noqa: E402
 
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
 
-PNG_1PX = bytes.fromhex(
+# Ancienne image de test : signature PNG valide mais donnees compressees endommagees.
+# Depuis le reencodage (R13), elle est refusee (voir tests_reencodage.py).
+PNG_ENDOMMAGEE = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
 )
+
+
+def _png(taille=(1, 1)) -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    sortie = BytesIO()
+    Image.new("RGBA", taille, (255, 0, 0, 255)).save(sortie, "PNG")
+    return sortie.getvalue()
+
+
+PNG_1PX = _png()
 
 
 class MediaUploadTests(APITestCase):

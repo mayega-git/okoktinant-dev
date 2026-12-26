@@ -25,7 +25,17 @@ import tempfile  # noqa: E402
 
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
 
-WEBP_HEAD = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 24
+def _vraie_webp() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    sortie = BytesIO()
+    Image.new("RGB", (4, 4), (30, 120, 30)).save(sortie, "WEBP")
+    return sortie.getvalue()
+
+
+WEBP_HEAD = _vraie_webp()  # une vraie image : depuis R13 le fichier est decode puis reencode
 
 
 @override_settings(JWT_PRIVATE_KEY=_PRIV_PEM, JWT_PUBLIC_KEY=_PUB_PEM)

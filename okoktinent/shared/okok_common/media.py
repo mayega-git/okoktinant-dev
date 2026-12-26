@@ -10,6 +10,8 @@ restore_media, qui le recupere dans S3 et le remet dans le volume.
 
 Securite : le type est deduit du contenu du fichier (signature binaire), jamais du nom ni du
 Content-Type envoye par le navigateur ; le nom est aleatoire ; la taille est bornee.
+L'image est ensuite decodee puis reencodee (R13) : seuls les pixels sont conserves, ce qui retire
+les metadonnees (EXIF, position GPS, commentaires) et tout contenu cache ajoute au fichier.
 """
 from __future__ import annotations
 
@@ -111,6 +113,50 @@ def detect_image_extension(head: bytes) -> str | None:
     return None
 
 
+MAX_IMAGE_PIXELS = 40_000_000  # ~ 7 700 x 5 200 : au-dela, refus (bombe de decompression)
+MAX_IMAGE_COTE = 2048  # les images plus grandes sont reduites (affichage web)
+_FORMATS_PIL = {".jpg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+
+
+def reencoder_image(uploaded, ext: str):
+    """R13 : decode l'image et la reencode dans le meme format, sans aucune metadonnee."""
+    from io import BytesIO
+
+    from django.core.files.base import ContentFile
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    try:
+        uploaded.seek(0)
+        with Image.open(uploaded) as img:
+            if img.format != _FORMATS_PIL[ext]:
+                raise UnprocessableProblem("Le contenu de l'image ne correspond pas à son format.")
+            if img.width * img.height > MAX_IMAGE_PIXELS:
+                raise UnprocessableProblem("Image trop grande (dimensions).")
+            img.load()
+            img = ImageOps.exif_transpose(img)  # applique la rotation avant de retirer l'EXIF
+            if max(img.size) > MAX_IMAGE_COTE:
+                img.thumbnail((MAX_IMAGE_COTE, MAX_IMAGE_COTE))
+            # Copie des seuls pixels dans une image neuve : Pillow recopie sinon img.info
+            # (commentaire JPEG, profils, blocs texte PNG) lors de l'enregistrement.
+            pixels = img.convert("RGBA") if img.mode == "P" else img
+            img = Image.new(pixels.mode, pixels.size)
+            img.paste(pixels)
+            sortie = BytesIO()
+            if ext == ".jpg":
+                img.convert("RGB").save(sortie, "JPEG", quality=85, optimize=True)
+            elif ext == ".png":
+                mode = img.mode if img.mode in ("RGB", "RGBA", "L", "LA", "P") else "RGBA"
+                img.convert(mode).save(sortie, "PNG", optimize=True)
+            else:
+                mode = "RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB"
+                img.convert(mode).save(sortie, "WEBP", quality=85)
+    except UnprocessableProblem:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise UnprocessableProblem("Image illisible ou endommagée.") from exc
+    return ContentFile(sortie.getvalue())
+
+
 def store_image(uploaded, *, url_prefix: str) -> str:
     """Valide et enregistre une image envoyee en multipart. Renvoie son URL publique (ex. /media/produits/<nom>.jpg)."""
     if uploaded is None:
@@ -122,7 +168,8 @@ def store_image(uploaded, *, url_prefix: str) -> str:
     ext = detect_image_extension(head)
     if not ext:
         raise UnprocessableProblem("Formats acceptés : JPEG, PNG ou WebP.")
-    name = default_storage.save(f"{uuid.uuid4().hex}{ext}", uploaded)
+    propre = reencoder_image(uploaded, ext)
+    name = default_storage.save(f"{uuid.uuid4().hex}{ext}", propre)
     if _bucket():
         _backup(url_prefix, name)
     return f"{url_prefix.rstrip('/')}/{name}"
