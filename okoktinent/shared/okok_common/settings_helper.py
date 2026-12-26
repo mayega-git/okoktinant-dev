@@ -35,7 +35,8 @@ def build_base_drf_settings(extra_auth: list[str] | None = None) -> dict[str, An
         auth_classes.extend(extra_auth)
     cfg: dict[str, Any] = {
         "DEFAULT_AUTHENTICATION_CLASSES": auth_classes,
-        "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+        # R06 : refus par defaut. Chaque vue declare explicitement qui peut l'appeler (permission_classes).
+        "DEFAULT_PERMISSION_CLASSES": ["okok_common.permissions.RefusParDefaut"],
         "EXCEPTION_HANDLER": "okok_common.exceptions.rfc7807_exception_handler",
         "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
         "UNAUTHENTICATED_USER": None,
