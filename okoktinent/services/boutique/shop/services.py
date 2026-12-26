@@ -12,13 +12,12 @@ from typing import Any
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.utils import timezone
 from okok_common.events import call_internal_service, publish_domain_event
 from okok_common.exceptions import (
     ConflictProblem,
     NotFoundProblem,
-    TooManyRequestsProblem,
     UnprocessableProblem,
     require_int,
     require_uuid,
@@ -152,32 +151,6 @@ def normalize_supplements(raw_supps: Any, menu_supps_by_id: dict[str, Supplement
             raise UnprocessableProblem(f"Quantité max dépassée pour {supp_obj.nom} ({supp_obj.qte_max_par_plat}).")
         aggregated[s_id] = new_qte
     return [{"id_supplement": sid, "quantite": q} for sid, q in sorted(aggregated.items())]
-
-
-def _limiter_commandes_en_attente(*, user_id: str | None, telephone: str, ip: str) -> None:
-    """R38 : limite les commandes non payees par telephone (ou compte) et le nombre de commandes par adresse IP."""
-    max_attente = int(getattr(settings, "COMMANDES_EN_ATTENTE_MAX", 3))
-    en_attente = Commande.objects.filter(statut_commande="EN_ATTENTE_PAIEMENT", expire_reservation_a__gt=timezone.now())
-    cibles = Q(tel_visiteur=telephone) if telephone else Q()
-    if user_id:
-        cibles = (cibles | Q(id_client_ref=user_id)) if telephone else Q(id_client_ref=user_id)
-    if (telephone or user_id) and en_attente.filter(cibles).count() >= max_attente:
-        raise TooManyRequestsProblem(
-            f"Vous avez déjà {max_attente} commandes en attente de paiement. Payez-les ou attendez leur expiration (15 min)."
-        )
-    redis_client = getattr(settings, "OKOK_REDIS_CACHE", None)
-    if not ip or redis_client is None:
-        return
-    cle = f"okok:commandes:ip:{ip}"
-    try:
-        nb = redis_client.incr(cle)
-        if nb == 1:
-            redis_client.expire(cle, 15 * 60)
-    except Exception:  # cache indisponible : la limite par telephone reste active
-        logger.warning("R38 : compteur de commandes par IP indisponible")
-        return
-    if nb > int(getattr(settings, "COMMANDES_PAR_IP_MAX_15MIN", 10)):
-        raise TooManyRequestsProblem("Trop de commandes depuis cette connexion. Réessayez dans quelques minutes.")
 
 
 class BoutiqueService:
@@ -657,3 +630,34 @@ def _replay_outbox_event(evt: EvenementOutbox) -> bool:
         return code_http < 500
     logger.warning("Type d'outbox non rejouable : %s", evt.type_evenement)
     return True
+
+
+# R37 / R38 : regroupe en fin de fichier.
+from django.db.models import Q  # noqa: E402
+from okok_common.exceptions import TooManyRequestsProblem  # noqa: E402
+
+
+def _limiter_commandes_en_attente(*, user_id: str | None, telephone: str, ip: str) -> None:
+    """R38 : limite les commandes non payees par telephone (ou compte) et le nombre de commandes par adresse IP."""
+    max_attente = int(getattr(settings, "COMMANDES_EN_ATTENTE_MAX", 3))
+    en_attente = Commande.objects.filter(statut_commande="EN_ATTENTE_PAIEMENT", expire_reservation_a__gt=timezone.now())
+    cibles = Q(tel_visiteur=telephone) if telephone else Q()
+    if user_id:
+        cibles = (cibles | Q(id_client_ref=user_id)) if telephone else Q(id_client_ref=user_id)
+    if (telephone or user_id) and en_attente.filter(cibles).count() >= max_attente:
+        raise TooManyRequestsProblem(
+            f"Vous avez déjà {max_attente} commandes en attente de paiement. Payez-les ou attendez leur expiration (15 min)."
+        )
+    redis_client = getattr(settings, "OKOK_REDIS_CACHE", None)
+    if not ip or redis_client is None:
+        return
+    cle = f"okok:commandes:ip:{ip}"
+    try:
+        nb = redis_client.incr(cle)
+        if nb == 1:
+            redis_client.expire(cle, 15 * 60)
+    except Exception:  # cache indisponible : la limite par telephone reste active
+        logger.warning("R38 : compteur de commandes par IP indisponible")
+        return
+    if nb > int(getattr(settings, "COMMANDES_PAR_IP_MAX_15MIN", 10)):
+        raise TooManyRequestsProblem("Trop de commandes depuis cette connexion. Réessayez dans quelques minutes.")
