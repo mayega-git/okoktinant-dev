@@ -18,6 +18,8 @@ from rest_framework.views import APIView
 from .app_key_service import AppKeyService
 from .models import ApplicationClient, CompteUtilisateur
 from .serializers import (
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     AppKeyCreatedOutSerializer,
     AppKeyCreateSerializer,
     AppKeyOutSerializer,
@@ -190,6 +192,57 @@ class ChangePasswordView(APIView):
             ip=_client_ip(request),
         )
         return Response(ProfileOutSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+MSG_REINIT_DEMANDE = (
+    "Si un compte correspond, un code de réinitialisation vient d'être envoyé par e-mail "
+    "(par SMS si le compte n'a pas d'adresse). Il est valable 15 minutes."
+)
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+
+    @safe_extend_schema(
+        summary="Mot de passe oublié : demander un code",
+        description=(
+            "Envoie un code à 6 chiffres, à usage unique et valable 15 minutes, par e-mail (par SMS si le compte n'a pas d'adresse). "
+            "Identifiant : téléphone ou e-mail du compte. Au plus un code par minute. "
+            "La réponse est toujours la même, que le compte existe ou non."
+        ),
+        request=PasswordResetRequestSerializer,
+        responses={200: OpenApiTypes.OBJECT},
+        tags=[T_PUB],
+    )
+    def post(self, request):
+        ser = PasswordResetRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        AuthService.request_password_reset(identifiant=ser.validated_data["identifiant"], ip=_client_ip(request))
+        return Response({"ok": True, "message": MSG_REINIT_DEMANDE}, status=status.HTTP_200_OK)
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    @safe_extend_schema(
+        summary="Mot de passe oublié : choisir un nouveau mot de passe",
+        description=(
+            "Vérifie le code reçu et remplace le mot de passe. Toutes les sessions ouvertes sont fermées et le titulaire est prévenu. "
+            "Trois essais par code ; après dix codes faux, blocage temporaire. "
+            "Erreurs : 422 code incorrect ou expiré, ou mot de passe trop simple ; 429 trop de codes incorrects."
+        ),
+        request=PasswordResetConfirmSerializer,
+        responses={200: OpenApiTypes.OBJECT},
+        tags=[T_PUB],
+    )
+    def post(self, request):
+        ser = PasswordResetConfirmSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        AuthService.confirm_password_reset(
+            identifiant=d["identifiant"], code=d["code"], nouveau_mdp=d["nouveauMotDePasse"], ip=_client_ip(request)
+        )
+        return Response({"ok": True, "message": "Mot de passe modifié. Vous pouvez vous connecter."}, status=status.HTTP_200_OK)
 
 
 class RefreshView(APIView):

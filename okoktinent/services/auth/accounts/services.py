@@ -103,7 +103,7 @@ def _revoke_all_user_tokens_in_redis(user_id: Any) -> None:
             pass
 
 
-def _issue_otp(user: CompteUtilisateur, telephone_cible: str, motif: str) -> str:
+def _issue_otp(user: CompteUtilisateur, telephone_cible: str, motif: str, duree_min: int = 10) -> str:
     VerificationOtp.objects.filter(
         utilisateur=user,
         motif=motif,
@@ -115,7 +115,7 @@ def _issue_otp(user: CompteUtilisateur, telephone_cible: str, motif: str) -> str
         telephone_cible=telephone_cible,
         code_hache=_hash_otp(code),
         motif=motif,
-        date_expiration=timezone.now() + timedelta(minutes=10),
+        date_expiration=timezone.now() + timedelta(minutes=duree_min),
     )
     return code
 
@@ -137,6 +137,9 @@ def _notifier_email_ou_sms(event: dict[str, Any], email: str | None) -> None:
 
 
 MSG_TROP_D_ECHECS = "Trop d'échecs."
+MOTIFS_ACTIVATION = ("INSCRIPTION", "CHANGEMENT_NUMERO")
+MOTIF_REINIT = "REINITIALISATION_MDP"
+DUREE_CODE_REINIT_MIN = 15
 MSG_TROP_DE_CODES = "Trop de codes incorrects."
 MSG_CODE_INVALIDE = "Code incorrect ou expiré. Demandez un nouveau code si besoin."
 
@@ -322,7 +325,7 @@ class AuthService:
             otp = (
                 VerificationOtp.objects.select_for_update()
                 .select_related("utilisateur")
-                .filter(telephone_cible=telephone, est_consomme=False)
+                .filter(telephone_cible=telephone, est_consomme=False, motif__in=MOTIFS_ACTIVATION)
                 .order_by("-date_creation")
                 .first()
             )
@@ -477,6 +480,104 @@ class AuthService:
         _revoke_in_redis(access_jti, ttl_sec=settings.JWT_ACCESS_TTL_MIN * 60)
         _log_audit(user, "PASSWORD_CHANGED", ip)
         return user
+
+    @staticmethod
+    def _compte_pour_reinit(identifiant: str) -> CompteUtilisateur | None:
+        ident = identifiant.strip()
+        if not ident:
+            return None
+        qs = CompteUtilisateur.objects.select_related("role")
+        user = qs.filter(email__iexact=ident).first() if "@" in ident else qs.filter(telephone=ident).first()
+        if not user:
+            return None
+        staff_provisoire = user.statut_compte == CompteUtilisateur.Statut.NON_ACTIVE and user.doit_changer_mdp
+        return user if user.statut_compte == CompteUtilisateur.Statut.ACTIF or staff_provisoire else None
+
+    @staticmethod
+    def request_password_reset(*, identifiant: str, ip: str) -> None:
+        """Mot de passe oublie : envoie un code a usage unique (15 min, stocke hache) par e-mail, ou par SMS
+        si le compte n'a pas d'adresse. Meme reponse que le compte existe ou non (R04, R31)."""
+        user = AuthService._compte_pour_reinit(identifiant)
+        if not user:
+            return
+        recent = VerificationOtp.objects.filter(
+            utilisateur=user, motif=MOTIF_REINIT, date_creation__gt=timezone.now() - timedelta(seconds=60)
+        ).exists()
+        if recent:
+            return
+        code = _issue_otp(user, user.telephone, MOTIF_REINIT, duree_min=DUREE_CODE_REINIT_MIN)
+        _notifier_email_ou_sms(
+            {
+                "id_evenement_source": f"reinit:{user.id_utilisateur}:{int(timezone.now().timestamp())}",
+                "code_evenement": "REINITIALISATION_MDP",
+                "id_utilisateur_ref": str(user.id_utilisateur),
+                "canal": "SMS",
+                "contact_destinataire": user.telephone,
+                "langue": user.langue_preferee,
+                "variables": {"code": code, "nom": user.nom, "minutes": DUREE_CODE_REINIT_MIN},
+            },
+            email=user.email,
+        )
+        _log_audit(user, "PASSWORD_RESET_REQUESTED", ip)
+
+    @staticmethod
+    def confirm_password_reset(*, identifiant: str, code: str, nouveau_mdp: str, ip: str) -> None:
+        cle = f"reinit:{identifiant.strip().lower()}"
+        limites.verifier(cle, message=MSG_TROP_DE_CODES)
+        user = AuthService._compte_pour_reinit(identifiant)
+        with transaction.atomic():
+            otp = (
+                VerificationOtp.objects.select_for_update()
+                .filter(utilisateur=user, motif=MOTIF_REINIT, est_consomme=False)
+                .order_by("-date_creation")
+                .first()
+                if user
+                else None
+            )
+            valide = bool(
+                otp
+                and otp.date_expiration >= timezone.now()
+                and otp.nombre_tentatives < 3
+                and hmac.compare_digest(otp.code_hache, _hash_otp(code))
+            )
+            if otp and not valide:
+                otp.nombre_tentatives += 1
+                otp.save(update_fields=["nombre_tentatives"])
+        if not valide:
+            limites.echec(cle, seuil=10, message=MSG_TROP_DE_CODES)
+            raise UnprocessableProblem(MSG_CODE_INVALIDE)
+
+        valider_mot_de_passe(nouveau_mdp, nom=user.nom, prenom=user.prenom, telephone=user.telephone, email=user.email or "")
+        with transaction.atomic():
+            otp = VerificationOtp.objects.select_for_update().get(id_otp=otp.id_otp)
+            if otp.est_consomme:
+                raise UnprocessableProblem(MSG_CODE_INVALIDE)
+            otp.est_consomme = True
+            otp.save(update_fields=["est_consomme"])
+            user = CompteUtilisateur.objects.select_for_update().get(id_utilisateur=user.id_utilisateur)
+            user.mot_de_passe_hache = make_password(nouveau_mdp)
+            user.doit_changer_mdp = False
+            user.expiration_provisoire = None
+            if user.statut_compte == CompteUtilisateur.Statut.NON_ACTIVE:
+                user.statut_compte = CompteUtilisateur.Statut.ACTIF
+            user.save(update_fields=["mot_de_passe_hache", "doit_changer_mdp", "expiration_provisoire", "statut_compte"])
+            JetonRafraichissement.objects.filter(utilisateur=user).update(est_revoque=True)
+
+        _revoke_all_user_tokens_in_redis(user.id_utilisateur)
+        limites.reussite(cle, f"login:tel:{user.telephone}")
+        _notifier_email_ou_sms(
+            {
+                "id_evenement_source": f"mdp-modifie:{user.id_utilisateur}:{int(timezone.now().timestamp())}",
+                "code_evenement": "MOT_DE_PASSE_MODIFIE",
+                "id_utilisateur_ref": str(user.id_utilisateur),
+                "canal": "SMS",
+                "contact_destinataire": user.telephone,
+                "langue": user.langue_preferee,
+                "variables": {"nom": user.nom},
+            },
+            email=user.email,
+        )
+        _log_audit(user, "PASSWORD_RESET_DONE", ip)
 
     @staticmethod
     def refresh_session(*, refresh_token: str, ip: str = "") -> dict[str, Any]:

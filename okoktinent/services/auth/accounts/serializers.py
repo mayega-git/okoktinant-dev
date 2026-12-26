@@ -171,3 +171,13 @@ class AppKeyCreatedOutSerializer(AppKeyOutSerializer):
 
     class Meta(AppKeyOutSerializer.Meta):
         fields = [*AppKeyOutSerializer.Meta.fields, "cle"]
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    identifiant = serializers.CharField(max_length=150, help_text="Téléphone (+2376...) ou adresse e-mail du compte.")
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    identifiant = serializers.CharField(max_length=150, help_text="Le même téléphone ou e-mail qu'à la demande.")
+    code = serializers.RegexField(r"^\d{6}$", help_text="Code à 6 chiffres reçu par e-mail (ou SMS).")
+    nouveauMotDePasse = serializers.CharField(min_length=8, max_length=128)

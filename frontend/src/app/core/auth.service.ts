@@ -70,6 +70,19 @@ export class AuthService {
     await firstValueFrom(this.http.post(`${environment.apiBase}/auth/resend-otp`, { telephone }));
   }
 
+  /** Mot de passe oublie (R04) : un code est envoye par e-mail ; la reponse ne dit pas si le compte existe. */
+  async requestPasswordReset(identifiant: string): Promise<void> {
+    if (environment.demoMode) return;
+    await firstValueFrom(this.http.post(`${environment.apiBase}/auth/password-reset/request`, { identifiant }));
+  }
+
+  async confirmPasswordReset(identifiant: string, code: string, nouveauMotDePasse: string): Promise<void> {
+    if (environment.demoMode) return;
+    await firstValueFrom(
+      this.http.post(`${environment.apiBase}/auth/password-reset/confirm`, { identifiant, code, nouveauMotDePasse }),
+    );
+  }
+
   async changePassword(ancienMotDePasse: string, nouveauMotDePasse: string): Promise<void> {
     if (environment.demoMode) {
       const profile = this.profile();

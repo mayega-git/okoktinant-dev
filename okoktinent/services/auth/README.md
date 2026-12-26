@@ -12,11 +12,13 @@
 
 | Méthode | Chemin | Accès / Rôles | Description | Codes HTTP |
 |---|---|---|---|---|
-| `POST` | `/api/v1/auth/register` | Public (`Visiteur`) | Créer un compte client (`NON_ACTIVE`) + envoi OTP SMS | `201`, `409`, `422` |
-| `POST` | `/api/v1/auth/resend-otp` | Public (`Visiteur`) | Renvoyer un OTP (délai min 60 s) | `200`, `404`, `409`, `422`, `429` |
+| `POST` | `/api/v1/auth/register` | Public (`Visiteur`) | Créer un compte client (`NON_ACTIVE`) + envoi OTP (e-mail ou SMS) ; même réponse si le numéro ou l'e-mail est pris | `201`, `422` |
+| `POST` | `/api/v1/auth/resend-otp` | Public (`Visiteur`) | Renvoyer un OTP (délai min 60 s, réponse toujours identique) | `200`, `422` |
 | `POST` | `/api/v1/auth/verify-otp` | Public (`Visiteur` / `Authentifié`) | Valider OTP inscription ou changement numéro (max 3 essais) | `200`, `403`, `409`, `422`, `429` |
 | `POST` | `/api/v1/auth/login` | Public | Connexion téléphone + mot de passe → JWT RS256 | `200`, `401`, `403`, `422`, `429` |
-| `POST` | `/api/v1/auth/change-password` | `Authentifié` | Changer mot de passe (active un staff provisoire) | `200`, `401`, `422` |
+| `POST` | `/api/v1/auth/change-password` | `Authentifié` | Changer mot de passe (active un staff provisoire) | `200`, `400`, `401`, `422`, `429` |
+| `POST` | `/api/v1/auth/password-reset/request` | Public | Mot de passe oublié : code par e-mail (réponse toujours identique) | `200`, `422` |
+| `POST` | `/api/v1/auth/password-reset/confirm` | Public | Mot de passe oublié : code + nouveau mot de passe | `200`, `422`, `429` |
 | `POST` | `/api/v1/auth/refresh` | Public (via `refreshToken`) | Rotation refresh token + nouvel `accessToken` | `200`, `401`, `403` |
 | `POST` | `/api/v1/auth/logout` | `Authentifié` | Révocation JWT access + refresh (Redis + BDD) | `200`, `401` |
 | `GET` | `/api/v1/users` | `ADMIN` | Lister et rechercher tous les comptes (`?role=CLIENT&q=...&statut=...`) | `200`, `401`, `403` |
@@ -102,6 +104,12 @@
 }
 ```
 **Réponse `200 OK` :** `ProfileOut` avec `doit_changer_mdp: false` et `statut_compte: "ACTIF"`.
+
+### `POST /api/v1/auth/password-reset/request` & `POST /api/v1/auth/password-reset/confirm` (mot de passe oublié)
+1. `request` body `{"identifiant": "+2376..." | "vous@exemple.com"}` → toujours `200 {"ok": true, "message": ...}`, que le compte existe ou non. Si le compte (actif, ou personnel provisoire) existe, un code à 6 chiffres part **par e-mail** (par SMS si le compte n'a pas d'adresse) : aléatoire, à usage unique, valable **15 minutes**, stocké haché. Au plus un code par minute.
+2. `confirm` body `{"identifiant": "...", "code": "123456", "nouveauMotDePasse": "..."}` → `200`. Toutes les sessions sont fermées, le blocage de connexion du numéro est levé et le titulaire reçoit `MOT_DE_PASSE_MODIFIE`. Erreurs : `422` code incorrect ou expiré (même message que le compte existe ou non) ou mot de passe trop simple (le code n'est alors pas consommé) ; `429` après 10 codes faux.
+
+Un code de réinitialisation n'est pas accepté par `verify-otp`, et inversement.
 
 ### `POST /api/v1/auth/refresh`
 **Body JSON :** `{"refreshToken": "<refresh_actuel>"}`
