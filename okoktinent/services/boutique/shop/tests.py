@@ -252,8 +252,14 @@ class BoutiqueEndpointsTests(APITestCase):
         ref = ro.data["reference"]
         self.assertEqual(ro.data["adresse_livraison"], "Mvan carrefour Abbia")
         self.assertEqual(self.client.get(f"/api/v1/commandes/{cmd_id}").status_code, 404)
-        self.assertEqual(self.client.get(f"/api/v1/commandes/{cmd_id}?telephone=%2B237690123456").status_code, 200)
-        self.assertEqual(self.client.get(f"/api/v1/commandes/suivi?reference={ref}&telephone=%2B237690123456").status_code, 200)
+        # R32 : le telephone (meme avec la reference) n'ouvre plus la commande ; seul le jeton du lien de suivi le fait
+        self.assertEqual(self.client.get(f"/api/v1/commandes/{cmd_id}?telephone=%2B237690123456").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/commandes/suivi?reference={ref}&telephone=%2B237690123456").status_code, 404)
+        jeton = ro.data["jeton_suivi"]
+        self.assertGreaterEqual(len(jeton), 32)
+        self.assertEqual(self.client.get(f"/api/v1/commandes/{cmd_id}", HTTP_X_SUIVI_TOKEN=jeton).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/commandes/suivi", HTTP_X_SUIVI_TOKEN=jeton).data["id_commande"], cmd_id)
+        self.assertNotIn("jeton_suivi", self.client.get(f"/api/v1/commandes/{cmd_id}", HTTP_X_SUIVI_TOKEN=jeton).data)
 
         # Supplier lists & reads orders containing their products (phone masked)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_jwt(fourn_id, 'FOURNISSEUR')}")

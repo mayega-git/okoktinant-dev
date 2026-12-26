@@ -5,6 +5,7 @@ import { detailOf } from '../../core/errors';
 import { labelOf } from '../../core/labels';
 import { SuiviLivraison } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
+import { memoriserSuivi } from '../../core/suivi';
 import { MapComponent } from '../../shared/map.component';
 import { LabelPipe } from '../../shared/label.pipe';
 
@@ -52,6 +53,13 @@ export class TrackPage implements OnDestroy {
   private failed = false;
 
   constructor() {
+    // Lien de suivi ouvert : le jeton est dans le fragment (#). On le garde sur l'appareil puis on l'efface de l'adresse.
+    const id = this.route.snapshot.paramMap.get('id') || '';
+    const jeton = this.route.snapshot.fragment || '';
+    if (id && /^[A-Za-z0-9_-]{20,}$/.test(jeton)) {
+      memoriserSuivi(id, '', jeton);
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
     void this.load();
     this.timer = setInterval(() => void this.load(), 30000);
   }

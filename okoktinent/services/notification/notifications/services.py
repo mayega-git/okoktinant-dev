@@ -31,8 +31,8 @@ DEFAULT_TEMPLATES = {
     ("IDENTIFIANTS_STAFF", "en", "SMS"): ("Staff Credentials", "Hello {nom} ({role}), temporary password: {password} (valid 72h)."),
     ("STATUT_COMPTE", "fr", "IN_APP"): ("Statut du compte", "Le statut de votre compte est désormais : {statut}."),
     ("STATUT_COMPTE", "en", "IN_APP"): ("Account Status", "Your account status is now: {statut}."),
-    ("COMMANDE_CREEE", "fr", "SMS"): ("Commande enregistrée", "OkokTinent : commande {reference} enregistrée ({montant} FCFA). Finalisez le paiement sous 15 min."),
-    ("COMMANDE_CREEE", "en", "SMS"): ("Order Created", "OkokTinent: order {reference} created ({montant} FCFA). Complete payment within 15 min."),
+    ("COMMANDE_CREEE", "fr", "SMS"): ("Commande enregistrée", "OkokTinent : commande {reference} enregistrée ({montant} FCFA). Finalisez le paiement sous 15 min.{suivi}"),
+    ("COMMANDE_CREEE", "en", "SMS"): ("Order Created", "OkokTinent: order {reference} created ({montant} FCFA). Complete payment within 15 min.{suivi}"),
     ("COMMANDE_CONFIRMEE", "fr", "SMS"): ("Commande confirmée", "OkokTinent : commande {reference} confirmée. PIN remise : {pin}."),
     ("COMMANDE_CONFIRMEE", "en", "SMS"): ("Order Confirmed", "OkokTinent: order {reference} confirmed. Handoff PIN: {pin}."),
     ("ALERTE_STOCK_BAS", "fr", "IN_APP"): ("Stock bas", "Stock critique pour le produit {produit} ({stock} restants)."),
@@ -129,10 +129,17 @@ def get_or_seed_template(code_evenement: str, langue: str, canal: str) -> tuple[
     return tpl, tpl.corps_template
 
 
+class _Variables(dict):
+    """Une variable absente de l'evenement est rendue vide (et non laissee entre accolades)."""
+
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
 def _render_safe(template_body: str, variables: dict[str, Any], code_evenement: str) -> str:
     ctx = {"code_evenement": code_evenement, **variables}
     try:
-        return template_body.format_map({k: str(v) for k, v in ctx.items()})
+        return template_body.format_map(_Variables({k: str(v) for k, v in ctx.items()}))
     except Exception:
         return template_body
 

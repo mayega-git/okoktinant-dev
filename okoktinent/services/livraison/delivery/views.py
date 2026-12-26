@@ -1,6 +1,7 @@
 """Vues REST publiques et vues internes du microservice Livraison."""
 from __future__ import annotations
 
+import uuid
 from datetime import date, time
 from decimal import Decimal
 
@@ -18,6 +19,7 @@ from okok_common.exceptions import (
     require_int,
     require_uuid,
 )
+from okok_common.suivi import jeton_de_la_requete, jeton_suivi_valide
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
 from okok_common.permissions import IsInternalService, require_roles
@@ -626,18 +628,23 @@ class LivraisonPositionView(APIView):
         return Response({"ok": True}, status=status.HTTP_200_OK)
 
 
+_PARAM_SUIVI = OpenApiParameter(
+    "X-Suivi-Token", type=str, location=OpenApiParameter.HEADER, required=False,
+    description="Jeton du lien de suivi de la commande (remis à sa création), requis pour un visiteur non connecté.",
+)
+
+
 class LivraisonSuiviView(APIView):
     permission_classes = [AllowAny]
 
     @safe_extend_schema(
         tags=["Livraison - Suivi client"],
         summary="Suivre une livraison (par identifiant)",
-        description="Suivi public d'une livraison, sans connexion. Le numéro de référence de la commande et le téléphone du client doivent être fournis pour prouver l'identité du demandeur.",
+        description="Suivi d'une livraison. Sans connexion, le visiteur envoie le jeton du lien de suivi de sa commande dans l'en-tête X-Suivi-Token (la référence et le téléphone ne suffisent pas).",
         responses=LivraisonPublicSuiviSerializer,
         parameters=[
             OpenApiParameter("id_livraison", type=str, location=OpenApiParameter.PATH, description="Identifiant de la livraison."),
-            OpenApiParameter("reference", type=str, location=OpenApiParameter.QUERY, required=False, description="Référence de la commande."),
-            OpenApiParameter("telephone", type=str, location=OpenApiParameter.QUERY, required=False, description="Téléphone du client utilisé à la commande."),
+            _PARAM_SUIVI,
         ],
     )
     def get(self, request, id_livraison: str):
@@ -648,35 +655,38 @@ class LivraisonSuiviView(APIView):
         uid = str(request.user.id) if getattr(request.user, "is_authenticated", False) else None
         role = getattr(request.user, "role", "").upper() if getattr(request.user, "is_authenticated", False) else ""
         is_owner = uid and (str(liv.id_client_ref) == uid or role in ("ADMIN", "SUPERVISEUR"))
-        ref = request.query_params.get("reference", "")
-        tel = request.query_params.get("telephone", "")
-        if not is_owner and not (ref and tel and ref == liv.reference_commande and tel == liv.tel_destinataire):
+        if not is_owner and not jeton_suivi_valide(
+            str(liv.id_commande_ref), jeton_de_la_requete(request), correlation_id=getattr(request, "correlation_id", "")
+        ):
             raise ForbiddenProblem("Accès au suivi refusé.")
 
         return Response(_build_public_suivi_payload(liv), status=status.HTTP_200_OK)
 
 
 class LivraisonSuiviRefView(APIView):
-    """Suivi public par référence de commande + téléphone (sans UUID dans l'URL)."""
+    """Suivi visiteur par commande + jeton du lien de suivi (R32)."""
 
     permission_classes = [AllowAny]
 
     @safe_extend_schema(
         tags=["Livraison - Suivi client"],
-        summary="Suivre une livraison (par référence)",
-        description="Suivi public d'une livraison à partir de la référence de commande et du téléphone du client, sans avoir besoin de connaître l'identifiant technique.",
+        summary="Suivre une livraison (par commande)",
+        description="Suivi d'une livraison à partir de l'identifiant de la commande, sans connaître celui de la livraison. Le visiteur envoie le jeton du lien de suivi dans l'en-tête X-Suivi-Token.",
         responses=LivraisonPublicSuiviSerializer,
         parameters=[
-            OpenApiParameter("reference", type=str, location=OpenApiParameter.QUERY, required=True, description="Référence de la commande."),
-            OpenApiParameter("telephone", type=str, location=OpenApiParameter.QUERY, required=True, description="Téléphone du client utilisé à la commande."),
+            OpenApiParameter("idCommande", type=str, location=OpenApiParameter.QUERY, required=True, description="Identifiant de la commande."),
+            _PARAM_SUIVI,
         ],
     )
     def get(self, request):
-        ref = request.query_params.get("reference", "").strip()
-        tel = request.query_params.get("telephone", "").strip()
-        if not ref or not tel:
+        id_commande = request.query_params.get("idCommande", "").strip()
+        try:
+            id_commande = str(uuid.UUID(id_commande))
+        except ValueError as exc:
+            raise NotFoundProblem("Livraison introuvable.") from exc
+        if not jeton_suivi_valide(id_commande, jeton_de_la_requete(request), correlation_id=getattr(request, "correlation_id", "")):
             raise NotFoundProblem("Livraison introuvable.")
-        liv = Livraison.objects.filter(reference_commande__iexact=ref, tel_destinataire=tel).first()
+        liv = Livraison.objects.filter(id_commande_ref=id_commande).first()
         if not liv:
             raise NotFoundProblem("Livraison introuvable.")
         return Response(_build_public_suivi_payload(liv), status=status.HTTP_200_OK)

@@ -29,10 +29,10 @@
 | `GET` | `/api/v1/livraisons/active` | `LIVREUR` | Course active courante (`{ "data": null }` si aucune) | `200`, `403` |
 | `GET` | `/api/v1/livraisons/historique` | `LIVREUR` | Historique paginé des courses `LIVREE` / `ANNULEE` / `INCIDENT` | `200`, `403` |
 | `GET` | `/api/v1/livraisons/tournee` | `LIVREUR` | Tournée du jour (`?date=YYYY-MM-DD&creneau=...`) | `200`, `403`, `422` |
-| `GET` | `/api/v1/livraisons/suivi` | Public (`Visiteur`) | Suivi par `?reference=OKK-XXXX&telephone=+2376...` | `200`, `404` |
+| `GET` | `/api/v1/livraisons/suivi` | Public (`Visiteur`) | Suivi par `?idCommande=<uuid>` + en-tête `X-Suivi-Token` (jeton du lien de suivi, vérifié par Boutique) | `200`, `404` |
 | `POST` | `/api/v1/livraisons/{id}/accepter` | `LIVREUR` | Accepter atomiquement (`ENF-03`, renvoie coordonnées client) | `200`, `403`, `404`, `409` |
 | `POST` | `/api/v1/livraisons/{id}/position` | `LIVREUR` (assigné) | Envoyer position GPS (`ASSIGNEE` → `EN_COURS`, cache Redis 30 s) | `200`, `403`, `404`, `409`, `422` |
-| `GET` | `/api/v1/livraisons/{id}/suivi` | `CLIENT` (owner), `ADMIN`/`SUPERVISEUR`, ou `Visiteur` (`?reference=...&telephone=...`) | Suivre statut + position GPS (masquée si non active) | `200`, `403`, `404` |
+| `GET` | `/api/v1/livraisons/{id}/suivi` | `CLIENT` (owner), `ADMIN`/`SUPERVISEUR`, ou `Visiteur` (en-tête `X-Suivi-Token`) | Suivre statut + position GPS (masquée si non active) | `200`, `403`, `404` |
 | `POST` | `/api/v1/livraisons/{id}/terminer` | `LIVREUR` (assigné) | Clôturer par PIN (max 5 essais) + `tempArriveeC >= 60` + scellé | `200`, `403`, `404`, `409`, `422`, `429` |
 | `POST` | `/api/v1/livraisons/{id}/incidents` | `LIVREUR` (sa course), `ADMIN`, `SUPERVISEUR` | Signaler incident (et remboursement si `repasIsole=true`) | `201`, `403`, `404`, `422` |
 | `GET` | `/api/v1/incidents` | `ADMIN`, `SUPERVISEUR` | Lister tous les incidents (`?statut=EN_ANALYSE\|...`) | `200`, `403` |
@@ -73,7 +73,7 @@ Retourne :
 * Le **premier envoi GPS** bascule automatiquement la course de `ASSIGNEE` → `EN_COURS` et la commande Boutique vers `EN_LIVRAISON`.
 
 ### `GET /api/v1/livraisons/{id}/suivi`
-* Pour un **visiteur non authentifié**, passer obligatoirement `?reference=OKK-XXXX&telephone=%2B2376...` (encodage URL du `+`).
+* Pour un **visiteur non authentifié**, envoyer obligatoirement l'en-tête `X-Suivi-Token` (jeton du lien de suivi de la commande). La référence et le téléphone ne suffisent plus (R32).
 * `carteDisponible` vaut `true` **uniquement** lorsque `statut_livraison` est `"ASSIGNEE"` ou `"EN_COURS"` et qu'une coordonnée existe. Dès `LIVREE` ou `ANNULEE`, `position: null` et `carteDisponible: false` (confidentialité client/livreur).
 
 ### `POST /api/v1/livraisons/{id}/terminer`

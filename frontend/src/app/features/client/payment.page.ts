@@ -111,7 +111,7 @@ export class PaymentPage implements OnDestroy {
       return;
     }
     try {
-      const cmd = await this.api.commande(id, this.tel);
+      const cmd = await this.api.commande(id);
       this.commande.set(cmd);
       if (!this.tel) this.tel = cmd.tel_destinataire || cmd.tel_visiteur || '';
       if (cmd.statut_commande !== 'EN_ATTENTE_PAIEMENT') {
@@ -206,7 +206,7 @@ export class PaymentPage implements OnDestroy {
 
   private async refreshPay(id: string): Promise<void> {
     try {
-      const paiement = await this.api.paiement(id, this.tel);
+      const paiement = await this.api.paiement(id, this.commande()?.id_commande || '');
       this.paiement.set(paiement);
       if (paiement.statut_paiement === 'PAYE') {
         this.stopPolling();

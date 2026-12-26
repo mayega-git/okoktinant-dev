@@ -1,6 +1,7 @@
 """REST & /internal/* views for Boutique microservice (incl. commandes, produits, avis, tableaux de bord)."""
 from __future__ import annotations
 
+import hmac
 from datetime import date
 from decimal import Decimal
 
@@ -52,6 +53,7 @@ from .serializers import (
     AccompagnementSerializer,
     AvisPublicSerializer,
     AvisSerializer,
+    CommandeCreeeSerializer,
     CommandeSerializer,
     LignePanierSerializer,
     MenuSerializer,
@@ -618,11 +620,16 @@ class CommandesView(APIView):
             canal_vente=canal,
             correlation_id=getattr(request, "correlation_id", ""),
         )
-        return Response(CommandeSerializer(cmd).data, status=status.HTTP_201_CREATED)
+        # R32 : le jeton du lien de suivi n'est remis qu'a la creation, a celui qui commande.
+        return Response(CommandeCreeeSerializer(cmd).data, status=status.HTTP_201_CREATED)
 
 
-def _authorize_order_reader(request, cmd: Commande, *, allow_visitor_phone: bool = True) -> bool:
-    """Authorize ADMIN, owner CLIENT, involved FOURNISSEUR (hide_phone=True), or visitor with matching telephone."""
+def jeton_suivi_valide(cmd: Commande, jeton: str) -> bool:
+    return bool(jeton and cmd.jeton_suivi and hmac.compare_digest(str(jeton), cmd.jeton_suivi))
+
+
+def _authorize_order_reader(request, cmd: Commande, *, allow_visitor: bool = True) -> bool:
+    """Authorize ADMIN, owner CLIENT, involved FOURNISSEUR (hide_phone=True), or visitor holding the tracking token (R32)."""
     if getattr(request.user, "is_authenticated", False):
         role = request.user.role.upper()
         if role == "ADMIN" or str(cmd.id_client_ref) == str(request.user.id):
@@ -633,10 +640,8 @@ def _authorize_order_reader(request, cmd: Commande, *, allow_visitor_phone: bool
             raise ForbiddenProblem("Cette commande ne concerne pas vos produits.")
         raise ForbiddenProblem("Accès refusé.")
 
-    if allow_visitor_phone:
-        tel = request.query_params.get("telephone", "").strip()
-        if tel and cmd.tel_visiteur and tel == cmd.tel_visiteur:
-            return False
+    if allow_visitor and jeton_suivi_valide(cmd, request.headers.get("X-Suivi-Token", "")):
+        return False
     raise NotFoundProblem("Commande introuvable.")
 
 
@@ -665,19 +670,16 @@ class CommandeCodeRemiseView(APIView):
 
 
 class CommandeSuiviVisiteurView(APIView):
-    """Recherche publique sécurisée d'une commande par référence + téléphone."""
+    """Suivi visiteur par lien secret (R32) : le jeton du lien, envoye dans l'en-tete X-Suivi-Token, ouvre la commande."""
 
     permission_classes = [AllowAny]
 
     def get(self, request):
-        ref = request.query_params.get("reference", "").strip()
-        tel = request.query_params.get("telephone", "").strip()
-        if not ref or not tel:
-            raise NotFoundProblem("Commande introuvable.")
+        jeton = request.headers.get("X-Suivi-Token", "").strip()
         cmd = (
-            Commande.objects.prefetch_related("lignes__supplements", "historiques")
-            .filter(reference__iexact=ref, tel_visiteur=tel)
-            .first()
+            Commande.objects.prefetch_related("lignes__supplements", "historiques").filter(jeton_suivi=jeton).first()
+            if jeton
+            else None
         )
         if not cmd:
             raise NotFoundProblem("Commande introuvable.")
@@ -1031,6 +1033,17 @@ class InternalCommandeStatusView(APIView):
         if new_st == "ECHEC_LIVRAISON":
             ia.queue_incident(cmd)
         return Response({"ok": True, "statut": new_st}, status=status.HTTP_200_OK)
+
+
+class InternalVerifierSuiviView(APIView):
+    """Paiement et Livraison verifient ici le jeton de suivi d'un visiteur (R32)."""
+
+    authentication_classes = []
+    permission_classes = [IsInternalService]
+
+    def post(self, request, id_commande: str):
+        cmd = Commande.objects.filter(id_commande=id_commande).only("jeton_suivi").first()
+        return Response({"valide": bool(cmd and jeton_suivi_valide(cmd, request.data.get("jeton", "")))}, status=status.HTTP_200_OK)
 
 
 class InternalCommandePaymentInfoView(APIView):

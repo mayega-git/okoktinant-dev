@@ -188,6 +188,15 @@ class CommandeSerializer(serializers.ModelSerializer):
         return sum(lc.quantite for lc in obj.lignes.all())
 
 
+class CommandeCreeeSerializer(CommandeSerializer):
+    """Reponse de creation : ajoute jeton_suivi, le jeton du lien de suivi (R32), remis une seule fois."""
+
+    jeton_suivi = serializers.CharField(read_only=True, help_text="Jeton du lien de suivi (192 bits). À conserver : il n'est plus renvoyé ensuite.")
+
+    class Meta(CommandeSerializer.Meta):
+        fields = CommandeSerializer.Meta.fields + ["jeton_suivi"]
+
+
 class AvisSerializer(serializers.ModelSerializer):
     produit_nom = serializers.CharField(source="produit.nom", read_only=True)
     auteur_nom = serializers.SerializerMethodField()
