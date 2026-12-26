@@ -22,7 +22,7 @@ from okok_common.exceptions import (
     require_uuid,
 )
 from okok_common.pagination import paginate_queryset_response
-from okok_common.permissions import IsInternalService, internal_from, require_roles
+from okok_common.permissions import IsInternalService, require_roles
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -983,6 +983,9 @@ class FournisseurDashboardView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+from okok_common.permissions import internal_from  # noqa: E402  (R43, place ici pour limiter les conflits)
 
 
 class InternalVerifyPinView(APIView):

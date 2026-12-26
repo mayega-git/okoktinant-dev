@@ -7,7 +7,7 @@ from okok_common.media import delete_image, store_image
 from okok_common.exceptions import ForbiddenProblem, NotFoundProblem
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
-from okok_common.permissions import IsInternalService, internal_from, require_roles
+from okok_common.permissions import IsInternalService, require_roles
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -455,6 +455,9 @@ class UserDetailView(APIView):
         if not user:
             raise NotFoundProblem("Compte utilisateur introuvable.")
         return Response(ProfileOutSerializer(user).data, status=status.HTTP_200_OK)
+
+
+from okok_common.permissions import internal_from  # noqa: E402  (R43, place ici pour limiter les conflits)
 
 
 class InternalUserDetailView(APIView):

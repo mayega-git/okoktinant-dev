@@ -12,7 +12,7 @@ from okok_common.exceptions import (
 )
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
-from okok_common.permissions import IsInternalService, internal_from, require_roles
+from okok_common.permissions import IsInternalService, require_roles
 from drf_spectacular.utils import OpenApiParameter, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
@@ -270,6 +270,9 @@ class RemboursementTraiterAdminView(APIView):
             commentaire=str(request.data.get("commentaire", "")),
         )
         return Response(RemboursementSerializer(remb).data, status=status.HTTP_200_OK)
+
+
+from okok_common.permissions import internal_from  # noqa: E402  (R43, place ici pour limiter les conflits)
 
 
 class InternalPaiementRefundView(APIView):
