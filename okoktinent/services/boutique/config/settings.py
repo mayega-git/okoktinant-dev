@@ -41,6 +41,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 JWT_ISSUER = "okoktinent-auth"
 
 AUTH_INTERNAL_URL = os.environ.get("AUTH_INTERNAL_URL", "http://auth:8000/internal")
+# R37 / R38 : bornes anti-abus (quantites, panier, commandes non payees, commandes par IP sur 15 min).
+QUANTITE_MAX_PAR_ARTICLE = int(os.environ.get("QUANTITE_MAX_PAR_ARTICLE", "20"))
+PANIER_LIGNES_MAX = int(os.environ.get("PANIER_LIGNES_MAX", "30"))
+COMMANDES_EN_ATTENTE_MAX = int(os.environ.get("COMMANDES_EN_ATTENTE_MAX", "3"))
+COMMANDES_PAR_IP_MAX_15MIN = int(os.environ.get("COMMANDES_PAR_IP_MAX_15MIN", "10"))
 LIVRAISON_INTERNAL_URL = os.environ.get("LIVRAISON_INTERNAL_URL", "http://livraison:8000/internal")
 PAIEMENT_INTERNAL_URL = os.environ.get("PAIEMENT_INTERNAL_URL", "http://paiement:8000/internal")
 ORDER_WINDOW_ENABLED = os.environ.get("ORDER_WINDOW_ENABLED", "false").lower() == "true"

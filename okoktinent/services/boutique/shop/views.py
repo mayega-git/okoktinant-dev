@@ -491,7 +491,7 @@ class PanierLignesView(APIView):
         panier_base = resolve_or_create_panier(uid, visitor)
         panier = Panier.objects.select_for_update().get(id_panier=panier_base.id_panier)
         prod_uuid = require_uuid(request.data.get("idProduit"), "idProduit")
-        qte = require_int(request.data.get("quantite", 1), "quantite", min_val=1)
+        qte = require_int(request.data.get("quantite", 1), "quantite", min_val=1, max_val=_quantite_max())
         prod = Produit.objects.select_related("menu").filter(id_produit=prod_uuid, statut_publication="PUBLIE").first()
         if not prod or prod.stock_disponible < qte:
             raise ConflictProblem("Produit indisponible ou stock insuffisant.")
@@ -519,11 +519,15 @@ class PanierLignesView(APIView):
                 break
 
         if lp:
+            if lp.quantite + qte > _quantite_max():
+                raise UnprocessableProblem(f"Au plus {_quantite_max()} unités par article.")
             if lp.quantite + qte > prod.stock_disponible:
                 raise ConflictProblem("Quantité cumulée supérieure au stock disponible.")
             lp.quantite += qte
             lp.save(update_fields=["quantite"])
         else:
+            if LignePanier.objects.filter(panier=panier).count() >= int(getattr(settings, "PANIER_LIGNES_MAX", 30)):
+                raise UnprocessableProblem("Panier plein : retirez un article avant d'en ajouter un autre.")
             LignePanier.objects.create(
                 panier=panier,
                 produit=prod,
@@ -533,6 +537,11 @@ class PanierLignesView(APIView):
             )
 
         return Response(_panier_response_payload(panier))
+
+
+def _quantite_max() -> int:
+    """R37 : quantite bornee par ligne de panier (en plus du stock)."""
+    return int(getattr(settings, "QUANTITE_MAX_PAR_ARTICLE", 20))
 
 
 class PanierLigneDetailView(APIView):
@@ -549,7 +558,7 @@ class PanierLigneDetailView(APIView):
         ).first()
         if not lp:
             raise NotFoundProblem("Ligne de panier introuvable.")
-        qte = require_int(request.data.get("quantite"), "quantite", min_val=1)
+        qte = require_int(request.data.get("quantite"), "quantite", min_val=1, max_val=_quantite_max())
         if lp.produit.statut_publication != "PUBLIE" or qte > lp.produit.stock_disponible:
             raise ConflictProblem("Stock disponible insuffisant pour cette quantité.")
         lp.quantite = qte
@@ -617,6 +626,7 @@ class CommandesView(APIView):
             frais_livraison_fcfa=frais,
             canal_vente=canal,
             correlation_id=getattr(request, "correlation_id", ""),
+            ip=request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", ""),
         )
         return Response(CommandeSerializer(cmd).data, status=status.HTTP_201_CREATED)
 

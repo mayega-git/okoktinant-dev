@@ -4,7 +4,7 @@ import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
-import { Menu, Panier, Supplement } from '../../core/models';
+import { Menu, Panier, Supplement, QUANTITE_MAX_PAR_ARTICLE } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { IconComponent } from '../../shared/icon.component';
 
@@ -62,7 +62,7 @@ import { IconComponent } from '../../shared/icon.component';
                         <app-icon name="minus" [size]="16" />
                       </button>
                       <strong>{{ ligne.quantite }}</strong>
-                      <button type="button" [attr.aria-label]="'Augmenter ' + ligne.nom_produit" [disabled]="busy()" (click)="change(ligne, ligne.quantite + 1)">
+                      <button type="button" [attr.aria-label]="'Augmenter ' + ligne.nom_produit" [disabled]="busy() || ligne.quantite >= maxQuantite" (click)="change(ligne, ligne.quantite + 1)">
                         <app-icon name="plus" [size]="16" />
                       </button>
                     </div>
@@ -108,6 +108,7 @@ export class CartPage {
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
   readonly total = computed(() => (this.panier()?.lignes || []).reduce((sum, l) => sum + this.lineTotal(l), 0));
+  readonly maxQuantite = QUANTITE_MAX_PAR_ARTICLE;
   readonly count = computed(() => (this.panier()?.lignes || []).reduce((sum, l) => sum + l.quantite, 0));
 
   constructor() {

@@ -229,7 +229,8 @@ class BoutiqueEndpointsTests(APITestCase):
         r_upd = self.client.patch(f"/api/v1/panier/lignes/{line_id}", {"quantite": 1}, HTTP_X_VISITOR_TOKEN=visitor_tok, format="json")
         self.assertEqual(r_upd.status_code, 200)
         self.assertEqual(r_upd.data["lignes"][0]["quantite"], 1)
-        self.assertEqual(self.client.patch(f"/api/v1/panier/lignes/{line_id}", {"quantite": 99}, HTTP_X_VISITOR_TOKEN=visitor_tok, format="json").status_code, 409)
+        # R37 : quantite au-dela de la borne par article -> 422 (avant meme le controle de stock)
+        self.assertEqual(self.client.patch(f"/api/v1/panier/lignes/{line_id}", {"quantite": 99}, HTTP_X_VISITOR_TOKEN=visitor_tok, format="json").status_code, 422)
 
         # Visitor checkout with nomDestinataire/telDestinataire/adresseLivraison + visitor lookup
         ro = self.client.post(

@@ -128,6 +128,9 @@ export interface Panier {
   lignes: LignePanier[];
 }
 
+/** Quantité maximale par article, alignée sur QUANTITE_MAX_PAR_ARTICLE côté boutique. */
+export const QUANTITE_MAX_PAR_ARTICLE = 20;
+
 export interface Commande {
   id_commande: string;
   reference: string;
