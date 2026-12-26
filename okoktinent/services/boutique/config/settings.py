@@ -61,3 +61,9 @@ AI_SERVICE_TOKEN = os.environ.get("AI_SERVICE_TOKEN", "")
 IA_CATALOGUE_TOKEN = os.environ.get("IA_CATALOGUE_TOKEN", "")
 globals().update(build_https_security_settings())
 reload_drf_settings(SPECTACULAR_SETTINGS)
+
+# R37 / R38 : bornes anti-abus (quantites, panier, commandes non payees, commandes par IP sur 15 min).
+QUANTITE_MAX_PAR_ARTICLE = int(os.environ.get("QUANTITE_MAX_PAR_ARTICLE", "20"))
+PANIER_LIGNES_MAX = int(os.environ.get("PANIER_LIGNES_MAX", "30"))
+COMMANDES_EN_ATTENTE_MAX = int(os.environ.get("COMMANDES_EN_ATTENTE_MAX", "3"))
+COMMANDES_PAR_IP_MAX_15MIN = int(os.environ.get("COMMANDES_PAR_IP_MAX_15MIN", "10"))

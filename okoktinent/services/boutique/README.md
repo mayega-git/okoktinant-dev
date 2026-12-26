@@ -51,6 +51,13 @@
 
 ---
 
+
+### Bornes anti-abus (R37, R38)
+
+* Quantité par article : de 1 à `QUANTITE_MAX_PAR_ARTICLE` (20), cumul compris ; au plus `PANIER_LIGNES_MAX` (30) lignes par panier (`422` au-delà).
+* Commande en ligne refusée (`429`) si le même téléphone ou le même compte a déjà `COMMANDES_EN_ATTENTE_MAX` (3) commandes non payées et non expirées, ou si la même adresse IP a passé plus de `COMMANDES_PAR_IP_MAX_15MIN` (10) commandes en 15 minutes (compteur Redis ; sans cache, seule la limite par téléphone s'applique). Les ventes directes (fournisseur, admin) ne sont pas limitées.
+* Les réservations non payées sont libérées après 15 minutes (déjà en place).
+
 ## 2. Contrats détaillés clés
 
 ### En-tête visiteur `X-Visitor-Token` (Panier sans connexion)
