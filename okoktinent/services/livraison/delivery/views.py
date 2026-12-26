@@ -19,6 +19,7 @@ from okok_common.exceptions import (
     require_int,
     require_uuid,
 )
+from okok_common.audit import noter_avant
 from okok_common.suivi import jeton_de_la_requete, jeton_suivi_valide
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
@@ -245,6 +246,7 @@ class ZoneDetailView(APIView):
         zone = ZoneLivraison.objects.filter(id_zone=id_zone).first()
         if not zone:
             raise NotFoundProblem("Zone de livraison introuvable.")
+        noter_avant(request, {"nom_zone": zone.nom_zone, "tarif_fcfa": zone.tarif_fcfa, "active": zone.active})
         if "nomZone" in request.data:
             new_nom = str(request.data["nomZone"]).strip()
             if not new_nom:

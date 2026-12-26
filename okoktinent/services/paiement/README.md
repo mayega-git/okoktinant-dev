@@ -84,3 +84,9 @@
 2. **Polling de confirmation Mobile Money** : après un `202` sur `POST /api/v1/paiements`, afficher une vue d'attente (« Validez le débit USSD sur votre téléphone ») et interroger `GET /api/v1/paiements/{id}` (ou `GET /api/v1/commandes/{id}` qui passera à `CONFIRMEE`) toutes les **3 à 5 secondes** jusqu'à `PAYE` ou `ECHOUE` (avec arrêt au bout de 15 min).
 3. **Mode `ESPECES`** : après `201`, rediriger directement vers l'écran de suivi de commande ; ne pas attendre un passage immédiat à `PAYE` avant l'arrivée du livreur.
 4. **Règle d'échec** : si `statut_paiement === "ECHOUE"`, afficher `motif_echec` et proposer un nouvel essai avec une nouvelle `Idempotency-Key` (sans recréer de panier tant que les 15 min ne sont pas écoulées).
+
+### Journal d'audit (R21)
+
+* Toute écriture réussie (POST, PUT, PATCH, DELETE) faite par un membre du personnel (ADMIN, SUPERVISEUR, FOURNISSEUR, LIVREUR) est tracée dans `journal_audit` : auteur (identifiant du jeton), rôle, adresse IP, action, cible, données envoyées (mots de passe, codes et jetons masqués) et, pour les prix, la valeur précédente.
+* Le journal est en ajout seul : l'application refuse toute modification ou suppression d'une ligne (`okok_common/audit.py`). La durée de conservation (12 mois) et la protection côté base relèvent de l'exploitation.
+* Lecture : `GET /api/v1/paiements/audit` (ADMIN), filtres `auteur`, `action`, `depuis`. Les remboursements demandés par un autre service (`/internal/paiements/refund`) sont aussi tracés, avec le rôle `SERVICE`.

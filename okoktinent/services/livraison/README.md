@@ -101,3 +101,9 @@ Retourne :
    * Tant que le livreur a une course `ASSIGNEE`/`EN_COURS`, bloquer le bouton d'acceptation sur les autres courses (`409 ENF-03`).
    * Envoyer `POST .../position` toutes les **30 secondes** via `navigator.geolocation.watchPosition` / intervalle.
    * Sur l'écran de remise, imposer la saisie numérique de la température (`>= 60 °C`) et la case à cocher d'intégrité du scellé avant d'appeler `/terminer`.
+
+### Journal d'audit (R21)
+
+* Toute écriture réussie (POST, PUT, PATCH, DELETE) faite par un membre du personnel (ADMIN, SUPERVISEUR, FOURNISSEUR, LIVREUR) est tracée dans `journal_audit` : auteur (identifiant du jeton), rôle, adresse IP, action, cible, données envoyées (mots de passe, codes et jetons masqués) et, pour les prix, la valeur précédente.
+* Le journal est en ajout seul : l'application refuse toute modification ou suppression d'une ligne (`okok_common/audit.py`). La durée de conservation (12 mois) et la protection côté base relèvent de l'exploitation.
+* Lecture : `GET /api/v1/livraisons/audit` (ADMIN), filtres `auteur`, `action`, `depuis`.

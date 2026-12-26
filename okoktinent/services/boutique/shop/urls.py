@@ -1,4 +1,7 @@
 from django.urls import path
+from okok_common.audit_views import vue_journal_audit
+
+from .models import JournalAudit
 
 from .views import (
     AdminDashboardView,
@@ -39,6 +42,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("admin/audit", vue_journal_audit(JournalAudit, tag="Boutique - Administration", service="boutique").as_view(), name="journal-audit"),
     path("menus", MenusView.as_view(), name="menus"),
     path("medias", MediaUploadView.as_view(), name="medias-upload"),
     path("ia/recommendations", IaRecommandationsView.as_view(), name="ia-recommendations"),

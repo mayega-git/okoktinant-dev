@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from okok_common.audit import noter_avant
 from okok_common.events import call_internal_service, publish_domain_event
 from okok_common.exceptions import (
     ConflictProblem,
@@ -334,6 +335,7 @@ class ProduitDetailView(APIView):
     @transaction.atomic
     def patch(self, request, id_produit: str):
         prod = self._get_owned_product(str(id_produit), request, lock=True)
+        noter_avant(request, {"prix_fcfa": prod.prix_fcfa, "statut": getattr(prod, "statut", ""), "version": prod.version})
         client_version = request.data.get("version")
         if client_version is not None:
             parsed_ver = require_int(client_version, "version", min_val=1)
@@ -1383,6 +1385,7 @@ class SupplementAdminView(APIView):
         s = Supplement.objects.filter(id_supplement=id_supplement).first()
         if not s:
             raise NotFoundProblem("Supplément introuvable.")
+        noter_avant(request, {"nom": s.nom, "prix_fcfa": s.prix_fcfa})
         if "nom" in request.data:
             s.nom = str(request.data["nom"]).strip()[:100] or s.nom
         if "unite" in request.data:

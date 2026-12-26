@@ -115,3 +115,9 @@ Toujours renvoyer le champ `"version"` reçu lors du dernier `GET` afin de déte
 * Le visiteur non connecté présente ce jeton dans l'en-tête `X-Suivi-Token` pour lire sa commande, sa livraison et son paiement. La référence `OKK-…` (32 bits) et le téléphone ne donnent plus accès.
 * Paiement et Livraison font vérifier le jeton par `POST /internal/commandes/{id}/verifier-suivi` (`{"jeton": "..."}` → `{"valide": true|false}`) ; si Boutique ne répond pas, l'accès est refusé.
 * Si `FRONTEND_BASE_URL` est défini (ex. `https://okoktinent.cm`), le message `COMMANDE_CREEE` contient le lien `<FRONTEND_BASE_URL>/suivi/<id>#<jeton>`. Le jeton est dans le fragment : le navigateur ne l'envoie jamais au serveur, il n'apparaît donc pas dans les journaux. Sans cette variable, le lien n'est donné que sur la page de confirmation.
+
+### Journal d'audit (R21)
+
+* Toute écriture réussie (POST, PUT, PATCH, DELETE) faite par un membre du personnel (ADMIN, SUPERVISEUR, FOURNISSEUR, LIVREUR) est tracée dans `journal_audit` : auteur (identifiant du jeton), rôle, adresse IP, action, cible, données envoyées (mots de passe, codes et jetons masqués) et, pour les prix, la valeur précédente.
+* Le journal est en ajout seul : l'application refuse toute modification ou suppression d'une ligne (`okok_common/audit.py`). La durée de conservation (12 mois) et la protection côté base relèvent de l'exploitation.
+* Lecture : `GET /api/v1/admin/audit` (ADMIN), filtres `auteur`, `action`, `depuis`.

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from django.db import models
+from okok_common.audit import JournalImmuableMixin
 
 
 class RoleActeur(models.Model):
@@ -87,7 +88,9 @@ class JetonRafraichissement(models.Model):
         db_table = "jeton_rafraichissement"
 
 
-class JournalActivite(models.Model):
+class JournalActivite(JournalImmuableMixin, models.Model):
+    """Journal en ajout seul (R21) : ni modification ni suppression par l'ORM."""
+
     id_journal = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     utilisateur = models.ForeignKey(
         CompteUtilisateur,
