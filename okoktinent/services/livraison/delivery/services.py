@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -63,6 +63,31 @@ def _persist_hot_chain_incident(id_livraison: Any, scelle_intact: bool, temp_c: 
         return inc
 
 
+def _maintenant_local() -> datetime:
+    return timezone.localtime(timezone.now())
+
+
+def creneau_ferme_a_la_commande(creneau: CreneauHoraire, maintenant: datetime | None = None) -> bool:
+    """R39 : heure limite verifiee avec l'heure du serveur (fuseau TIME_ZONE).
+
+    - creneau a date precise : ferme si cette date est passee, ou si c'est aujourd'hui et l'heure limite est passee ;
+    - creneau recurrent : ferme pour aujourd'hui une fois l'heure limite passee (les autres jours restent ouverts).
+    Heure limite = debut du creneau moins CRENEAU_DELAI_COMMANDE_MIN minutes.
+    """
+    local = timezone.localtime(maintenant) if maintenant else _maintenant_local()
+    aujourdhui = local.date()
+    if creneau.date_specifique:
+        if creneau.date_specifique < aujourdhui:
+            return True
+        if creneau.date_specifique > aujourdhui:
+            return False
+    elif creneau.jour_semaine is None or creneau.jour_semaine != aujourdhui.weekday():
+        return False
+    delai = timedelta(minutes=int(getattr(settings, "CRENEAU_DELAI_COMMANDE_MIN", 0)))
+    limite = timezone.make_aware(datetime.combine(aujourdhui, creneau.heure_debut), local.tzinfo) - delai
+    return local >= limite
+
+
 class LivraisonService:
     @staticmethod
     def ensure_no_slot_overlap(*, jour_semaine: int | None, date_specifique: Any, heure_debut, heure_fin, exclude_id=None) -> None:
@@ -119,6 +144,8 @@ class LivraisonService:
         creneau = CreneauHoraire.objects.select_for_update().filter(id_creneau=id_creneau, statut_creneau="ACTIF").first()
         if not creneau:
             raise ConflictProblem("Créneau inexistant ou désactivé.")
+        if creneau_ferme_a_la_commande(creneau):
+            raise ConflictProblem("Heure limite de commande dépassée pour ce créneau.")
 
         LivraisonService._reclaim_expired_reservations(creneau.id_creneau)
 

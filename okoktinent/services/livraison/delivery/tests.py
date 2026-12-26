@@ -15,6 +15,13 @@ from rest_framework.test import APITestCase
 from delivery.models import CreneauHoraire, IncidentLivraison, Livraison, Livreur, ReservationCreneau, ZoneLivraison
 from delivery.services import LivraisonService
 
+
+def _DIMANCHE_MATIN():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime(2026, 12, 27, 8, 0, tzinfo=ZoneInfo("Africa/Douala"))
+
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _PRIV = _KEY.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
 _PUB = _KEY.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
@@ -30,6 +37,7 @@ def _jwt(sub: str, role: str) -> str:
 
 
 @override_settings(JWT_PUBLIC_KEY=_PUB)
+@patch("delivery.services._maintenant_local", _DIMANCHE_MATIN)  # R39 : horloge fixe, creneaux de semaine ouverts
 class LivraisonTests(APITestCase):
     @patch.dict(os.environ, {"INTERNAL_SERVICE_TOKEN": "test-s2s-secret"})
     @patch("delivery.views.call_internal_service")
@@ -189,6 +197,7 @@ class SeedDemoTests(APITestCase):
 
 
 @patch.dict(os.environ, {"INTERNAL_SERVICE_TOKEN": "test-s2s-secret"})
+@patch("delivery.services._maintenant_local", _DIMANCHE_MATIN)  # R39 : horloge fixe, creneaux de semaine ouverts
 class ReservationConfirmationTests(APITestCase):
     """Une reservation payee ne doit plus expirer ni rendre sa place."""
 

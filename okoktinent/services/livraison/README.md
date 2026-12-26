@@ -101,3 +101,10 @@ Retourne :
    * Tant que le livreur a une course `ASSIGNEE`/`EN_COURS`, bloquer le bouton d'acceptation sur les autres courses (`409 ENF-03`).
    * Envoyer `POST .../position` toutes les **30 secondes** via `navigator.geolocation.watchPosition` / intervalle.
    * Sur l'écran de remise, imposer la saisie numérique de la température (`>= 60 °C`) et la case à cocher d'intégrité du scellé avant d'appeler `/terminer`.
+
+### Heure limite de commande (R39)
+
+* Vérifiée avec l'heure du serveur (`Africa/Douala`) lors de la réservation (`/internal/creneaux/{id}/reserve`, `409` si dépassée) et de la vérification de disponibilité.
+* Créneau récurrent : fermé pour le jour même dès `heure_debut - CRENEAU_DELAI_COMMANDE_MIN` (les autres jours, la prochaine occurrence reste ouverte). Créneau à date précise : fermé si la date est passée, ou le jour même après l'heure limite.
+* `CRENEAU_DELAI_COMMANDE_MIN` vaut `0` par défaut (commande possible jusqu'au début du créneau) ; la valeur métier reste à fixer.
+* `GET /api/v1/creneaux` renvoie `ouvert_a_la_commande` ; le site masque les créneaux fermés.

@@ -50,7 +50,7 @@ from .serializers import (
     ZoneUpdateSerializer,
     resolve_live_gps,
 )
-from .services import LivraisonService
+from .services import LivraisonService, creneau_ferme_a_la_commande
 
 VALID_INCIDENT_TYPES = {"RETARD", "CLIENT_ABSENT", "COLIS_ENDOMMAGE", "NON_CONFORMITE_CHAINE_CHAUD", "AUTRE"}
 VALID_DECISION_ADMIN = {"EN_ANALYSE", "REMPLACEMENT", "REMBOURSEMENT", "AVOIR", "CLOTURE", "SANS_SUITE"}
@@ -825,7 +825,11 @@ class InternalCreneauDispoView(APIView):
         if not cr:
             raise NotFoundProblem("Créneau introuvable.")
         restant = max(0, cr.capacite_max - cr.reservations_actuelles)
-        return Response({"disponible": restant > 0, "placesRestantes": restant}, status=status.HTTP_200_OK)
+        ouvert = not creneau_ferme_a_la_commande(cr)
+        return Response(
+            {"disponible": ouvert and restant > 0, "placesRestantes": restant, "ouvertALaCommande": ouvert},
+            status=status.HTTP_200_OK,
+        )
 
 
 _JOURS_IA = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")

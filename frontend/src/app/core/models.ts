@@ -180,6 +180,8 @@ export interface Creneau {
   capacite_max: number;
   reservations_actuelles: number;
   places_restantes: number;
+  /** Faux une fois l'heure limite de commande passée (heure du serveur). */
+  ouvert_a_la_commande?: boolean;
   statut_creneau: string;
 }
 

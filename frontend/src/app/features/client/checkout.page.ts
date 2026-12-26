@@ -140,7 +140,7 @@ export class CheckoutPage {
     try {
       const [zones, creneaux, panier, menus] = await Promise.all([this.api.zones(), this.api.creneaux(), this.api.panier(), this.api.menus()]);
       this.zones.set(zones.data.filter((z) => z.active));
-      this.creneaux.set(creneaux.data.filter((c) => c.places_restantes > 0));
+      this.creneaux.set(creneaux.data.filter((c) => c.places_restantes > 0 && c.ouvert_a_la_commande !== false));
       this.panier.set(panier);
       this.menus.set(menus.data);
       this.idCreneau = this.creneaux()[0]?.id_creneau || '';
