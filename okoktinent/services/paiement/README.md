@@ -17,6 +17,7 @@
 | `POST` | `/api/v1/paiements/{id}/rembourser` | `ADMIN` | Déclencher un remboursement total ou partiel | `200` (effectué), `202` (manuel), `403`, `404`, `409`, `422` |
 | `POST` | `/api/v1/webhooks/momo` | Passrelle MTN MoMo (HMAC) | Callback asynchrone MTN Mobile Money | `200`, `401`, `404`, `409`, `422` |
 | `POST` | `/api/v1/webhooks/om` | Passerelle Orange Money (HMAC) | Callback asynchrone Orange Money | `200`, `401`, `404`, `409`, `422` |
+| `GET` | `/api/v1/paiements/mode` | Public | Mode de paiement (`SANDBOX` = démonstration, aucun argent débité ; le site affiche alors un bandeau) | `200` |
 
 > La route `/internal/paiements/refund` est bloquée côté Nginx (`403`) et appelée uniquement en interne par Boutique/Livraison lors d'annulations ou incidents chaîne du chaud.
 
