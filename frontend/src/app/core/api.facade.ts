@@ -352,6 +352,12 @@ export class ApiFacade {
     return this.post('/users/staff', body);
   }
 
+  /** Retire le second facteur d'un autre administrateur (telephone perdu), R29. */
+  reinitialiserTotp(id: string): Promise<unknown> {
+    if (environment.demoMode) return Promise.resolve({ ok: true });
+    return this.post(`/users/${id}/totp/reset`, {});
+  }
+
   statutCompte(id: string, action: 'SUSPENDRE' | 'REACTIVER'): Promise<UserProfile> {
     if (environment.demoMode) return Promise.resolve(this.demo.setStatut(id, action));
     return this.post(`/users/${id}/statut`, { action });

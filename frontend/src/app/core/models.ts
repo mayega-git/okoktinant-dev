@@ -23,6 +23,16 @@ export interface AuthTokens {
   doitChangerMdp: boolean;
 }
 
+/** Connexion d'un administrateur : le code TOTP est demande avant les jetons (R29). */
+export interface TotpChallenge {
+  totpRequis: true;
+  totpAConfigurer: boolean;
+  jetonTotp: string;
+  role: UserRole;
+  secretTotp?: string;
+  otpauthUri?: string;
+}
+
 export interface UserProfile {
   id_utilisateur: string;
   role: UserRole;

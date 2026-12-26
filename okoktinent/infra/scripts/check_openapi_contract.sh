@@ -16,7 +16,7 @@ django.setup()
 from drf_spectacular.generators import SchemaGenerator
 
 # Actions legitimes sans corps de requete.
-NO_BODY = ("/rotate", "/encaisser-especes", "/accepter", "/lire", "/internal/")
+NO_BODY = ("/rotate", "/totp/reset", "/encaisser-especes", "/accepter", "/lire", "/internal/")
 schema = SchemaGenerator().get_schema(request=None, public=True)
 ops = [(p, m, o) for p, v in schema["paths"].items() for m, o in v.items() if isinstance(o, dict)]
 sans_cle = [p for p, _, o in ops if "AppKeyAuth" not in str(o.get("security")) and not p.startswith("/api/v1/webhooks")]

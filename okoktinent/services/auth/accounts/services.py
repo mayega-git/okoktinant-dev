@@ -12,6 +12,9 @@ from typing import Any
 import jwt
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core import signing
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from okok_common.auth import is_jti_revoked, load_jwt_public_key
@@ -26,6 +29,7 @@ from okok_common.exceptions import (
     UnprocessableProblem,
 )
 
+from . import limites, totp
 from .models import (
     CompteUtilisateur,
     JetonRafraichissement,
@@ -100,7 +104,7 @@ def _revoke_all_user_tokens_in_redis(user_id: Any) -> None:
             pass
 
 
-def _issue_otp(user: CompteUtilisateur, telephone_cible: str, motif: str) -> str:
+def _issue_otp(user: CompteUtilisateur, telephone_cible: str, motif: str, duree_min: int = 10) -> str:
     VerificationOtp.objects.filter(
         utilisateur=user,
         motif=motif,
@@ -112,7 +116,7 @@ def _issue_otp(user: CompteUtilisateur, telephone_cible: str, motif: str) -> str
         telephone_cible=telephone_cible,
         code_hache=_hash_otp(code),
         motif=motif,
-        date_expiration=timezone.now() + timedelta(minutes=10),
+        date_expiration=timezone.now() + timedelta(minutes=duree_min),
     )
     return code
 
@@ -133,6 +137,57 @@ def _notifier_email_ou_sms(event: dict[str, Any], email: str | None) -> None:
         publish_domain_event("events:notification", {**event, "canal": "EMAIL", "contact_destinataire": email})
 
 
+MSG_TROP_D_ECHECS = "Trop d'échecs."
+MOTIFS_ACTIVATION = ("INSCRIPTION", "CHANGEMENT_NUMERO")
+SEL_TOTP = "okok-login-totp"
+DUREE_JETON_TOTP_SEC = 300
+MOTIF_REINIT = "REINITIALISATION_MDP"
+DUREE_CODE_REINIT_MIN = 15
+MSG_TROP_DE_CODES = "Trop de codes incorrects."
+MSG_CODE_INVALIDE = "Code incorrect ou expiré. Demandez un nouveau code si besoin."
+
+_HASH_FACTICE: str | None = None
+
+
+def _hash_factice() -> str:
+    """Hachage de reference pour un numero inconnu : la verification prend le meme temps (R31)."""
+    global _HASH_FACTICE
+    if _HASH_FACTICE is None:
+        _HASH_FACTICE = make_password(secrets.token_urlsafe(16))
+    return _HASH_FACTICE
+
+
+def valider_mot_de_passe(mdp: str, *, nom: str = "", prenom: str = "", telephone: str = "", email: str = "") -> None:
+    """Refuse les mots de passe courts, courants, uniquement numeriques ou reprenant nom, numero ou e-mail (R31)."""
+    try:
+        validate_password(mdp)
+    except ValidationError as exc:
+        raise UnprocessableProblem(
+            "Mot de passe trop simple ou trop courant : choisissez-en un autre, d'au moins 8 caractères."
+        ) from exc
+    bas = mdp.lower()
+    chiffres_tel = "".join(c for c in telephone if c.isdigit())
+    reprises = [nom, prenom, email.split("@")[0], chiffres_tel[-8:]]
+    if any(len(r) >= 4 and r.lower() in bas for r in reprises if r):
+        raise UnprocessableProblem("Le mot de passe ne doit pas reprendre votre nom, votre numéro ou votre e-mail.")
+
+
+def _prevenir_titulaire(user: CompteUtilisateur, email: str | None) -> None:
+    """Previent le titulaire d'un numero ou d'un e-mail qu'une inscription a ete tentee avec (R31)."""
+    _notifier_email_ou_sms(
+        {
+            "id_evenement_source": f"register-existing:{user.id_utilisateur}:{int(timezone.now().timestamp()) // 600}",
+            "code_evenement": "INSCRIPTION_COMPTE_EXISTANT",
+            "id_utilisateur_ref": str(user.id_utilisateur),
+            "canal": "SMS",
+            "contact_destinataire": user.telephone,
+            "langue": user.langue_preferee,
+            "variables": {"nom": user.nom},
+        },
+        email=email or None,
+    )
+
+
 class AuthService:
     """Implements all Auth endpoints and rules cleanly."""
 
@@ -147,33 +202,66 @@ class AuthService:
         mot_de_passe: str,
         langue: str,
         ip: str,
-    ) -> CompteUtilisateur:
-        ensure_default_roles()
-        existing = CompteUtilisateur.objects.filter(telephone=telephone).first()
-        if existing:
-            if existing.statut_compte == CompteUtilisateur.Statut.NON_ACTIVE:
-                raise ConflictProblem("Compte déjà créé mais non activé : veuillez valider ou renvoyer votre code OTP.")
-            raise ConflictProblem("Ce numéro de téléphone est déjà enregistré.")
-        if email and CompteUtilisateur.objects.filter(email=email).exists():
-            raise ConflictProblem("Cette adresse e-mail est déjà enregistrée.")
+    ) -> None:
+        """Inscription. La reponse est la meme que le numero ou l'e-mail soit libre ou deja pris (R31).
 
-        role_client = RoleActeur.objects.get(code_role="CLIENT")
-        try:
-            with transaction.atomic():
-                user = CompteUtilisateur.objects.create(
-                    role=role_client,
-                    nom=nom,
-                    prenom=prenom,
-                    telephone=telephone,
-                    email=email or None,
-                    adresse=adresse,
-                    mot_de_passe_hache=make_password(mot_de_passe),
-                    statut_compte=CompteUtilisateur.Statut.NON_ACTIVE,
-                    langue_preferee=langue,
-                )
-                code = _issue_otp(user, telephone, "INSCRIPTION")
-        except IntegrityError as exc:
-            raise ConflictProblem("Ce numéro ou cette adresse e-mail est déjà enregistré.") from exc
+        - numero libre (et e-mail libre) : compte cree, code OTP envoye ;
+        - numero en attente d'activation : informations mises a jour, nouveau code (au plus un par minute) ;
+        - numero ou e-mail deja utilise par un compte actif : rien n'est cree, le titulaire est prevenu.
+        """
+        ensure_default_roles()
+        valider_mot_de_passe(mot_de_passe, nom=nom, prenom=prenom, telephone=telephone, email=email or "")
+        existing = CompteUtilisateur.objects.filter(telephone=telephone).first()
+        email_pris = (
+            CompteUtilisateur.objects.filter(email=email).exclude(telephone=telephone).first() if email else None
+        )
+
+        if existing and existing.statut_compte != CompteUtilisateur.Statut.NON_ACTIVE:
+            _prevenir_titulaire(existing, existing.email)
+            _log_audit(existing, "REGISTER_EXISTING_PHONE", ip)
+            return
+        if email_pris:
+            _prevenir_titulaire(email_pris, email)
+            _log_audit(email_pris, "REGISTER_EXISTING_EMAIL", ip)
+            return
+
+        if existing:
+            # Compte jamais active : la personne qui recevra le code en deviendra titulaire.
+            recent = VerificationOtp.objects.filter(
+                utilisateur=existing, motif="INSCRIPTION", date_creation__gt=timezone.now() - timedelta(seconds=60)
+            ).exists()
+            if recent:
+                return
+            existing.nom, existing.prenom, existing.adresse = nom, prenom, adresse
+            existing.email = email or None
+            existing.mot_de_passe_hache = make_password(mot_de_passe)
+            existing.langue_preferee = langue
+            try:
+                with transaction.atomic():
+                    existing.save(update_fields=["nom", "prenom", "adresse", "email", "mot_de_passe_hache", "langue_preferee"])
+                    code = _issue_otp(existing, telephone, "INSCRIPTION")
+            except IntegrityError:
+                return
+            user = existing
+        else:
+            role_client = RoleActeur.objects.get(code_role="CLIENT")
+            try:
+                with transaction.atomic():
+                    user = CompteUtilisateur.objects.create(
+                        role=role_client,
+                        nom=nom,
+                        prenom=prenom,
+                        telephone=telephone,
+                        email=email or None,
+                        adresse=adresse,
+                        mot_de_passe_hache=make_password(mot_de_passe),
+                        statut_compte=CompteUtilisateur.Statut.NON_ACTIVE,
+                        langue_preferee=langue,
+                    )
+                    code = _issue_otp(user, telephone, "INSCRIPTION")
+            except IntegrityError:
+                # Inscription concurrente sur le meme numero ou e-mail : meme reponse que les autres cas.
+                return
 
         _notifier_email_ou_sms(
             {
@@ -188,10 +276,10 @@ class AuthService:
             email=email or None,
         )
         _log_audit(user, "REGISTER_INITIATED", ip)
-        return user
 
     @staticmethod
     def resend_otp(*, telephone: str, ip: str) -> None:
+        """Renvoie un code. Sans effet visible (meme reponse) si aucun code n'est attendu pour ce numero (R31)."""
         user = CompteUtilisateur.objects.filter(telephone=telephone).first()
         target_motif = "INSCRIPTION"
         if not user:
@@ -201,11 +289,11 @@ class AuthService:
                 est_consomme=False,
             ).order_by("-date_creation").first()
             if not pending_chg:
-                raise NotFoundProblem("Aucun compte ou changement en attente pour ce numéro.")
+                return
             user = pending_chg.utilisateur
             target_motif = "CHANGEMENT_NUMERO"
         elif user.statut_compte != CompteUtilisateur.Statut.NON_ACTIVE:
-            raise ConflictProblem("Ce compte est déjà actif ou suspendu.")
+            return
 
         recent = VerificationOtp.objects.filter(
             telephone_cible=telephone,
@@ -213,7 +301,7 @@ class AuthService:
             date_creation__gt=timezone.now() - timedelta(seconds=60),
         ).exists()
         if recent:
-            raise TooManyRequestsProblem("Veuillez patienter 60 secondes avant de redemander un code OTP.", retry_after=60)
+            return
 
         code = _issue_otp(user, telephone, target_motif)
         event_code = "OTP_INSCRIPTION" if target_motif == "INSCRIPTION" else "OTP_CHANGEMENT_NUMERO"
@@ -233,41 +321,37 @@ class AuthService:
 
     @staticmethod
     def verify_otp(*, telephone: str, code_otp: str, ip: str) -> CompteUtilisateur:
-        # Step 1: Lock and verify OUTSIDE exception rollback so failed attempts persist
+        cle = f"otp:tel:{telephone}"
+        limites.verifier(cle, message=MSG_TROP_DE_CODES)
+        # Etape 1 : verifier le code ; l'echec est enregistre meme si la suite echoue.
         with transaction.atomic():
             otp = (
                 VerificationOtp.objects.select_for_update()
                 .select_related("utilisateur")
-                .filter(telephone_cible=telephone, est_consomme=False)
+                .filter(telephone_cible=telephone, est_consomme=False, motif__in=MOTIFS_ACTIVATION)
                 .order_by("-date_creation")
                 .first()
             )
-            if not otp or otp.date_expiration < timezone.now():
-                raise UnprocessableProblem("Code OTP absent ou expiré.")
-            if otp.nombre_tentatives >= 3:
-                raise TooManyRequestsProblem(
-                    "Nombre maximal d'essais OTP dépassé (3). Demandez un nouveau code (UC-01 5g).",
-                    retry_after=60,
-                )
-
-            user = otp.utilisateur
-            if user.statut_compte in (CompteUtilisateur.Statut.SUSPENDU, CompteUtilisateur.Statut.SUPPRIME):
-                raise ForbiddenProblem(f"Action impossible : compte {user.statut_compte}.")
-
-            if not hmac.compare_digest(otp.code_hache, _hash_otp(code_otp)):
+            valide = bool(
+                otp
+                and otp.date_expiration >= timezone.now()
+                and otp.nombre_tentatives < 3
+                and hmac.compare_digest(otp.code_hache, _hash_otp(code_otp))
+            )
+            if otp and not valide:
                 otp.nombre_tentatives += 1
                 otp.save(update_fields=["nombre_tentatives"])
-                remaining = max(0, 3 - otp.nombre_tentatives)
-                err_msg = f"Code OTP incorrect ({remaining} essai(s) restant(s))."
-                # Return error flag to raise after transaction commit
-                otp_failed = True
-            else:
-                otp_failed = False
 
-        if otp_failed:
-            raise UnprocessableProblem(err_msg)
+        if not valide:
+            # Meme message que le numero existe ou non (R31) ; au-dela de 10 echecs, blocage progressif (R02).
+            limites.echec(cle, seuil=10, message=MSG_TROP_DE_CODES)
+            raise UnprocessableProblem(MSG_CODE_INVALIDE)
 
-        # Step 2: Consume OTP and activate atomically
+        user = otp.utilisateur
+        if user.statut_compte in (CompteUtilisateur.Statut.SUSPENDU, CompteUtilisateur.Statut.SUPPRIME):
+            raise ForbiddenProblem(f"Action impossible : compte {user.statut_compte}.")
+
+        # Etape 2 : consommer le code et activer le compte
         try:
             with transaction.atomic():
                 otp = VerificationOtp.objects.select_for_update().select_related("utilisateur").get(id_otp=otp.id_otp)
@@ -283,6 +367,7 @@ class AuthService:
         except IntegrityError as exc:
             raise ConflictProblem("Ce numéro de téléphone vient d'être attribué à un autre compte.") from exc
 
+        limites.reussite(cle)
         publish_domain_event(
             "events:notification",
             {
@@ -340,41 +425,25 @@ class AuthService:
 
     @staticmethod
     def login(*, telephone: str, mot_de_passe: str, ip: str) -> dict[str, Any]:
-        with transaction.atomic():
-            user = (
-                CompteUtilisateur.objects.select_for_update()
-                .select_related("role")
-                .filter(telephone=telephone)
-                .first()
-            )
-            if not user:
-                _log_audit(None, "LOGIN_FAILED_UNKNOWN", ip, {"tel": telephone[-4:]})
-                raise UnauthorizedProblem("Identifiants invalides.")
+        """Connexion. Numero inconnu et mot de passe faux donnent la meme reponse (R31).
 
-            now = timezone.now()
-            if user.bloque_jusqua and user.bloque_jusqua > now:
-                rem = int((user.bloque_jusqua - now).total_seconds())
-                raise TooManyRequestsProblem("Compte temporairement bloqué suite à plusieurs échecs.", retry_after=max(rem, 1))
-            if user.bloque_jusqua and user.bloque_jusqua <= now:
-                user.tentatives_echec_connexion = 0
-                user.bloque_jusqua = None
+        Blocage progressif apres 5 echecs sur un numero, ou 20 echecs depuis une adresse IP (R02).
+        """
+        cle_tel = f"login:tel:{telephone}"
+        cle_ip = f"login:ip:{ip}" if ip else ""
+        limites.verifier(*[c for c in (cle_tel, cle_ip) if c], message=MSG_TROP_D_ECHECS)
 
-            if not check_password(mot_de_passe, user.mot_de_passe_hache):
-                user.tentatives_echec_connexion += 1
-                fields = ["tentatives_echec_connexion", "bloque_jusqua"]
-                locked_now = False
-                if user.tentatives_echec_connexion >= 5:
-                    user.bloque_jusqua = now + timedelta(minutes=15)
-                    locked_now = True
-                user.save(update_fields=fields)
+        user = CompteUtilisateur.objects.select_related("role").filter(telephone=telephone).first()
+        # Hachage calcule aussi pour un numero inconnu : meme temps de reponse.
+        mot_de_passe_ok = check_password(mot_de_passe, user.mot_de_passe_hache if user else _hash_factice())
+        if not user or not mot_de_passe_ok:
+            if user:
                 _log_audit(user, "LOGIN_FAILED", ip)
-                bad_pwd = True
             else:
-                bad_pwd = False
-
-        if bad_pwd:
-            if locked_now:
-                raise TooManyRequestsProblem("Trop d'échecs de connexion. Réessayez dans 15 minutes.", retry_after=900)
+                _log_audit(None, "LOGIN_FAILED_UNKNOWN", ip, {"tel": telephone[-4:]})
+            if cle_ip:
+                limites.echec(cle_ip, seuil=20, message=MSG_TROP_D_ECHECS)
+            limites.echec(cle_tel, seuil=5, message=MSG_TROP_D_ECHECS)
             raise UnauthorizedProblem("Identifiants invalides.")
 
         if user.expiration_provisoire and user.expiration_provisoire < timezone.now() and user.doit_changer_mdp:
@@ -389,18 +458,96 @@ class AuthService:
         if user.statut_compte != CompteUtilisateur.Statut.ACTIF and not is_provisional_staff:
             raise ForbiddenProblem(f"Compte {user.statut_compte}. Accès refusé.")
 
-        user.tentatives_echec_connexion = 0
-        user.bloque_jusqua = None
-        user.save(update_fields=["tentatives_echec_connexion", "bloque_jusqua"])
+        limites.reussite(cle_tel)
+        if user.role.code_role == "ADMIN":
+            # R29 : un administrateur ne recoit ses jetons qu'apres le code TOTP (login/totp).
+            _log_audit(user, "LOGIN_PASSWORD_OK_TOTP_PENDING", ip)
+            return AuthService._defi_totp(user)
         tokens = AuthService._issue_tokens(user)
         _log_audit(user, "LOGIN_SUCCESS", ip)
         return tokens
 
     @staticmethod
+    def _defi_totp(user: CompteUtilisateur) -> dict[str, Any]:
+        defi: dict[str, Any] = {
+            "totpRequis": True,
+            "totpAConfigurer": not user.totp_actif,
+            "jetonTotp": signing.dumps({"uid": str(user.id_utilisateur)}, salt=SEL_TOTP),
+            "role": user.role.code_role,
+        }
+        if not user.totp_actif:
+            secret = totp.dechiffrer(user.totp_secret_chiffre) if user.totp_secret_chiffre else None
+            if not secret:
+                secret = totp.nouveau_secret()
+                user.totp_secret_chiffre = totp.chiffrer(secret)
+                user.totp_dernier_pas = None
+                user.save(update_fields=["totp_secret_chiffre", "totp_dernier_pas"])
+            defi["secretTotp"] = secret
+            defi["otpauthUri"] = totp.uri_otpauth(secret, user.telephone)
+        return defi
+
+    @staticmethod
+    def login_totp(*, jeton_totp: str, code: str, ip: str) -> dict[str, Any]:
+        """Deuxieme etape de connexion d'un administrateur : verifie le code TOTP (R29)."""
+        try:
+            data = signing.loads(jeton_totp, salt=SEL_TOTP, max_age=DUREE_JETON_TOTP_SEC)
+        except signing.BadSignature as exc:
+            raise UnauthorizedProblem("Étape expirée : reconnectez-vous avec votre mot de passe.") from exc
+        cle = f"totp:user:{data.get('uid')}"
+        limites.verifier(cle, message=MSG_TROP_D_ECHECS)
+        with transaction.atomic():
+            user = (
+                CompteUtilisateur.objects.select_for_update().select_related("role")
+                .filter(id_utilisateur=data.get("uid"), statut_compte=CompteUtilisateur.Statut.ACTIF, role__code_role="ADMIN")
+                .first()
+            )
+            secret = totp.dechiffrer(user.totp_secret_chiffre) if user and user.totp_secret_chiffre else None
+            if not user or not secret:
+                raise UnauthorizedProblem("Étape expirée : reconnectez-vous avec votre mot de passe.")
+            pas = totp.verifier(secret, code, dernier_pas=user.totp_dernier_pas)
+            if pas is not None:
+                premiere_fois = not user.totp_actif
+                user.totp_dernier_pas = pas
+                user.totp_actif = True
+                user.save(update_fields=["totp_dernier_pas", "totp_actif"])
+        if pas is None:
+            _log_audit(user, "LOGIN_TOTP_FAILED", ip)
+            limites.echec(cle, seuil=5, message=MSG_TROP_D_ECHECS)
+            raise UnauthorizedProblem("Code de vérification incorrect.")
+        limites.reussite(cle)
+        if premiere_fois:
+            _log_audit(user, "TOTP_ENROLLED", ip)
+        tokens = AuthService._issue_tokens(user)
+        _log_audit(user, "LOGIN_SUCCESS", ip, {"totp": True})
+        return tokens
+
+    @staticmethod
+    def reset_totp(*, id_utilisateur: str, acteur: CompteUtilisateur | None, ip: str) -> CompteUtilisateur:
+        """Retire le second facteur d'un administrateur (telephone perdu) : il le reconfigurera a sa prochaine connexion."""
+        user = CompteUtilisateur.objects.select_related("role").filter(id_utilisateur=id_utilisateur).first()
+        if not user:
+            raise NotFoundProblem("Compte utilisateur introuvable.")
+        if acteur is not None and acteur.id_utilisateur == user.id_utilisateur:
+            raise ForbiddenProblem("Un autre administrateur doit réinitialiser votre second facteur.")
+        user.totp_secret_chiffre = ""
+        user.totp_actif = False
+        user.totp_dernier_pas = None
+        user.save(update_fields=["totp_secret_chiffre", "totp_actif", "totp_dernier_pas"])
+        JetonRafraichissement.objects.filter(utilisateur=user).update(est_revoque=True)
+        _revoke_all_user_tokens_in_redis(user.id_utilisateur)
+        _log_audit(acteur, "TOTP_RESET", ip, {"cible": str(user.id_utilisateur)})
+        return user
+
+    @staticmethod
     def change_password(*, user: CompteUtilisateur, ancien_mdp: str, nouveau_mdp: str, access_jti: str, ip: str) -> CompteUtilisateur:
+        cle = f"mdp:user:{user.id_utilisateur}"
+        limites.verifier(cle, message=MSG_TROP_D_ECHECS)
         if not check_password(ancien_mdp, user.mot_de_passe_hache):
+            limites.echec(cle, seuil=5, message=MSG_TROP_D_ECHECS)
             # 400 et non 401 : la session est valide. Un 401 ferait rafraichir le jeton au frontend et rejouer la requete.
             raise BadRequestProblem("Mot de passe actuel incorrect.")
+        valider_mot_de_passe(nouveau_mdp, nom=user.nom, prenom=user.prenom, telephone=user.telephone, email=user.email or "")
+        limites.reussite(cle)
         user.mot_de_passe_hache = make_password(nouveau_mdp)
         user.doit_changer_mdp = False
         user.expiration_provisoire = None
@@ -408,10 +555,107 @@ class AuthService:
             user.statut_compte = CompteUtilisateur.Statut.ACTIF
         user.save(update_fields=["mot_de_passe_hache", "doit_changer_mdp", "expiration_provisoire", "statut_compte"])
         JetonRafraichissement.objects.filter(utilisateur=user).update(est_revoque=True)
-        _revoke_user_in_redis_if_needed = access_jti
-        _revoke_in_redis(_revoke_user_in_redis_if_needed, ttl_sec=settings.JWT_ACCESS_TTL_MIN * 60)
+        _revoke_in_redis(access_jti, ttl_sec=settings.JWT_ACCESS_TTL_MIN * 60)
         _log_audit(user, "PASSWORD_CHANGED", ip)
         return user
+
+    @staticmethod
+    def _compte_pour_reinit(identifiant: str) -> CompteUtilisateur | None:
+        ident = identifiant.strip()
+        if not ident:
+            return None
+        qs = CompteUtilisateur.objects.select_related("role")
+        user = qs.filter(email__iexact=ident).first() if "@" in ident else qs.filter(telephone=ident).first()
+        if not user:
+            return None
+        staff_provisoire = user.statut_compte == CompteUtilisateur.Statut.NON_ACTIVE and user.doit_changer_mdp
+        return user if user.statut_compte == CompteUtilisateur.Statut.ACTIF or staff_provisoire else None
+
+    @staticmethod
+    def request_password_reset(*, identifiant: str, ip: str) -> None:
+        """Mot de passe oublie : envoie un code a usage unique (15 min, stocke hache) par e-mail, ou par SMS
+        si le compte n'a pas d'adresse. Meme reponse que le compte existe ou non (R04, R31)."""
+        user = AuthService._compte_pour_reinit(identifiant)
+        if not user:
+            return
+        recent = VerificationOtp.objects.filter(
+            utilisateur=user, motif=MOTIF_REINIT, date_creation__gt=timezone.now() - timedelta(seconds=60)
+        ).exists()
+        if recent:
+            return
+        code = _issue_otp(user, user.telephone, MOTIF_REINIT, duree_min=DUREE_CODE_REINIT_MIN)
+        _notifier_email_ou_sms(
+            {
+                "id_evenement_source": f"reinit:{user.id_utilisateur}:{int(timezone.now().timestamp())}",
+                "code_evenement": "REINITIALISATION_MDP",
+                "id_utilisateur_ref": str(user.id_utilisateur),
+                "canal": "SMS",
+                "contact_destinataire": user.telephone,
+                "langue": user.langue_preferee,
+                "variables": {"code": code, "nom": user.nom, "minutes": DUREE_CODE_REINIT_MIN},
+            },
+            email=user.email,
+        )
+        _log_audit(user, "PASSWORD_RESET_REQUESTED", ip)
+
+    @staticmethod
+    def confirm_password_reset(*, identifiant: str, code: str, nouveau_mdp: str, ip: str) -> None:
+        cle = f"reinit:{identifiant.strip().lower()}"
+        limites.verifier(cle, message=MSG_TROP_DE_CODES)
+        user = AuthService._compte_pour_reinit(identifiant)
+        with transaction.atomic():
+            otp = (
+                VerificationOtp.objects.select_for_update()
+                .filter(utilisateur=user, motif=MOTIF_REINIT, est_consomme=False)
+                .order_by("-date_creation")
+                .first()
+                if user
+                else None
+            )
+            valide = bool(
+                otp
+                and otp.date_expiration >= timezone.now()
+                and otp.nombre_tentatives < 3
+                and hmac.compare_digest(otp.code_hache, _hash_otp(code))
+            )
+            if otp and not valide:
+                otp.nombre_tentatives += 1
+                otp.save(update_fields=["nombre_tentatives"])
+        if not valide:
+            limites.echec(cle, seuil=10, message=MSG_TROP_DE_CODES)
+            raise UnprocessableProblem(MSG_CODE_INVALIDE)
+
+        valider_mot_de_passe(nouveau_mdp, nom=user.nom, prenom=user.prenom, telephone=user.telephone, email=user.email or "")
+        with transaction.atomic():
+            otp = VerificationOtp.objects.select_for_update().get(id_otp=otp.id_otp)
+            if otp.est_consomme:
+                raise UnprocessableProblem(MSG_CODE_INVALIDE)
+            otp.est_consomme = True
+            otp.save(update_fields=["est_consomme"])
+            user = CompteUtilisateur.objects.select_for_update().get(id_utilisateur=user.id_utilisateur)
+            user.mot_de_passe_hache = make_password(nouveau_mdp)
+            user.doit_changer_mdp = False
+            user.expiration_provisoire = None
+            if user.statut_compte == CompteUtilisateur.Statut.NON_ACTIVE:
+                user.statut_compte = CompteUtilisateur.Statut.ACTIF
+            user.save(update_fields=["mot_de_passe_hache", "doit_changer_mdp", "expiration_provisoire", "statut_compte"])
+            JetonRafraichissement.objects.filter(utilisateur=user).update(est_revoque=True)
+
+        _revoke_all_user_tokens_in_redis(user.id_utilisateur)
+        limites.reussite(cle, f"login:tel:{user.telephone}")
+        _notifier_email_ou_sms(
+            {
+                "id_evenement_source": f"mdp-modifie:{user.id_utilisateur}:{int(timezone.now().timestamp())}",
+                "code_evenement": "MOT_DE_PASSE_MODIFIE",
+                "id_utilisateur_ref": str(user.id_utilisateur),
+                "canal": "SMS",
+                "contact_destinataire": user.telephone,
+                "langue": user.langue_preferee,
+                "variables": {"nom": user.nom},
+            },
+            email=user.email,
+        )
+        _log_audit(user, "PASSWORD_RESET_DONE", ip)
 
     @staticmethod
     def refresh_session(*, refresh_token: str, ip: str = "") -> dict[str, Any]:

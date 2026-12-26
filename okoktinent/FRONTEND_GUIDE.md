@@ -126,7 +126,7 @@ export interface ProblemDetails {
 | `404` | Ressource introuvable | Afficher état vide / page 404 |
 | `409` | Doublon, stock insuffisant, créneau plein, `version` produit périmée | Recharger les données fraîches et afficher `detail` |
 | `422` | Erreur de validation champ par champ ou règle métier (`< 60°C`, PIN invalide) | Mapper `errors[].field` sur les `FormControl.setErrors(...)` et afficher `detail` |
-| `429` | Limite de débit ou verrouillage (OTP 60s, login 15 min, PIN 5 essais) | Lire le header HTTP `Retry-After` et afficher un compte à rebours |
+| `429` | Limite de débit ou verrouillage (OTP 60s, login progressif 15 min puis 30 min, 1 h..., PIN 5 essais) | Lire le header HTTP `Retry-After` et afficher un compte à rebours |
 
 ---
 

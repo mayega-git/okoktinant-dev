@@ -25,7 +25,7 @@ class OpenApiContractTests(SimpleTestCase):
             self.assertTrue(op.get("summary", "").strip(), f"{method.upper()} {path} sans summary")
 
     def test_chaque_ecriture_a_un_corps_de_requete(self):
-        sans_corps = {"/api/v1/admin/app-keys/{id_application}/rotate"}
+        sans_corps = {"/api/v1/admin/app-keys/{id_application}/rotate", "/api/v1/users/{id_utilisateur}/totp/reset"}
         for path, method, op in self._operations():
             if method in ECRITURES and not path.rstrip("/").endswith(tuple(p.rsplit("/", 1)[-1] for p in sans_corps)):
                 self.assertIn("requestBody", op, f"{method.upper()} {path} sans requestBody")

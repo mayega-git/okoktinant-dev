@@ -49,6 +49,13 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# R31 : longueur minimale, mots de passe courants et uniquement numeriques refuses.
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
 JWT_ISSUER = "okoktinent-auth"
 JWT_ACCESS_TTL_MIN = 15
 JWT_REFRESH_TTL_DAYS = 7
