@@ -105,6 +105,14 @@ class BoutiqueEndpointsTests(APITestCase):
         )
         self.assertEqual(Produit.objects.get(id_produit=prod_id).stock_disponible, 10)
 
+        # R39 : zone non verifiee (Livraison injoignable) -> 503, jamais le tarif envoye par le client
+        mock_svc_int.side_effect = lambda url, **_kw: (503, {}) if "/zones/" in url else (201, {"ok": True})
+        self.assertEqual(
+            self.client.post("/api/v1/commandes", {"modeRemise": "LIVRAISON", "idCreneau": str(uuid.uuid4()), "idZone": str(uuid.uuid4()), "telVisiteur": "+237690000111", "fraisLivraisonFcfa": 0}, HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()), format="json").status_code,
+            503,
+        )
+        self.assertEqual(Produit.objects.get(id_produit=prod_id).stock_disponible, 10)
+
         def _liv_ok(url, **_kwargs):
             if "/zones/" in url:
                 return (200, {"tarif_fcfa": 1000})
@@ -190,7 +198,8 @@ class BoutiqueEndpointsTests(APITestCase):
     @patch("shop.views.call_internal_service")
     @patch("shop.services.call_internal_service")
     def test_frontend_evolutions_b01_to_b07_b11_b13_b16_b18(self, mock_svc_int, mock_view_int):
-        mock_svc_int.return_value = (201, {"tarif_fcfa": 1000})
+        # La route zones/{id} de Livraison repond 200 ; les reservations 201
+        mock_svc_int.side_effect = lambda url, **_kw: (200 if "/zones/" in url else 201, {"tarif_fcfa": 1000})
         admin_id, fourn_id, client_id = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
 
         # Menu + Produit image_url + ?mine=true + GET /produits/{id} + PATCH/DELETE menu

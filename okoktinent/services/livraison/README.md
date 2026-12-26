@@ -65,6 +65,13 @@ Retourne :
 ```
 > **Convention `jourSemaine`** : `0 = Lundi`, `1 = Mardi`, ..., `6 = Dimanche` (conforme `date.weekday()` Python ; ex. Mardi = `1`, Jeudi = `3` pour le pilote 12h–14h).
 
+### Heure limite de commande (R39)
+
+* Vérifiée avec l'heure du serveur (`Africa/Douala`) lors de la réservation (`/internal/creneaux/{id}/reserve`, `409` si dépassée) et de la vérification de disponibilité.
+* Créneau récurrent : fermé pour le jour même dès `heure_debut - CRENEAU_DELAI_COMMANDE_MIN` (les autres jours, la prochaine occurrence reste ouverte). Créneau à date précise : fermé si la date est passée, ou le jour même après l'heure limite.
+* `CRENEAU_DELAI_COMMANDE_MIN` vaut `0` par défaut (commande possible jusqu'au début du créneau) ; la valeur métier reste à fixer.
+* `GET /api/v1/creneaux` renvoie `ouvert_a_la_commande` ; le site masque les créneaux fermés.
+
 ### `POST /api/v1/livraisons/{id}/position`
 ```json
 {"latitude": 3.866667, "longitude": 11.516667}

@@ -43,10 +43,20 @@ class CreneauSerializer(serializers.ModelSerializer):
             "reservations_actuelles",
             "places_restantes",
             "statut_creneau",
+            "ouvert_a_la_commande",
         ]
+
+    ouvert_a_la_commande = serializers.SerializerMethodField(
+        help_text="Faux si l'heure limite de commande du créneau est passée (heure du serveur)."
+    )
 
     def get_places_restantes(self, obj) -> int:
         return max(0, obj.capacite_max - obj.reservations_actuelles)
+
+    def get_ouvert_a_la_commande(self, obj) -> bool:
+        from .services import creneau_ferme_a_la_commande
+
+        return not creneau_ferme_a_la_commande(obj)
 
 
 class LivreurMeSerializer(serializers.ModelSerializer):

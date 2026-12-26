@@ -18,6 +18,7 @@ from okok_common.events import call_internal_service, publish_domain_event
 from okok_common.exceptions import (
     ConflictProblem,
     NotFoundProblem,
+    ServiceUnavailableProblem,
     UnprocessableProblem,
     require_int,
     require_uuid,
@@ -237,10 +238,10 @@ class BoutiqueService:
             )
             if z_code == 404:
                 raise UnprocessableProblem("Zone de livraison introuvable ou inactive.")
-            if z_code == 200 and "tarif_fcfa" in z_resp:
-                frais = Decimal(str(z_resp["tarif_fcfa"]))
-            else:
-                frais = Decimal(str(max(0, frais_livraison_fcfa)))
+            if z_code != 200 or "tarif_fcfa" not in z_resp:
+                # Le tarif vient toujours de Livraison, jamais du client (refus par defaut si elle ne repond pas).
+                raise ServiceUnavailableProblem("Vérification de la zone de livraison impossible pour le moment, réessayez.")
+            frais = Decimal(str(z_resp["tarif_fcfa"]))
 
         now = timezone.now()
         active_offers = list(

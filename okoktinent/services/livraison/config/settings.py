@@ -41,6 +41,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 JWT_ISSUER = "okoktinent-auth"
 
 BOUTIQUE_INTERNAL_URL = os.environ.get("BOUTIQUE_INTERNAL_URL", "http://boutique:8000/internal")
+# R39 : une commande sur le creneau du jour est refusee a partir de (debut du creneau - ce delai), heure du serveur.
+CRENEAU_DELAI_COMMANDE_MIN = int(os.environ.get("CRENEAU_DELAI_COMMANDE_MIN", "0"))
 PAIEMENT_INTERNAL_URL = os.environ.get("PAIEMENT_INTERNAL_URL", "http://paiement:8000/internal")
 OKOK_REDIS_BROKER = build_redis_client("REDIS_BROKER_URL")
 OKOK_REDIS_CACHE = build_redis_client("REDIS_CACHE_URL")
