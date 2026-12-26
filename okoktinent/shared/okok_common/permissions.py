@@ -1,9 +1,9 @@
 """RBAC and internal service-to-service permission classes."""
 from __future__ import annotations
 
-import hmac
-import os
 from rest_framework.permissions import BasePermission
+
+from .internes import COMMUN, appelant
 
 
 class HasRole(BasePermission):
@@ -32,11 +32,31 @@ def require_roles(*roles: str) -> type[BasePermission]:
 
 
 class IsInternalService(BasePermission):
-    """Authenticate /internal/* requests via X-Internal-Service-Token."""
+    """Authentifie /internal/* par X-Internal-Service-Token : jeton propre a chaque service (R43).
+
+    Le nom de l'appelant est garde dans ``request.internal_caller`` (journal d'audit, restrictions).
+    """
 
     def has_permission(self, request, view) -> bool:
-        expected = os.environ.get("INTERNAL_SERVICE_TOKEN", "")
-        provided = request.headers.get("X-Internal-Service-Token", "")
-        if not expected or not provided:
+        nom = appelant(request.headers.get("X-Internal-Service-Token", ""))
+        if not nom:
             return False
-        return hmac.compare_digest(expected.encode("utf-8"), provided.encode("utf-8"))
+        request.internal_caller = nom
+        brut = getattr(request, "_request", None)
+        if brut is not None:
+            brut.internal_caller = nom
+        return True
+
+
+def internal_from(*services: str) -> type[BasePermission]:
+    """Route interne reservee a certains appelants (moindre privilege). En transition (jeton commun), tout appel interne valide passe."""
+    autorises = set(services)
+
+    class _InternalFrom(IsInternalService):
+        def has_permission(self, request, view) -> bool:
+            if not super().has_permission(request, view):
+                return False
+            return request.internal_caller == COMMUN or request.internal_caller in autorises
+
+    _InternalFrom.__name__ = f"InternalFrom_{'_'.join(sorted(autorises))}"
+    return _InternalFrom

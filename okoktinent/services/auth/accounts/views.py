@@ -7,7 +7,7 @@ from okok_common.media import delete_image, store_image
 from okok_common.exceptions import ForbiddenProblem, NotFoundProblem
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
-from okok_common.permissions import IsInternalService, require_roles
+from okok_common.permissions import IsInternalService, internal_from, require_roles
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -461,7 +461,7 @@ class InternalUserDetailView(APIView):
     """Route interne : Boutique y lit nom/téléphone/adresse d'un client, Notification son e-mail."""
 
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("boutique", "notification")]
 
     @safe_extend_schema(
         summary='Récupérer un client (appel interne)',
@@ -492,7 +492,7 @@ class InternalVerifyAppKeyView(APIView):
     """Vérification interne par Nginx auth_request de l'en-tête X-App-Key."""
 
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("nginx")]
 
     @safe_extend_schema(
         summary="Vérifier une clé d'application (appel interne)",

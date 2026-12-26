@@ -12,7 +12,7 @@ from okok_common.exceptions import (
 )
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
-from okok_common.permissions import IsInternalService, require_roles
+from okok_common.permissions import IsInternalService, internal_from, require_roles
 from drf_spectacular.utils import OpenApiParameter, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
@@ -274,7 +274,7 @@ class RemboursementTraiterAdminView(APIView):
 
 class InternalPaiementRefundView(APIView):
     authentication_classes = []
-    permission_classes = [IsInternalService]
+    permission_classes = [internal_from("boutique", "livraison")]
 
     @safe_extend_schema(
         tags=["Interne"],

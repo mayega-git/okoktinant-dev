@@ -46,6 +46,22 @@ Pour une preuve de concept à 10 000 utilisateurs, sur une seule instance t3.sma
 
 **Sauvegarde :** les volumes vivent sur le disque de l'instance, comme `pgdata`. Ils sont à inclure dans la sauvegarde vers S3, au même titre que la base.
 
+## Appels internes entre services (R43, R44)
+
+* **Un jeton par service** : auth, boutique, paiement, livraison, notification et la passerelle nginx ont chacun leur `INTERNAL_TOKEN`, généré au déploiement (`.platform/hooks/predeploy/01_prepare_env_and_keys.sh`). Chaque conteneur ne reçoit que le sien. Il reçoit aussi `INTERNAL_TOKENS_ACCEPTES`, la liste des empreintes SHA-256 de tous les jetons, qui permet de reconnaître l'appelant sans connaître les jetons des autres (`okok_common/internes.py`).
+* **Moindre privilège** : les routes internes sensibles n'acceptent que leurs appelants légitimes (`internal_from(...)`).
+  * `payment-confirmed` et `payment-info` : paiement seulement.
+  * `verify-pin` et `status` : livraison seulement.
+  * `paiements/refund` : boutique et livraison.
+  * `users/{id}` : boutique et notification.
+  * `app-keys/verify` : nginx seulement.
+* **Retour arrière** : `INTERNAL_TOKENS_SEPARES=false` dans la console Elastic Beanstalk remet le seul jeton commun `INTERNAL_SERVICE_TOKEN`, sans restriction par appelant. C'est aussi le mode local par défaut (`docker compose` sans ces variables).
+* **Chiffrement (R44), écart justifié** : les appels internes passent en HTTP clair sur le réseau Docker `backend_net` (`internal: true`), qui est interne à une seule machine.
+  * Aucun de ces ports n'est publié ; seul nginx expose 80/443.
+  * Le trafic ne quitte donc jamais l'hôte, et l'intercepter suppose d'avoir déjà la main sur l'instance (où les jetons et les clés sont de toute façon lisibles).
+  * Ajouter du TLS entre conteneurs (certificats internes, rotation) coûterait plus que le risque réduit.
+  * À revoir si les services sont répartis sur plusieurs machines (ECS, plusieurs instances) : il faudra alors TLS mutuel ou un réseau maillé chiffré.
+
 ## Documentation Frontend Angular
 * **Guide d'intégration transverse Angular** : [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) (Nginx `:8080`, `proxy.conf.json`, intercepteurs JWT/Refresh/Visiteur/`Idempotency-Key`, RFC 7807, types TypeScript, matrice des écrans par rôle).
 * **Contrats d'API par microservice** : `services/<service>/README.md`.
