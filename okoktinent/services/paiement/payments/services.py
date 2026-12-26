@@ -51,6 +51,23 @@ def _webhook_secret(operateur: str) -> str:
     }.get(op, "dev_sandbox_hmac")
 
 
+def _verifier_livreur_assigne(p: Paiement, id_livreur: str, correlation_id: str) -> None:
+    """Seul le livreur assigne a la livraison de la commande encaisse ses especes (refus par defaut)."""
+    code_http, liv = call_internal_service(
+        f"{settings.LIVRAISON_INTERNAL_URL}/livraisons/by-commande/{p.id_commande_ref}",
+        method="GET",
+        correlation_id=correlation_id,
+    )
+    if code_http == 404:
+        raise ForbiddenProblem("Aucune livraison ne vous est assignée pour cette commande.")
+    if code_http != 200:
+        raise ServiceUnavailableProblem("Vérification de la livraison impossible pour le moment, réessayez.")
+    if not id_livreur or str(liv.get("id_utilisateur_livreur") or "") != str(id_livreur):
+        raise ForbiddenProblem("Cette livraison est assignée à un autre livreur.")
+    if str(liv.get("statut_livraison") or "").upper() == "ANNULEE":
+        raise ConflictProblem("Livraison annulée : aucun encaissement possible.")
+
+
 class PaiementService:
     @staticmethod
     @transaction.atomic
@@ -272,12 +289,16 @@ class PaiementService:
 
     @staticmethod
     @transaction.atomic
-    def encaisser_especes(*, id_paiement: str, correlation_id: str = "") -> Paiement:
+    def encaisser_especes(
+        *, id_paiement: str, correlation_id: str = "", id_acteur: str = "", role_acteur: str = "ADMIN"
+    ) -> Paiement:
         p = Paiement.objects.select_for_update().filter(id_paiement=id_paiement).first()
         if not p:
             raise NotFoundProblem("Paiement introuvable.")
         if p.mode_paiement != "ESPECES_LIVRAISON" or p.statut_paiement != "EN_ATTENTE":
             raise ConflictProblem("Paiement non éligible à l'encaissement espèces.")
+        if role_acteur.upper() == "LIVREUR":
+            _verifier_livreur_assigne(p, id_acteur, correlation_id)
         p.statut_paiement = "PAYE"
         p.save(update_fields=["statut_paiement"])
         EcritureComptable.objects.create(

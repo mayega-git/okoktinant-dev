@@ -179,7 +179,7 @@ class PaiementEncaisserEspecesView(APIView):
     @safe_extend_schema(
         tags=TAG,
         summary="Encaisser un paiement en espèces",
-        description="Confirme l'encaissement en espèces d'un paiement à la livraison. Réservé aux livreurs et aux administrateurs. Aucun corps de requête n'est nécessaire.",
+        description="Confirme l'encaissement en espèces d'un paiement à la livraison. Réservé à l'administrateur et au livreur assigné à la livraison de cette commande (403 pour un autre livreur). Aucun corps de requête n'est nécessaire.",
         parameters=[_ID_PAIEMENT],
         request=None,
         responses={200: PaiementSerializer, 403: None, 404: None, 409: None},
@@ -188,6 +188,8 @@ class PaiementEncaisserEspecesView(APIView):
         p = PaiementService.encaisser_especes(
             id_paiement=str(id_paiement),
             correlation_id=getattr(request, "correlation_id", ""),
+            id_acteur=str(request.user.id),
+            role_acteur=request.user.role,
         )
         return Response(PaiementSerializer(p).data, status=status.HTTP_200_OK)
 
