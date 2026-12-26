@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { DemoApi } from '../demo/demo-api';
-import { AuthTokens, UserProfile, UserRole } from './models';
+import { AuthTokens, TotpChallenge, UserProfile, UserRole } from './models';
 
 const ACCESS = 'okok_access';
 const REFRESH = 'okok_refresh';
@@ -35,10 +35,23 @@ export class AuthService {
     return this.tokens()?.refreshToken ?? localStorage.getItem(REFRESH);
   }
 
-  async login(telephone: string, motDePasse: string): Promise<AuthTokens> {
-    const tokens = environment.demoMode
+  /** Renvoie les jetons, ou pour un administrateur le defi TOTP a completer avec loginTotp (R29). */
+  async login(telephone: string, motDePasse: string): Promise<AuthTokens | TotpChallenge> {
+    const reponse = environment.demoMode
       ? this.demo.login(telephone, motDePasse)
-      : await firstValueFrom(this.http.post<AuthTokens>(`${environment.apiBase}/auth/login`, { telephone, motDePasse }));
+      : await firstValueFrom(
+          this.http.post<AuthTokens | TotpChallenge>(`${environment.apiBase}/auth/login`, { telephone, motDePasse }),
+        );
+    if ('totpRequis' in reponse) return reponse;
+    this.persist(reponse);
+    await this.loadProfile();
+    return reponse;
+  }
+
+  async loginTotp(jetonTotp: string, code: string): Promise<AuthTokens> {
+    const tokens = await firstValueFrom(
+      this.http.post<AuthTokens>(`${environment.apiBase}/auth/login/totp`, { jetonTotp, code }),
+    );
     this.persist(tokens);
     await this.loadProfile();
     return tokens;
@@ -68,6 +81,19 @@ export class AuthService {
   async resendOtp(telephone: string): Promise<void> {
     if (environment.demoMode) return;
     await firstValueFrom(this.http.post(`${environment.apiBase}/auth/resend-otp`, { telephone }));
+  }
+
+  /** Mot de passe oublie (R04) : un code est envoye par e-mail ; la reponse ne dit pas si le compte existe. */
+  async requestPasswordReset(identifiant: string): Promise<void> {
+    if (environment.demoMode) return;
+    await firstValueFrom(this.http.post(`${environment.apiBase}/auth/password-reset/request`, { identifiant }));
+  }
+
+  async confirmPasswordReset(identifiant: string, code: string, nouveauMotDePasse: string): Promise<void> {
+    if (environment.demoMode) return;
+    await firstValueFrom(
+      this.http.post(`${environment.apiBase}/auth/password-reset/confirm`, { identifiant, code, nouveauMotDePasse }),
+    );
   }
 
   async changePassword(ancienMotDePasse: string, nouveauMotDePasse: string): Promise<void> {

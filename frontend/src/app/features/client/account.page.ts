@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
@@ -13,7 +14,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
   selector: 'app-account-page',
-  imports: [RouterLink, IconComponent, LabelPipe, ProfileFormComponent],
+  imports: [RouterLink, FormsModule, IconComponent, LabelPipe, ProfileFormComponent],
   template: `
     <main class="page account-page">
       <div class="page-head">
@@ -143,6 +144,27 @@ import { LabelPipe } from '../../shared/label.pipe';
       }
       @if (auth.profile()) {
         <app-profile-form />
+        <section class="card stack" style="margin-top:16px">
+          <h2>Mes données</h2>
+          <p class="muted">
+            Consentement donné le {{ auth.profile()?.date_consentement?.slice(0, 10) || '—' }}
+            (version {{ auth.profile()?.version_politique || '—' }}).
+            <a routerLink="/confidentialite">Politique de confidentialité</a>
+          </p>
+          <div class="actions">
+            <button class="btn-ghost" type="button" [disabled]="busyDonnees()" (click)="exporter()">Exporter mes données</button>
+          </div>
+          @if (auth.role() === 'CLIENT') {
+            <form class="stack" (ngSubmit)="supprimer()">
+              <p class="tiny">Supprimer le compte est définitif. Impossible tant qu’une commande est en cours.</p>
+              <div class="field">
+                <label for="mdp-suppr">Mot de passe</label>
+                <input id="mdp-suppr" name="mdpSuppr" type="password" [(ngModel)]="mdpSuppression" autocomplete="current-password" />
+              </div>
+              <button class="btn-ghost" type="submit" [disabled]="busyDonnees()">Supprimer mon compte</button>
+            </form>
+          }
+        </section>
       }
     </main>
   `,
@@ -159,6 +181,8 @@ export class AccountPage {
   readonly error = signal('');
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
+  readonly busyDonnees = signal(false);
+  mdpSuppression = '';
 
   constructor() {
     void this.reload();
@@ -217,6 +241,43 @@ export class AccountPage {
       await this.load();
     } catch (err) {
       this.toast.error(detailOf(err, 'La notification n’a pas pu être marquée comme lue.'));
+    }
+  }
+
+  async exporter(): Promise<void> {
+    this.busyDonnees.set(true);
+    try {
+      const donnees = await this.api.exporterMesDonnees();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `okoktinent-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'L’export n’a pas pu être préparé.'));
+    } finally {
+      this.busyDonnees.set(false);
+    }
+  }
+
+  async supprimer(): Promise<void> {
+    if (!this.mdpSuppression) {
+      this.toast.error('Indiquez votre mot de passe pour confirmer la suppression.');
+      return;
+    }
+    if (!confirm('Supprimer définitivement votre compte ?')) return;
+    this.busyDonnees.set(true);
+    try {
+      await this.api.supprimerMonCompte(this.mdpSuppression);
+      this.auth.logoutLocal();
+      this.toast.success('Votre compte a été supprimé.');
+      await this.router.navigateByUrl('/');
+    } catch (err) {
+      this.toast.error(detailOf(err, 'La suppression n’a pas pu être faite.'));
+    } finally {
+      this.mdpSuppression = '';
+      this.busyDonnees.set(false);
     }
   }
 

@@ -352,6 +352,12 @@ export class ApiFacade {
     return this.post('/users/staff', body);
   }
 
+  /** Retire le second facteur d'un autre administrateur (telephone perdu), R29. */
+  reinitialiserTotp(id: string): Promise<unknown> {
+    if (environment.demoMode) return Promise.resolve({ ok: true });
+    return this.post(`/users/${id}/totp/reset`, {});
+  }
+
   statutCompte(id: string, action: 'SUSPENDRE' | 'REACTIVER'): Promise<UserProfile> {
     if (environment.demoMode) return Promise.resolve(this.demo.setStatut(id, action));
     return this.post(`/users/${id}/statut`, { action });
@@ -402,6 +408,17 @@ export class ApiFacade {
     if (environment.demoMode) return false;
     const r = await this.patch<{ statut?: string }>('/users/me', body);
     return r?.statut === 'EN_ATTENTE_OTP';
+  }
+
+  /** Copie JSON des données personnelles gardées par le service d'authentification. */
+  exporterMesDonnees(): Promise<Record<string, unknown>> {
+    if (environment.demoMode) return Promise.resolve({ profil: this.auth.profile(), journal: [], date_export: new Date().toISOString() });
+    return this.get('/users/me/export');
+  }
+
+  supprimerMonCompte(motDePasse: string, motif = ''): Promise<{ ok: boolean }> {
+    if (environment.demoMode) return Promise.resolve({ ok: true });
+    return firstValueFrom(this.http.request<{ ok: boolean }>('DELETE', `${this.base}/users/me`, { body: { motDePasse, motif } }));
   }
 
   nouveauCodeRemise(id: string): Promise<{ codeRemise: string }> {

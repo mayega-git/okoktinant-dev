@@ -49,6 +49,17 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# R31 : longueur minimale, mots de passe courants et uniquement numeriques refuses.
+# R47 : version du texte d'information sur les donnees personnelles, enregistree avec chaque consentement.
+# A changer a chaque modification du texte (frontend : features/legal/confidentialite.page.ts).
+POLITIQUE_CONFIDENTIALITE_VERSION = os.environ.get("POLITIQUE_CONFIDENTIALITE_VERSION", "2026-12-v1")
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
 JWT_ISSUER = "okoktinent-auth"
 JWT_ACCESS_TTL_MIN = 15
 JWT_REFRESH_TTL_DAYS = 7

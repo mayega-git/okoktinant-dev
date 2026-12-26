@@ -42,6 +42,13 @@ class CompteUtilisateur(models.Model):
     expiration_provisoire = models.DateTimeField(null=True, blank=True)
     tentatives_echec_connexion = models.SmallIntegerField(default=0)
     bloque_jusqua = models.DateTimeField(null=True, blank=True)
+    # Second facteur TOTP des administrateurs (R29) : secret chiffre, actif apres le premier code valide.
+    totp_secret_chiffre = models.CharField(max_length=255, blank=True, default="")
+    totp_actif = models.BooleanField(default=False)
+    totp_dernier_pas = models.BigIntegerField(null=True, blank=True)
+    # R47 : preuve du consentement donne a l'inscription (case non pre-cochee) et version du texte accepte.
+    date_consentement = models.DateTimeField(null=True, blank=True)
+    version_politique = models.CharField(max_length=20, blank=True, default="")
     date_inscription = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -131,3 +138,16 @@ class ApplicationClient(models.Model):
     class Meta:
         db_table = "application_client"
         ordering = ["-date_creation"]
+
+
+class LimiteEssais(models.Model):
+    """Compteur d'echecs par cle (numero, adresse IP, compte) pour limiter les essais (R02)."""
+
+    cle = models.CharField(max_length=120, primary_key=True)
+    nb_echecs = models.SmallIntegerField(default=0)
+    niveau = models.SmallIntegerField(default=0)
+    bloque_jusqua = models.DateTimeField(null=True, blank=True, db_index=True)
+    date_dernier_echec = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "limite_essais"
