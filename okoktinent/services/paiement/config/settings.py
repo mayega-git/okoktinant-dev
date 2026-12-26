@@ -41,6 +41,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 JWT_ISSUER = "okoktinent-auth"
 
 BOUTIQUE_INTERNAL_URL = os.environ.get("BOUTIQUE_INTERNAL_URL", "http://boutique:8000/internal")
+LIVRAISON_INTERNAL_URL = os.environ.get("LIVRAISON_INTERNAL_URL", "http://livraison:8000/internal")
 PAYMENT_MODE = os.environ.get("PAYMENT_MODE", "SANDBOX")
 OKOK_REDIS_BROKER = build_redis_client("REDIS_BROKER_URL")
 OKOK_REDIS_CACHE = build_redis_client("REDIS_CACHE_URL")

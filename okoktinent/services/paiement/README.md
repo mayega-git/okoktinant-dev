@@ -77,6 +77,9 @@
 * **En-têtes requis** : `X-Webhook-Timestamp` (epoch UNIX ±300 s) et `X-Signature-HMAC` (`HMAC-SHA256(secret, "{timestamp}." + raw_body)` en hexadécimal).
 * **Anti-rejeu** : `idEvenementOperateur` unique ; un second envoi renvoie `409 Conflict`.
 
+### Encaissement des espèces (`POST /api/v1/paiements/{id}/encaisser-especes`)
+* Un `LIVREUR` n'encaisse que les commandes dont la livraison lui est assignée (vérifié auprès de Livraison) : `403` pour un autre livreur ou sans livraison, `409` si la livraison est annulée, `503` si Livraison ne répond pas. L'`ADMIN` n'est pas soumis à cette vérification.
+
 ---
 
 ## 3. Indications Frontend Angular

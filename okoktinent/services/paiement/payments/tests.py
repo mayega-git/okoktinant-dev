@@ -124,8 +124,12 @@ class PaiementTests(APITestCase):
         self.assertEqual(rcash.status_code, 201)
         cash_pid = rcash.data["id_paiement"]
 
+        # Seul le livreur assigne a la livraison encaisse (un autre livreur : 403)
+        livreur_id = str(uuid.uuid4())
+        mock_internal.return_value = (200, {"ok": True, "id_utilisateur_livreur": livreur_id, "statut_livraison": "EN_COURS"})
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_jwt(str(uuid.uuid4()), 'LIVREUR')}")
-        mock_internal.return_value = (200, {"ok": True})
+        self.assertEqual(self.client.post(f"/api/v1/paiements/{cash_pid}/encaisser-especes").status_code, 403)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_jwt(livreur_id, 'LIVREUR')}")
         r_enc = self.client.post(f"/api/v1/paiements/{cash_pid}/encaisser-especes")
         self.assertEqual(r_enc.status_code, 200)
         self.assertEqual(r_enc.data["statut_paiement"], "PAYE")
