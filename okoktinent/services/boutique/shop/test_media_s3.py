@@ -9,7 +9,17 @@ from django.test import SimpleTestCase, override_settings
 
 from okok_common import media
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 32
+PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 32  # image factice : refusee depuis le reencodage (R13)
+
+
+def _vraie_png() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    sortie = BytesIO()
+    Image.new("RGB", (4, 4), (200, 30, 30)).save(sortie, "PNG")
+    return sortie.getvalue()
 
 
 class FakeS3:
@@ -43,11 +53,11 @@ class MediaS3Tests(SimpleTestCase):
         self.addCleanup(p.stop)
 
     def _store(self):
-        return media.store_image(SimpleUploadedFile("a.png", PNG), url_prefix="/media/produits")
+        return media.store_image(SimpleUploadedFile("a.png", _vraie_png()), url_prefix="/media/produits")
 
     def test_upload_is_copied_to_s3(self):
         name = self._store().rsplit("/", 1)[1]
-        self.assertEqual(self.s3.objects[("b", f"media/produits/{name}")], PNG)
+        self.assertEqual(self.s3.objects[("b", f"media/produits/{name}")], Path(self.dir.name, name).read_bytes())
 
     def test_s3_failure_does_not_block_the_upload(self):
         self.s3.fail = True
@@ -57,10 +67,11 @@ class MediaS3Tests(SimpleTestCase):
     def test_missing_file_is_restored_and_served(self):
         url = self._store()
         local = Path(self.dir.name, url.rsplit("/", 1)[1])
+        contenu = local.read_bytes()
         local.unlink()
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(b"".join(response.streaming_content), PNG)
+        self.assertEqual(b"".join(response.streaming_content), contenu)
         self.assertEqual(response["Content-Type"], "image/png")
         self.assertEqual(local.stat().st_mode & 0o777, 0o644)
 
