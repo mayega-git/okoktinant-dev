@@ -25,8 +25,13 @@ SPECTACULAR_SETTINGS = build_spectacular_settings(
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "okok_common.middleware.CorrelationIdMiddleware",
+    "okok_common.audit.AuditEcrituresMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
+
+# R21 : journal d'audit des ecritures du personnel (et des appels internes listes ci-dessous).
+AUDIT_MODEL = "shop.JournalAudit"
+AUDIT_INTERNES = []
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -41,6 +46,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 JWT_ISSUER = "okoktinent-auth"
 
 AUTH_INTERNAL_URL = os.environ.get("AUTH_INTERNAL_URL", "http://auth:8000/internal")
+# Adresse publique du site (ex. https://okoktinent.cm) : sert au lien de suivi envoye au client. Vide : pas de lien.
+FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "")
 LIVRAISON_INTERNAL_URL = os.environ.get("LIVRAISON_INTERNAL_URL", "http://livraison:8000/internal")
 PAIEMENT_INTERNAL_URL = os.environ.get("PAIEMENT_INTERNAL_URL", "http://paiement:8000/internal")
 ORDER_WINDOW_ENABLED = os.environ.get("ORDER_WINDOW_ENABLED", "false").lower() == "true"

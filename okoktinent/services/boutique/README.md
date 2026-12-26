@@ -35,11 +35,11 @@
 | `PATCH` | `/api/v1/panier/lignes/{id}` | Public (`Visiteur` / `CLIENT`) | Fixer quantité `>= 1` (`422` si `0`, `409` si > stock) ; renvoie panier complet | `200`, `404`, `409`, `422` |
 | `DELETE` | `/api/v1/panier/lignes/{id}` | Public (`Visiteur` / `CLIENT`) | Supprimer une ligne du panier | `200`, `404` |
 | `GET` | `/api/v1/commandes` | `CLIENT`, `FOURNISSEUR` (ses commandes), `ADMIN` | Historique paginé (`?statut=...`) ; téléphone client masqué côté fournisseur | `200`, `401` |
-| `GET` | `/api/v1/commandes/suivi` | Public (`Visiteur`) | Consulter une commande par `?reference=OKK-XXXX&telephone=+2376...` | `200`, `404` |
-| `GET` | `/api/v1/commandes/{id}` | `CLIENT`, `FOURNISSEUR`, `ADMIN` ou `Visiteur` (`?telephone=...`) | Détail complet + destinataire + adresse + lignes + historique | `200`, `403`, `404` |
+| `GET` | `/api/v1/commandes/suivi` | Public (`Visiteur`) | Consulter une commande par son lien secret de suivi : en-tête `X-Suivi-Token: <jeton_suivi>` (la référence et le téléphone ne suffisent pas, R32) | `200`, `404` |
+| `GET` | `/api/v1/commandes/{id}` | `CLIENT`, `FOURNISSEUR`, `ADMIN` ou `Visiteur` (en-tête `X-Suivi-Token`) | Détail complet + destinataire + adresse + lignes + historique | `200`, `403`, `404` |
 | `GET` | `/api/v1/commandes/{id}/livraison` | Idem `GET /commandes/{id}` | Retrouver la livraison & suivi GPS (`id_livraison: null` si pas encore prête) | `200`, `403`, `404` |
 | `GET` | `/api/v1/commandes/{id}/paiement` | `CLIENT` (owner), `LIVREUR` (assigné), `ADMIN` | Retrouver le paiement lié (`id_paiement`, `mode_paiement`, `statut_paiement`) | `200`, `403`, `404` |
-| `POST` | `/api/v1/commandes` | Public (`Visiteur` / `CLIENT`) | Passer commande (`Idempotency-Key` + destinataire/adresse) | `201`, `403`, `409`, `422` |
+| `POST` | `/api/v1/commandes` | Public (`Visiteur` / `CLIENT`) | Passer commande (`Idempotency-Key` + destinataire/adresse). La réponse `201` contient `jeton_suivi` (192 bits), remis une seule fois | `201`, `403`, `409`, `422` |
 | `POST` | `/api/v1/commandes/{id}/annuler` | `CLIENT` (avant prép.), `ADMIN` | Annuler commande avec `motifAnnulation` obligatoire | `200`, `403`, `404`, `409`, `422` |
 | `PATCH` | `/api/v1/commandes/{id}/preparation` | `FOURNISSEUR` (impliqué), `ADMIN` | Passer en `EN_PREPARATION` ou `PRETE` (crée la course Livraison) | `200`, `403`, `404`, `409`, `422` |
 | `GET` | `/api/v1/produits/{id}/avis` | Public | Lister avis approuvés d'un produit + `summary: {moyenne, nombre_avis}` | `200`, `404` |
@@ -108,3 +108,16 @@ Toujours renvoyer le champ `"version"` reçu lors du dernier `GET` afin de déte
 2. **Idempotence commande** : générer un UUID v4 par tentative de validation du checkout et le réutiliser si la requête timeout et doit être rejouée.
 3. **Compteur 15 minutes** : dès `201 Created` sur `/commandes`, démarrer un compte à rebours jusqu'à `expire_reservation_a` sur l'écran de paiement.
 4. **Canal Vente Directe** : réserver `canalVente: "VENTE_DIRECTE"` uniquement à l'écran caisse Fournisseur/Admin (`403` si envoyé par un client).
+
+### Lien de suivi visiteur (R32)
+
+* Chaque commande reçoit un jeton aléatoire `jeton_suivi` (`secrets.token_urlsafe(24)`, 192 bits). Il n'est renvoyé que dans la réponse de `POST /commandes`.
+* Le visiteur non connecté présente ce jeton dans l'en-tête `X-Suivi-Token` pour lire sa commande, sa livraison et son paiement. La référence `OKK-…` (32 bits) et le téléphone ne donnent plus accès.
+* Paiement et Livraison font vérifier le jeton par `POST /internal/commandes/{id}/verifier-suivi` (`{"jeton": "..."}` → `{"valide": true|false}`) ; si Boutique ne répond pas, l'accès est refusé.
+* Si `FRONTEND_BASE_URL` est défini (ex. `https://okoktinent.cm`), le message `COMMANDE_CREEE` contient le lien `<FRONTEND_BASE_URL>/suivi/<id>#<jeton>`. Le jeton est dans le fragment : le navigateur ne l'envoie jamais au serveur, il n'apparaît donc pas dans les journaux. Sans cette variable, le lien n'est donné que sur la page de confirmation.
+
+### Journal d'audit (R21)
+
+* Toute écriture réussie (POST, PUT, PATCH, DELETE) faite par un membre du personnel (ADMIN, SUPERVISEUR, FOURNISSEUR, LIVREUR) est tracée dans `journal_audit` : auteur (identifiant du jeton), rôle, adresse IP, action, cible, données envoyées (mots de passe, codes et jetons masqués) et, pour les prix, la valeur précédente.
+* Le journal est en ajout seul : l'application refuse toute modification ou suppression d'une ligne (`okok_common/audit.py`). La durée de conservation (12 mois) et la protection côté base relèvent de l'exploitation.
+* Lecture : `GET /api/v1/admin/audit` (ADMIN), filtres `auteur`, `action`, `depuis`.

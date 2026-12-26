@@ -7,7 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Commande } from '../../core/models';
-import { cleanPhone, isValidPhone, normalizePhone } from '../../core/phone';
+import { analyserLienSuivi, memoriserSuivi, suivisConnus } from '../../core/suivi';
 import { ToastService } from '../../core/toast.service';
 import { LabelPipe } from '../../shared/label.pipe';
 
@@ -19,7 +19,7 @@ import { LabelPipe } from '../../shared/label.pipe';
       <div class="page-head">
         <p class="kicker">Suivi</p>
         <h1>Commandes</h1>
-        <p class="muted">Historique client, ou recherche visiteur par référence et téléphone.</p>
+        <p class="muted">Historique client, ou suivi visiteur par lien de suivi.</p>
       </div>
       @if (auth.isLoggedIn()) {
         <div class="grid-3" style="margin-bottom:16px">
@@ -29,18 +29,23 @@ import { LabelPipe } from '../../shared/label.pipe';
         </div>
       }
       @if (!auth.isLoggedIn()) {
-        <form class="card stack" (ngSubmit)="lookup()">
-          <p class="muted">Saisissez la référence et le téléphone utilisés à la commande.</p>
-          <div class="grid-2">
-            <div class="field"><label>Référence</label><input name="ref" [(ngModel)]="reference" placeholder="OKT-0412" required /></div>
-            <div class="field"><label>Téléphone</label><input name="tel" [(ngModel)]="telephone" required /></div>
+        @if (connues.length) {
+          <div class="stack" style="margin-bottom:16px">
+            <p class="muted">Commandes passées depuis cet appareil :</p>
+            @for (c of connues; track c.id) {
+              <a class="card between" [routerLink]="['/commandes', c.id]">
+                <strong>{{ c.reference || 'Commande' }}</strong>
+                <span class="tiny">{{ c.date.slice(0, 16).replace('T', ' ') }}</span>
+              </a>
+            }
           </div>
+        }
+        <form class="card stack" (ngSubmit)="lookup()">
+          <p class="muted">Collez le lien de suivi reçu à la commande (message ou page de confirmation).</p>
+          <div class="field"><label>Lien de suivi</label><input name="lien" [(ngModel)]="lien" placeholder="https://…/suivi/…#…" required /></div>
           <div class="row wrap">
             <button class="btn" type="submit" [disabled]="busy()">Retrouver la commande</button>
             <a routerLink="/connexion" class="btn-ghost">Se connecter</a>
-            @if (last) {
-              <a class="btn-ghost btn" [routerLink]="['/commandes', last]">Dernière commande</a>
-            }
           </div>
         </form>
       } @else if (loading()) {
@@ -77,9 +82,8 @@ export class OrdersPage {
   readonly commandes = signal<Commande[]>([]);
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
-  readonly last = sessionStorage.getItem('okok_last_commande');
-  reference = sessionStorage.getItem('okok_last_ref') || '';
-  telephone = sessionStorage.getItem('okok_last_tel') || '';
+  readonly connues = suivisConnus();
+  lien = '';
 
   enCours(): number {
     return this.commandes().filter((c) => !['LIVREE', 'ANNULEE'].includes(c.statut_commande)).length;
@@ -95,32 +99,23 @@ export class OrdersPage {
   }
 
   async lookup(): Promise<void> {
-    const reference = this.reference.trim().toUpperCase();
-    const telephone = normalizePhone(this.telephone);
-    if (!reference) {
-      this.toast.error('Indiquez la référence de la commande (ex. OKK-…).');
-      return;
-    }
-    if (!isValidPhone(telephone)) {
-      this.toast.error('Indiquez le téléphone utilisé pour la commande. Exemple : 690 00 01 11.');
+    const lu = analyserLienSuivi(this.lien);
+    if (!lu) {
+      this.toast.error('Collez le lien de suivi complet, tel que reçu à la commande.');
       return;
     }
     this.busy.set(true);
     try {
-      const typed = cleanPhone(this.telephone);
-      const cmd = await this.api.suiviCommande(reference, telephone).catch((err) => {
-        if (typed === telephone) throw err;
-        return this.api.suiviCommande(reference, typed);
-      });
+      const cmd = await this.api.suiviCommande(lu.jeton);
+      memoriserSuivi(cmd.id_commande, cmd.reference, lu.jeton);
       sessionStorage.setItem('okok_last_commande', cmd.id_commande);
-      sessionStorage.setItem('okok_last_tel', telephone);
       sessionStorage.setItem('okok_last_ref', cmd.reference);
       await this.router.navigate(['/commandes', cmd.id_commande]);
     } catch (err) {
       const status = (err as { status?: number }).status;
       this.toast.error(
         status === 404 || status === 403
-          ? 'Aucune commande ne correspond à cette référence et à ce numéro.'
+          ? 'Ce lien de suivi ne correspond à aucune commande.'
           : detailOf(err, 'La recherche de commande a échoué.'),
       );
     } finally {

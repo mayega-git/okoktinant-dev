@@ -1,6 +1,7 @@
 """REST & /internal/* views for Boutique microservice (incl. commandes, produits, avis, tableaux de bord)."""
 from __future__ import annotations
 
+import hmac
 from datetime import date
 from decimal import Decimal
 
@@ -9,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from okok_common.audit import noter_avant
 from okok_common.events import call_internal_service, publish_domain_event
 from okok_common.exceptions import (
     ConflictProblem,
@@ -52,6 +54,7 @@ from .serializers import (
     AccompagnementSerializer,
     AvisPublicSerializer,
     AvisSerializer,
+    CommandeCreeeSerializer,
     CommandeSerializer,
     LignePanierSerializer,
     MenuSerializer,
@@ -332,6 +335,7 @@ class ProduitDetailView(APIView):
     @transaction.atomic
     def patch(self, request, id_produit: str):
         prod = self._get_owned_product(str(id_produit), request, lock=True)
+        noter_avant(request, {"prix_fcfa": prod.prix_fcfa, "statut": getattr(prod, "statut", ""), "version": prod.version})
         client_version = request.data.get("version")
         if client_version is not None:
             parsed_ver = require_int(client_version, "version", min_val=1)
@@ -618,11 +622,16 @@ class CommandesView(APIView):
             canal_vente=canal,
             correlation_id=getattr(request, "correlation_id", ""),
         )
-        return Response(CommandeSerializer(cmd).data, status=status.HTTP_201_CREATED)
+        # R32 : le jeton du lien de suivi n'est remis qu'a la creation, a celui qui commande.
+        return Response(CommandeCreeeSerializer(cmd).data, status=status.HTTP_201_CREATED)
 
 
-def _authorize_order_reader(request, cmd: Commande, *, allow_visitor_phone: bool = True) -> bool:
-    """Authorize ADMIN, owner CLIENT, involved FOURNISSEUR (hide_phone=True), or visitor with matching telephone."""
+def jeton_suivi_valide(cmd: Commande, jeton: str) -> bool:
+    return bool(jeton and cmd.jeton_suivi and hmac.compare_digest(str(jeton), cmd.jeton_suivi))
+
+
+def _authorize_order_reader(request, cmd: Commande, *, allow_visitor: bool = True) -> bool:
+    """Authorize ADMIN, owner CLIENT, involved FOURNISSEUR (hide_phone=True), or visitor holding the tracking token (R32)."""
     if getattr(request.user, "is_authenticated", False):
         role = request.user.role.upper()
         if role == "ADMIN" or str(cmd.id_client_ref) == str(request.user.id):
@@ -633,10 +642,8 @@ def _authorize_order_reader(request, cmd: Commande, *, allow_visitor_phone: bool
             raise ForbiddenProblem("Cette commande ne concerne pas vos produits.")
         raise ForbiddenProblem("Accès refusé.")
 
-    if allow_visitor_phone:
-        tel = request.query_params.get("telephone", "").strip()
-        if tel and cmd.tel_visiteur and tel == cmd.tel_visiteur:
-            return False
+    if allow_visitor and jeton_suivi_valide(cmd, request.headers.get("X-Suivi-Token", "")):
+        return False
     raise NotFoundProblem("Commande introuvable.")
 
 
@@ -665,19 +672,16 @@ class CommandeCodeRemiseView(APIView):
 
 
 class CommandeSuiviVisiteurView(APIView):
-    """Recherche publique sécurisée d'une commande par référence + téléphone."""
+    """Suivi visiteur par lien secret (R32) : le jeton du lien, envoye dans l'en-tete X-Suivi-Token, ouvre la commande."""
 
     permission_classes = [AllowAny]
 
     def get(self, request):
-        ref = request.query_params.get("reference", "").strip()
-        tel = request.query_params.get("telephone", "").strip()
-        if not ref or not tel:
-            raise NotFoundProblem("Commande introuvable.")
+        jeton = request.headers.get("X-Suivi-Token", "").strip()
         cmd = (
-            Commande.objects.prefetch_related("lignes__supplements", "historiques")
-            .filter(reference__iexact=ref, tel_visiteur=tel)
-            .first()
+            Commande.objects.prefetch_related("lignes__supplements", "historiques").filter(jeton_suivi=jeton).first()
+            if jeton
+            else None
         )
         if not cmd:
             raise NotFoundProblem("Commande introuvable.")
@@ -1033,6 +1037,17 @@ class InternalCommandeStatusView(APIView):
         return Response({"ok": True, "statut": new_st}, status=status.HTTP_200_OK)
 
 
+class InternalVerifierSuiviView(APIView):
+    """Paiement et Livraison verifient ici le jeton de suivi d'un visiteur (R32)."""
+
+    authentication_classes = []
+    permission_classes = [IsInternalService]
+
+    def post(self, request, id_commande: str):
+        cmd = Commande.objects.filter(id_commande=id_commande).only("jeton_suivi").first()
+        return Response({"valide": bool(cmd and jeton_suivi_valide(cmd, request.data.get("jeton", "")))}, status=status.HTTP_200_OK)
+
+
 class InternalCommandePaymentInfoView(APIView):
     authentication_classes = []
     permission_classes = [IsInternalService]
@@ -1370,6 +1385,7 @@ class SupplementAdminView(APIView):
         s = Supplement.objects.filter(id_supplement=id_supplement).first()
         if not s:
             raise NotFoundProblem("Supplément introuvable.")
+        noter_avant(request, {"nom": s.nom, "prix_fcfa": s.prix_fcfa})
         if "nom" in request.data:
             s.nom = str(request.data["nom"]).strip()[:100] or s.nom
         if "unite" in request.data:

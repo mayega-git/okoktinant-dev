@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { DemoApi } from '../demo/demo-api';
 import { AuthService } from './auth.service';
 import { blobToDataUrl, compressDishPhoto } from './dish';
+import { jetonSuivi } from './suivi';
 import {
   AdminDashboard,
   Avis,
@@ -115,21 +116,20 @@ export class ApiFacade {
     return this.demoOr(() => this.demo.listCommandes(this.auth.role()), () => this.get('/commandes?limit=100'));
   }
 
-  commande(id: string, telephone?: string): Promise<Commande> {
-    const tel = telephone || sessionStorage.getItem('okok_last_tel') || '';
-    const q = !this.auth.accessToken() && tel ? `?telephone=${encodeURIComponent(tel)}` : '';
-    return this.demoOr(() => this.demo.getCommande(id, this.auth.accessToken() ? undefined : tel), () => this.get(`/commandes/${id}${q}`));
+  commande(id: string): Promise<Commande> {
+    return this.demoOr(() => this.demo.getCommande(id), () => this.get(`/commandes/${id}`, this.suiviHeaders(id)));
   }
 
-  suiviCommande(reference: string, telephone: string): Promise<Commande> {
-    const q = `?reference=${encodeURIComponent(reference)}&telephone=${encodeURIComponent(telephone)}`;
-    return this.demoOr(() => this.demo.suiviCommande(reference, telephone), () => this.get(`/commandes/suivi${q}`));
+  /** Suivi visiteur par lien secret : le jeton du lien ouvre la commande (R32). */
+  suiviCommande(jeton: string): Promise<Commande> {
+    return this.demoOr(
+      () => this.demo.suiviCommande(jeton),
+      () => this.get('/commandes/suivi', new HttpHeaders({ 'X-Suivi-Token': jeton })),
+    );
   }
 
-  livraisonCommande(id: string, telephone?: string): Promise<SuiviLivraison> {
-    const tel = telephone || sessionStorage.getItem('okok_last_tel') || '';
-    const q = !this.auth.accessToken() && tel ? `?telephone=${encodeURIComponent(tel)}` : '';
-    return this.demoOr(() => this.demo.livraisonCommande(id), () => this.get(`/commandes/${id}/livraison${q}`));
+  livraisonCommande(id: string): Promise<SuiviLivraison> {
+    return this.demoOr(() => this.demo.livraisonCommande(id), () => this.get(`/commandes/${id}/livraison`, this.suiviHeaders(id)));
   }
 
   paiementCommande(id: string): Promise<Paiement> {
@@ -149,10 +149,9 @@ export class ApiFacade {
     return this.post('/paiements', body, this.idemp());
   }
 
-  paiement(id: string, telephone?: string): Promise<Paiement> {
-    const tel = telephone || sessionStorage.getItem('okok_last_tel') || '';
-    const q = !this.auth.accessToken() && tel ? `?telephone=${encodeURIComponent(tel)}` : '';
-    return this.demoOr(() => this.demo.getPaiement(id), () => this.get(`/paiements/${id}${q}`));
+  /** idCommande : commande du paiement, pour qu'un visiteur présente le jeton de son lien de suivi. */
+  paiement(id: string, idCommande = ''): Promise<Paiement> {
+    return this.demoOr(() => this.demo.getPaiement(id), () => this.get(`/paiements/${id}`, this.suiviHeaders(idCommande)));
   }
 
   paiements(statut?: string): Promise<CursorPage<Paiement>> {
@@ -253,11 +252,6 @@ export class ApiFacade {
 
   suivi(id: string): Promise<SuiviLivraison> {
     return this.demoOr(() => this.demo.suivi(id), () => this.get(`/livraisons/${id}/suivi`));
-  }
-
-  suiviReference(reference: string, telephone: string): Promise<SuiviLivraison> {
-    const q = `?reference=${encodeURIComponent(reference)}&telephone=${encodeURIComponent(telephone)}`;
-    return this.demoOr(() => this.demo.suiviReference(reference, telephone), () => this.get(`/livraisons/suivi${q}`));
   }
 
   async avis(produitId?: string): Promise<Avis[]> {
@@ -446,8 +440,14 @@ export class ApiFacade {
     return new HttpHeaders({ 'Idempotency-Key': crypto.randomUUID() });
   }
 
-  private get<T>(path: string): Promise<T> {
-    return firstValueFrom(this.http.get<T>(`${this.base}${path}`));
+  /** En-tête X-Suivi-Token pour un visiteur non connecté qui détient le lien de suivi de la commande. */
+  private suiviHeaders(idCommande: string): HttpHeaders | undefined {
+    const jeton = !this.auth.accessToken() && idCommande ? jetonSuivi(idCommande) : '';
+    return jeton ? new HttpHeaders({ 'X-Suivi-Token': jeton }) : undefined;
+  }
+
+  private get<T>(path: string, headers?: HttpHeaders): Promise<T> {
+    return firstValueFrom(this.http.get<T>(`${this.base}${path}`, { headers }));
   }
   private post<T>(path: string, body: unknown, headers?: HttpHeaders): Promise<T> {
     return firstValueFrom(this.http.post<T>(`${this.base}${path}`, body, { headers }));

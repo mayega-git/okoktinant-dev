@@ -8,6 +8,7 @@ import { fcfa } from '../../core/money';
 import { Creneau, Menu, Panier, Zone } from '../../core/models';
 import { PHONE_HINT, isValidPhone, normalizePhone } from '../../core/phone';
 import { ToastService } from '../../core/toast.service';
+import { memoriserSuivi } from '../../core/suivi';
 
 @Component({
   selector: 'app-checkout-page',
@@ -190,6 +191,7 @@ export class CheckoutPage {
       sessionStorage.setItem('okok_last_commande', commande.id_commande);
       sessionStorage.setItem('okok_last_tel', tel);
       sessionStorage.setItem('okok_last_ref', commande.reference);
+      memoriserSuivi(commande.id_commande, commande.reference, commande.jeton_suivi);
       this.toast.success(`Commande ${commande.reference} enregistrée. Il reste à la payer.`);
       await this.router.navigate(['/paiement', commande.id_commande]);
     } catch (err) {

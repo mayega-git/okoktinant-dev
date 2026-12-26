@@ -1,4 +1,7 @@
 from django.urls import path
+from okok_common.audit_views import vue_journal_audit
+
+from .models import JournalAudit
 
 from .views import (
     InternalPaiementByCommandeView,
@@ -14,6 +17,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("paiements/audit", vue_journal_audit(JournalAudit, tag="Paiements", service="paiement").as_view(), name="journal-audit"),
     path("paiements", PaiementsView.as_view(), name="paiements"),
     path("paiements/remboursements", RemboursementsAdminView.as_view(), name="remboursements-admin"),
     path("paiements/remboursements/<uuid:id_remboursement>/traiter", RemboursementTraiterAdminView.as_view(), name="remboursement-traiter"),

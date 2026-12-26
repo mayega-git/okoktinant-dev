@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | `GET` | `/api/v1/paiements` | `ADMIN` | Lister tous les paiements (`?statut=&operateur=&cursor=&limit=20`) | `200`, `403` |
 | `POST` | `/api/v1/paiements` | Public (`Visiteur` / `CLIENT`) | Initier paiement (`Idempotency-Key` UUID requis) | `201` (Espèces), `202` (MoMo/OM/Sandbox), `403`, `404`, `409`, `422`, `503` |
-| `GET` | `/api/v1/paiements/{id}` | `CLIENT` (owner), `ADMIN`, ou `Visiteur` (`?telephone=+2376...`) | Consulter le statut exact d'une transaction | `200`, `403`, `404` |
+| `GET` | `/api/v1/paiements/{id}` | `CLIENT` (owner), `ADMIN`, ou `Visiteur` (en-tête `X-Suivi-Token`, jeton du lien de suivi de la commande, vérifié par Boutique) | Consulter le statut exact d'une transaction | `200`, `403`, `404` |
 | `POST` | `/api/v1/paiements/{id}/encaisser-especes` | `LIVREUR`, `ADMIN` | Confirmer l'encaissement espèces à la remise (la commande est déjà confirmée depuis le choix des espèces) | `200`, `403`, `404`, `409` |
 | `POST` | `/api/v1/paiements/{id}/rembourser` | `ADMIN` | Déclencher un remboursement total ou partiel | `200` (effectué), `202` (manuel), `403`, `404`, `409`, `422` |
 | `POST` | `/api/v1/webhooks/momo` | Passrelle MTN MoMo (HMAC) | Callback asynchrone MTN Mobile Money | `200`, `401`, `404`, `409`, `422` |
@@ -84,3 +84,9 @@
 2. **Polling de confirmation Mobile Money** : après un `202` sur `POST /api/v1/paiements`, afficher une vue d'attente (« Validez le débit USSD sur votre téléphone ») et interroger `GET /api/v1/paiements/{id}` (ou `GET /api/v1/commandes/{id}` qui passera à `CONFIRMEE`) toutes les **3 à 5 secondes** jusqu'à `PAYE` ou `ECHOUE` (avec arrêt au bout de 15 min).
 3. **Mode `ESPECES`** : après `201`, rediriger directement vers l'écran de suivi de commande ; ne pas attendre un passage immédiat à `PAYE` avant l'arrivée du livreur.
 4. **Règle d'échec** : si `statut_paiement === "ECHOUE"`, afficher `motif_echec` et proposer un nouvel essai avec une nouvelle `Idempotency-Key` (sans recréer de panier tant que les 15 min ne sont pas écoulées).
+
+### Journal d'audit (R21)
+
+* Toute écriture réussie (POST, PUT, PATCH, DELETE) faite par un membre du personnel (ADMIN, SUPERVISEUR, FOURNISSEUR, LIVREUR) est tracée dans `journal_audit` : auteur (identifiant du jeton), rôle, adresse IP, action, cible, données envoyées (mots de passe, codes et jetons masqués) et, pour les prix, la valeur précédente.
+* Le journal est en ajout seul : l'application refuse toute modification ou suppression d'une ligne (`okok_common/audit.py`). La durée de conservation (12 mois) et la protection côté base relèvent de l'exploitation.
+* Lecture : `GET /api/v1/paiements/audit` (ADMIN), filtres `auteur`, `action`, `depuis`. Les remboursements demandés par un autre service (`/internal/paiements/refund`) sont aussi tracés, avec le rôle `SERVICE`.

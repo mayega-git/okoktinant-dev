@@ -149,7 +149,16 @@ class PaiementTests(APITestCase):
         r_vis = self.client.post("/api/v1/paiements", {"idCommande": cmd_vis, "montantFcfa": 2500, "operateur": "MTN_MOMO", "telPayeur": "+237690777888"}, HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()), format="json")
         v_pid = r_vis.data["id_paiement"]
         self.assertEqual(self.client.get(f"/api/v1/paiements/{v_pid}").status_code, 404)
-        self.assertEqual(self.client.get(f"/api/v1/paiements/{v_pid}?telephone=%2B237690777888").status_code, 200)
+        # R32 : le telephone ne suffit plus ; le jeton du lien de suivi est verifie par Boutique
+        self.assertEqual(self.client.get(f"/api/v1/paiements/{v_pid}?telephone=%2B237690777888").status_code, 404)
+        with patch("okok_common.suivi.call_internal_service", return_value=(200, {"valide": False})):
+            self.assertEqual(self.client.get(f"/api/v1/paiements/{v_pid}", HTTP_X_SUIVI_TOKEN="mauvais").status_code, 404)
+        with patch("okok_common.suivi.call_internal_service", return_value=(200, {"valide": True})) as verif:
+            self.assertEqual(self.client.get(f"/api/v1/paiements/{v_pid}", HTTP_X_SUIVI_TOKEN="bon-jeton").status_code, 200)
+        self.assertTrue(verif.call_args.args[0].endswith(f"/commandes/{cmd_vis}/verifier-suivi"))
+        self.assertEqual(verif.call_args.kwargs["payload"], {"jeton": "bon-jeton"})
+        with patch("okok_common.suivi.call_internal_service", return_value=(503, {})):
+            self.assertEqual(self.client.get(f"/api/v1/paiements/{v_pid}", HTTP_X_SUIVI_TOKEN="bon-jeton").status_code, 404)
         self.assertEqual(self.client.get(f"/internal/paiements/by-commande/{cmd_vis}", HTTP_X_INTERNAL_SERVICE_TOKEN="s2s-test").status_code, 200)
 
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_jwt(str(uuid.uuid4()), 'ADMIN')}")
