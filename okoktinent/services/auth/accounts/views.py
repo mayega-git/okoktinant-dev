@@ -8,6 +8,7 @@ from okok_common.exceptions import ForbiddenProblem, NotFoundProblem
 from okok_common.openapi import safe_extend_schema
 from okok_common.pagination import paginate_queryset_response
 from okok_common.permissions import IsInternalService, require_roles
+from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -17,6 +18,8 @@ from rest_framework.views import APIView
 from .app_key_service import AppKeyService
 from .models import ApplicationClient, CompteUtilisateur
 from .serializers import (
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     AppKeyCreatedOutSerializer,
     AppKeyCreateSerializer,
     AppKeyOutSerializer,
@@ -68,21 +71,34 @@ def _client_ip(request) -> str:
     return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "")
 
 
+MSG_INSCRIPTION = (
+    "Si ce numéro et cette adresse peuvent être utilisés, un code d'activation vient d'être envoyé. "
+    "Si vous avez déjà un compte, connectez-vous."
+)
+MSG_RENVOI_OTP = "Si un code est attendu pour ce numéro, un nouveau code vient d'être envoyé."
+
+
+class RegisterOutSerializer(drf_serializers.Serializer):
+    telephone = drf_serializers.CharField()
+    statut_compte = drf_serializers.CharField()
+    message = drf_serializers.CharField()
+
+
 class RegisterView(APIView):
     permission_classes = [AllowAny]
 
     @safe_extend_schema(
         summary='Créer un compte client',
-        description="Inscrit un nouveau client avec son téléphone et un mot de passe, puis envoie un code OTP par SMS pour valider le numéro. Le compte reste inactif tant que le code n'est pas confirmé. Erreurs : 409 si le téléphone existe déjà, 422 si les données sont invalides.",
+        description="Inscrit un nouveau client avec son téléphone et un mot de passe, puis envoie un code OTP (par e-mail si une adresse est donnée, sinon par SMS). Le compte reste inactif tant que le code n'est pas confirmé. La réponse est la même si le numéro ou l'e-mail est déjà utilisé : rien n'est alors créé et le titulaire est prévenu (on ne révèle pas qu'un compte existe). Mot de passe : 8 caractères au moins, ni courant, ni uniquement numérique, sans reprendre nom, numéro ou e-mail. Erreur : 422 si les données sont invalides.",
         request=RegisterSerializer,
-        responses={201: ProfileOutSerializer},
+        responses={201: RegisterOutSerializer},
         tags=[T_PUB],
     )
     def post(self, request):
         ser = RegisterSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
-        user = AuthService.register_client(
+        AuthService.register_client(
             nom=d["nom"],
             prenom=d.get("prenom", ""),
             telephone=d["telephone"],
@@ -92,7 +108,10 @@ class RegisterView(APIView):
             langue=d.get("languePreferee", "fr"),
             ip=_client_ip(request),
         )
-        return Response(ProfileOutSerializer(user).data, status=status.HTTP_201_CREATED)
+        return Response(
+            {"telephone": d["telephone"], "statut_compte": "NON_ACTIVE", "message": MSG_INSCRIPTION},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class ResendOtpView(APIView):
@@ -100,7 +119,7 @@ class ResendOtpView(APIView):
 
     @safe_extend_schema(
         summary='Renvoyer le code OTP',
-        description='Envoie un nouveau code de vérification par SMS au numéro indiqué. Utile si le code a expiré ou si trois essais ont échoué. Erreurs : 404 si le numéro est inconnu, 429 si trop de demandes.',
+        description="Envoie un nouveau code de vérification (par e-mail si le compte en a une, sinon par SMS). Au plus un code par minute. La réponse est toujours la même, qu'un code soit attendu ou non pour ce numéro.",
         request=ResendOtpSerializer,
         responses={200: OpenApiTypes.OBJECT},
         tags=[T_PUB],
@@ -109,7 +128,7 @@ class ResendOtpView(APIView):
         ser = ResendOtpSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         AuthService.resend_otp(telephone=ser.validated_data["telephone"], ip=_client_ip(request))
-        return Response({"ok": True, "message": "Nouveau code OTP envoyé."}, status=status.HTTP_200_OK)
+        return Response({"ok": True, "message": MSG_RENVOI_OTP}, status=status.HTTP_200_OK)
 
 
 class VerifyOtpView(APIView):
@@ -117,7 +136,7 @@ class VerifyOtpView(APIView):
 
     @safe_extend_schema(
         summary='Valider le numéro de téléphone avec le code OTP',
-        description='Vérifie le code reçu par SMS et active le compte client. Après trois codes erronés, il faut demander un nouveau code. Erreurs : 400 code invalide ou expiré, 404 compte inconnu.',
+        description="Vérifie le code reçu et active le compte client. Après trois codes erronés, il faut demander un nouveau code ; après dix, le numéro est bloqué un moment (durée qui double à chaque blocage). Erreurs : 422 code incorrect ou expiré (même message que le numéro existe ou non), 429 trop de codes incorrects.",
         request=VerifyOtpSerializer,
         responses={200: ProfileOutSerializer},
         tags=[T_PUB],
@@ -135,7 +154,7 @@ class LoginView(APIView):
 
     @safe_extend_schema(
         summary='Se connecter',
-        description="Authentifie un utilisateur avec son téléphone et son mot de passe et retourne un jeton d'accès (JWT) et un jeton de rafraîchissement. Le jeton d'accès doit ensuite être saisi dans Authorize (BearerAuth). Une clé X-App-Key valide est exigée. Erreurs : 401 identifiants invalides, 403 compte non actif ou clé d'application manquante, 429 trop de tentatives.",
+        description="Authentifie un utilisateur avec son téléphone et son mot de passe et retourne un jeton d'accès (JWT) et un jeton de rafraîchissement. Le jeton d'accès doit ensuite être saisi dans Authorize (BearerAuth). Une clé X-App-Key valide est exigée. Numéro inconnu et mot de passe faux donnent la même réponse. Après 5 échecs sur un numéro, ou 20 depuis une même adresse IP, blocage temporaire dont la durée double à chaque nouveau blocage (15 min, 30 min, 1 h, plafond 24 h). Erreurs : 401 identifiants invalides, 403 compte non actif ou clé d'application manquante, 429 trop d'échecs.",
         request=LoginSerializer,
         responses={200: OpenApiTypes.OBJECT},
         tags=[T_PUB],
@@ -173,6 +192,57 @@ class ChangePasswordView(APIView):
             ip=_client_ip(request),
         )
         return Response(ProfileOutSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+MSG_REINIT_DEMANDE = (
+    "Si un compte correspond, un code de réinitialisation vient d'être envoyé par e-mail "
+    "(par SMS si le compte n'a pas d'adresse). Il est valable 15 minutes."
+)
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+
+    @safe_extend_schema(
+        summary="Mot de passe oublié : demander un code",
+        description=(
+            "Envoie un code à 6 chiffres, à usage unique et valable 15 minutes, par e-mail (par SMS si le compte n'a pas d'adresse). "
+            "Identifiant : téléphone ou e-mail du compte. Au plus un code par minute. "
+            "La réponse est toujours la même, que le compte existe ou non."
+        ),
+        request=PasswordResetRequestSerializer,
+        responses={200: OpenApiTypes.OBJECT},
+        tags=[T_PUB],
+    )
+    def post(self, request):
+        ser = PasswordResetRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        AuthService.request_password_reset(identifiant=ser.validated_data["identifiant"], ip=_client_ip(request))
+        return Response({"ok": True, "message": MSG_REINIT_DEMANDE}, status=status.HTTP_200_OK)
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    @safe_extend_schema(
+        summary="Mot de passe oublié : choisir un nouveau mot de passe",
+        description=(
+            "Vérifie le code reçu et remplace le mot de passe. Toutes les sessions ouvertes sont fermées et le titulaire est prévenu. "
+            "Trois essais par code ; après dix codes faux, blocage temporaire. "
+            "Erreurs : 422 code incorrect ou expiré, ou mot de passe trop simple ; 429 trop de codes incorrects."
+        ),
+        request=PasswordResetConfirmSerializer,
+        responses={200: OpenApiTypes.OBJECT},
+        tags=[T_PUB],
+    )
+    def post(self, request):
+        ser = PasswordResetConfirmSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        AuthService.confirm_password_reset(
+            identifiant=d["identifiant"], code=d["code"], nouveau_mdp=d["nouveauMotDePasse"], ip=_client_ip(request)
+        )
+        return Response({"ok": True, "message": "Mot de passe modifié. Vous pouvez vous connecter."}, status=status.HTTP_200_OK)
 
 
 class RefreshView(APIView):
@@ -591,7 +661,6 @@ class AppKeyDestroyView(APIView):
 
 # ---------------------------------------------------------------------------
 # Administration : journal d'activite (connexions, echecs, changements de compte).
-from rest_framework import serializers as drf_serializers  # noqa: E402
 
 from .models import JournalActivite  # noqa: E402
 

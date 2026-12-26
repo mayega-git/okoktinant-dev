@@ -69,6 +69,7 @@ import { LogoComponent } from '../../shared/logo.component';
           }
           <button class="btn" type="submit" [disabled]="busy()">Se connecter</button>
           <div class="auth-links">
+            <a routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
             <a routerLink="/inscription">Créer un compte client</a>
             <a routerLink="/catalogue">Continuer sans compte</a>
           </div>

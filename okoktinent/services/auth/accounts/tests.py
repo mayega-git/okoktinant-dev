@@ -14,7 +14,7 @@ from okok_common.settings_helper import build_https_security_settings
 from rest_framework.test import APITestCase
 
 from accounts.app_key_service import AppKeyService, hash_app_key
-from accounts.models import ApplicationClient, CompteUtilisateur, JetonRafraichissement, JournalActivite, RoleActeur, VerificationOtp
+from accounts.models import ApplicationClient, CompteUtilisateur, JetonRafraichissement, JournalActivite, LimiteEssais, RoleActeur, VerificationOtp
 from accounts.services import _hash_otp
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -64,19 +64,17 @@ class AuthEndpointsTests(APITestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.data["statut_compte"], "NON_ACTIVE")
 
-        # Duplicate unactivated phone -> 409; resend-otp within 60s -> 429
-        self.assertEqual(
-            self.client.post(
-                "/api/v1/auth/register",
-                {"nom": "Ndi", "telephone": "+237690000101", "motDePasse": "SecretOkok123!"},
-                format="json",
-            ).status_code,
-            409,
+        # R31 : meme reponse pour un numero deja inscrit ; pas de nouveau code avant 60 s (ni a l'inscription, ni au renvoi)
+        dup = self.client.post(
+            "/api/v1/auth/register",
+            {"nom": "Ndi", "telephone": "+237690000101", "motDePasse": "SecretOkok123!"},
+            format="json",
         )
-        self.assertEqual(
-            self.client.post("/api/v1/auth/resend-otp", {"telephone": "+237690000101"}, format="json").status_code,
-            429,
-        )
+        self.assertEqual(dup.status_code, 201)
+        self.assertEqual(dup.data, r.data)
+        r_resend = self.client.post("/api/v1/auth/resend-otp", {"telephone": "+237690000101"}, format="json")
+        self.assertEqual(r_resend.status_code, 200)
+        self.assertEqual(VerificationOtp.objects.filter(telephone_cible="+237690000101").count(), 1)
 
         # Backdate OTP to allow resend after 60s
         VerificationOtp.objects.filter(telephone_cible="+237690000101").update(date_creation=timezone.now() - timedelta(seconds=70))
@@ -84,6 +82,7 @@ class AuthEndpointsTests(APITestCase):
             self.client.post("/api/v1/auth/resend-otp", {"telephone": "+237690000101"}, format="json").status_code,
             200,
         )
+        self.assertEqual(VerificationOtp.objects.filter(telephone_cible="+237690000101").count(), 2)
 
         # 3 wrong OTPs must persist nombre_tentatives despite 422 rollback guard
         for _ in range(3):
@@ -92,7 +91,12 @@ class AuthEndpointsTests(APITestCase):
         otp = VerificationOtp.objects.filter(telephone_cible="+237690000101", est_consomme=False).latest("date_creation")
         self.assertEqual(otp.nombre_tentatives, 3)
 
-        # 4th attempt -> 429
+        # Code epuise : meme message generique ; au 10e echec sur le numero -> 429 (R02)
+        for _ in range(6):
+            self.assertEqual(
+                self.client.post("/api/v1/auth/verify-otp", {"telephone": "+237690000101", "codeOtp": "000000"}, format="json").status_code,
+                422,
+            )
         locked = self.client.post("/api/v1/auth/verify-otp", {"telephone": "+237690000101", "codeOtp": "000000"}, format="json")
         self.assertEqual(locked.status_code, 429)
 
@@ -113,7 +117,7 @@ class AuthEndpointsTests(APITestCase):
             )
 
             # Expire lock window -> must allow login again and reset counter
-            CompteUtilisateur.objects.filter(telephone="+237690000202").update(bloque_jusqua=timezone.now() - timedelta(minutes=1))
+            LimiteEssais.objects.filter(cle="login:tel:+237690000202").update(bloque_jusqua=timezone.now() - timedelta(minutes=1))
             r_login = self.client.post("/api/v1/auth/login", {"telephone": "+237690000202", "motDePasse": "SecretOkok123!"}, format="json")
             self.assertEqual(r_login.status_code, 200)
             acc = r_login.data["accessToken"]

@@ -127,17 +127,10 @@ export class RegisterPage {
         motDePasse: this.motDePasse,
       });
       sessionStorage.setItem(OTP_EMAIL_KEY, email);
-      this.toast.success('Compte créé. Il reste à l’activer avec le code reçu par e-mail.');
+      // Reponse identique si le numero ou l'e-mail a deja un compte (le titulaire est alors prevenu par message).
+      this.toast.success('Si ce numéro et cette adresse sont libres, un code d’activation vient de vous être envoyé par e-mail.');
       await this.router.navigate(['/otp'], { queryParams: { telephone: this.telephone } });
     } catch (err) {
-      const detail = (err as { error?: { detail?: string } }).error?.detail || '';
-      if (/non activé/i.test(detail)) {
-        sessionStorage.setItem(OTP_EMAIL_KEY, email);
-        await this.auth.resendOtp(this.telephone).catch(() => undefined);
-        this.toast.show('Ce numéro a déjà un compte à activer. Saisissez le code reçu par e-mail.');
-        await this.router.navigate(['/otp'], { queryParams: { telephone: this.telephone } });
-        return;
-      }
       this.toast.error(detailOf(err));
     } finally {
       this.busy.set(false);
