@@ -1,0 +1,183 @@
+% Charte graphique OkokTinent, relevee sur cdc.pdf. Compiler avec LuaLaTeX depuis la racine du depot.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{charte/okokcharte}
+
+\RequirePackage{fontspec}
+\RequirePackage[french]{babel}
+\RequirePackage{microtype}
+\RequirePackage[a4paper,left=70.9pt,right=70.9pt,top=86pt,bottom=78pt,headheight=20pt,headsep=14pt,footskip=36pt]{geometry}
+\RequirePackage[table]{xcolor}
+\RequirePackage{graphicx,array,tabularx,longtable,booktabs,calc,enumitem,fancyhdr,lastpage}
+\RequirePackage{titlesec,titletoc,tikz,fvextra}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage[hidelinks]{hyperref}
+
+\definecolor{okvert}{HTML}{1E5B3A}
+\definecolor{okvertfonce}{HTML}{143F28}
+\definecolor{okorange}{HTML}{D4561D}
+\definecolor{okbrique}{HTML}{AE4218}
+\definecolor{okjaune}{HTML}{F2C14E}
+\definecolor{okcreme}{HTML}{FBF6EC}
+\definecolor{okencre}{HTML}{22170F}
+\definecolor{okgris}{HTML}{6B6158}
+\definecolor{okfilet}{HTML}{E8E1D5}
+\definecolor{okfiligrane}{HTML}{346B4C}
+\definecolor{okpale}{HTML}{E3F0E6}
+\color{okencre}
+
+\def\okfontpath{charte/fonts/}
+\setmainfont{Inter}[Path=\okfontpath,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setsansfont{Inter}[Path=\okfontpath,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setmonofont{lmmono10-regular.otf}[BoldFont=lmmonolt10-bold.otf,ItalicFont=lmmono10-italic.otf,Scale=MatchLowercase]
+\newfontfamily\poppins{Poppins}[Path=\okfontpath,Extension=.ttf,Ligatures=TeX,WordSpace=1.2,UprightFont=*-SemiBold,BoldFont=*-Bold]
+
+\AtBeginDocument{\fontsize{10.3}{15.3}\selectfont}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt plus 1pt}
+\emergencystretch=3em
+\hfuzz=1pt
+\widowpenalty=8000
+\clubpenalty=8000
+\raggedbottom
+
+% ---------- Listes ----------
+\setlist{itemsep=2pt,parsep=0pt,topsep=2pt}
+\setlist[itemize]{label={\color{okorange}\textbullet},leftmargin=1.4em}
+\setlist[enumerate]{label={\poppins\color{okorange}\arabic*.},leftmargin=1.8em}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+
+% ---------- Titres ----------
+\newcommand{\okregle}{\par\nobreak{\color{okorange}\rule{51pt}{4.5pt}}\par}
+\newcommand{\okchapetiquette}{CHAPITRE}
+\titleformat{\chapter}[block]
+  {\normalfont}
+  {}{0pt}
+  {\okchapitre}
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\poppins\bfseries\color{okvert}\fontsize{26.9}{36}\selectfont\raggedright}
+  {}{0pt}{}[\vspace{20pt}\okregle]
+\newcommand{\oknumchapitre}{\ifdefstring{\okchapetiquette}{CHAPITRE}{\ifnum\value{chapter}<10 0\fi}{}\thechapter}
+\newcommand{\okchapitre}[1]{\parbox[b]{\linewidth}{%
+  {\poppins\bfseries\color{okorange}\fontsize{45.8}{46}\selectfont\oknumchapitre}\hspace{9pt}%
+  \raisebox{3pt}{\color{okbrique}\bfseries\fontsize{8}{10}\selectfont\addfontfeatures{LetterSpace=8}\okchapetiquette}\par
+  \vspace{20pt}%
+  {\poppins\bfseries\color{okvert}\fontsize{26.9}{36}\selectfont\raggedright #1\par}%
+  \vspace{20pt}\okregle}}
+\titlespacing*{\chapter}{0pt}{4pt}{34pt}
+
+\titleformat{\section}{\poppins\fontsize{14.9}{20}\selectfont\color{okvert}\raggedright}
+  {\textcolor{okorange}{\thesection}}{10pt}{}
+\titleformat{\subsection}{\poppins\fontsize{12.2}{17}\selectfont\color{okencre}\raggedright}
+  {\textcolor{okbrique}{\thesubsection}}{8pt}{}
+\titleformat{\subsubsection}{\poppins\fontsize{10.6}{15}\selectfont\color{okvert}\raggedright}{}{0pt}{}
+\titlespacing*{\section}{0pt}{20pt plus 4pt}{6pt}
+\titlespacing*{\subsection}{0pt}{14pt plus 3pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{10pt}{2pt}
+\let\okappendix\appendix
+\renewcommand{\appendix}{\okappendix\renewcommand{\okchapetiquette}{ANNEXE}}
+
+% ---------- Sommaire ----------
+\contentsmargin{2.2em}
+\titlecontents{chapter}[29pt]{\addvspace{8pt}\poppins\fontsize{10.9}{15}\selectfont}
+  {\contentslabel[\textcolor{okorange}{\thecontentslabel}]{29pt}}{\hspace*{-29pt}}
+  {\hfill\contentspage}
+\titlecontents{section}[55pt]{\fontsize{9.4}{13.5}\selectfont}
+  {\contentslabel[\textcolor{okgris}{\thecontentslabel}]{26pt}}{}
+  {\color{okfilet}\titlerule*[5pt]{.}\color{okencre}\contentspage}
+\setcounter{tocdepth}{1}
+
+% ---------- En-tetes et pieds ----------
+\newcommand{\okentete}{OkokTinent}
+\newcommand{\oknomfichier}{DOCUMENTATION}
+\newcommand{\okpied}{%
+  \fancyfoot[L]{\fontsize{7.5}{9}\selectfont\color{okgris}\oknomfichier}%
+  \fancyfoot[R]{\poppins\fontsize{9}{11}\selectfont{\color{okencre}\thepage}{\color{okgris}\,/\,\pageref*{LastPage}}}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\includegraphics[height=12.7pt]{charte/logo/logo-couleur.pdf}}
+\fancyhead[R]{\fontsize{7.5}{9}\selectfont\color{okgris}\okentete}
+\okpied
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{{\color{okfilet}\hrule height\headrulewidth}}
+\renewcommand{\footrulewidth}{0pt}
+% Premiere page d'un chapitre : pas d'en-tete, comme dans le cdc.
+\fancypagestyle{plain}{\fancyhf{}\okpied\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- Tableaux ----------
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{5.6pt}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\AtBeginEnvironment{tabular}{\fontsize{9}{12.5}\selectfont}
+\AtBeginEnvironment{tabularx}{\fontsize{9}{12.5}\selectfont}
+\AtBeginEnvironment{longtable}{\fontsize{9}{12.5}\selectfont}
+\AtBeginDocument{\rowcolors{1}{okcreme}{white}}
+% Reactive l'alternance des lignes apres une legende de longtable.
+\makeatletter\newcommand{\okrows}{\global\@rowcolorstrue}\makeatother
+\newcommand{\okth}[1]{\leavevmode{\poppins\fontsize{8.8}{12}\selectfont\color{white}#1}}
+\RequirePackage{caption}
+\DeclareCaptionFont{okb}{\color{okbrique}\bfseries}
+\DeclareCaptionFont{oki}{\color{okgris}\itshape}
+\addto\captionsfrench{\def\tablename{Tableau}\def\listtablename{Liste des tableaux}}
+\captionsetup{font={small},labelfont=okb,textfont=oki,labelsep=endash,position=top}
+
+% ---------- Encadres (le cdc n'en contient pas : derives de sa palette) ----------
+\tcbset{okbox/.style={enhanced,breakable,colback=okcreme,colframe=okcreme,boxrule=0pt,arc=0pt,
+  left=11pt,right=10pt,top=7pt,bottom=7pt,coltitle=okvert,colbacktitle=okcreme,fonttitle=\poppins\fontsize{10}{14}\selectfont,
+  titlerule=0pt,toptitle=3pt}}
+\newtcolorbox{notebox}[1]{okbox,borderline west={3pt}{0pt}{okvert},title={#1}}
+\newtcolorbox{warnbox}[1]{okbox,borderline west={3pt}{0pt}{okorange},coltitle=okbrique,title={#1}}
+
+% ---------- Code ----------
+\DefineVerbatimEnvironment{okcode}{Verbatim}{breaklines,breakanywhere,fontsize=\fontsize{8}{10.5}\selectfont,
+  frame=leftline,framerule=2pt,rulecolor=\color{okfilet},framesep=8pt}
+
+% ---------- Couverture, fiche documentaire, dos ----------
+\newcommand{\okfiligrane}{%
+  % goutte du logo : centre (561.6 ; 252.5), rayon 139.9 (points, origine en haut a gauche)
+  \fill[okfiligrane] (561.6bp,-470bp)
+    .. controls (513.7bp,-410.8bp) and (421.7bp,-340.9bp) .. (421.7bp,-252.5bp)
+    arc[start angle=180,end angle=0,radius=139.9bp]
+    .. controls (701.5bp,-340.9bp) and (609.5bp,-410.8bp) .. cycle;}
+% #1 surtitre, #2 titre, #3 sous-titre, #4 ligne de pied (droite)
+\newcommand{\okcouverture}[4]{%
+  \begin{titlepage}
+  \begin{tikzpicture}[remember picture,overlay,shift={(current page.north west)}]
+    \begin{scope}
+      \clip (0,0) rectangle (\paperwidth,-\paperheight);
+      \fill[okvert] (0,0) rectangle (\paperwidth,-\paperheight);
+      \okfiligrane
+      \fill[okcreme] (0,-739.6bp) rectangle (\paperwidth,-\paperheight);
+    \end{scope}
+    \node[anchor=north west,inner sep=0] at (65bp,-68bp) {\includegraphics[height=35bp]{charte/logo/logo-clair.pdf}};
+    \node[anchor=base west,inner sep=0,text=okjaune] at (70.9bp,-295.8bp)
+      {\bfseries\fontsize{8}{10}\selectfont\addfontfeatures{LetterSpace=8}\MakeUppercase{#1}};
+    \node[anchor=north west,inner sep=0,text width=440bp,text=white,align=left] at (70.9bp,-328bp)
+      {\poppins\bfseries\fontsize{37.9}{48}\selectfont\spaceskip=0.29em\hyphenpenalty=10000 #2\par
+       \vspace{18bp}{\color{okorange}\rule{73bp}{6bp}}\par\vspace{24bp}%
+       \normalfont\color{okpale}\fontsize{13.1}{19}\selectfont #3\par};
+    \node[anchor=base west,inner sep=0,align=left,text=okencre] at (70.9bp,-785.9bp)
+      {\poppins\fontsize{9.5}{13}\selectfont Projet e-commerce OkokTinent};
+    \node[anchor=base west,inner sep=0,text=okgris] at (70.9bp,-801.5bp)
+      {\fontsize{8.9}{12}\selectfont ENSPY $\cdot$ 5GI $\cdot$ Commerce électronique};
+    \node[anchor=base east,inner sep=0,text=okencre] at (524.4bp,-785.9bp) {\poppins\fontsize{9.5}{13}\selectfont #4};
+    \node[anchor=base east,inner sep=0,text=okgris] at (524.4bp,-801.5bp) {\fontsize{8.9}{12}\selectfont \oknomfichier};
+  \end{tikzpicture}
+  \end{titlepage}\setcounter{page}{2}}
+
+% Contenu : lignes "Libelle & Valeur \\"
+\newenvironment{okfiche}{\chapter*{Fiche documentaire}%
+  \tabularx{\linewidth}{>{\leavevmode\color{okgris}}p{0.26\linewidth}>{\raggedright\arraybackslash}X}}{\endtabularx}
+\newcommand{\okhistorique}{\par\vspace{18pt}{\poppins\fontsize{14.9}{20}\selectfont\color{okvert}Historique des versions\par}\vspace{4pt}}
+\newenvironment{okversions}{\okhistorique\noindent\tabularx{\linewidth}{p{38pt}p{58pt}X}%
+  \rowcolor{okvert}\okth{Version}&\okth{Date}&\okth{Modification}\\}{\endtabularx}
+
+\newcommand{\oksommaire}{\clearpage\begingroup\renewcommand{\contentsname}{Sommaire}\tableofcontents\endgroup\clearpage}
+
+\newcommand{\okdos}[1]{\clearpage\thispagestyle{empty}%
+  \begin{tikzpicture}[remember picture,overlay,shift={(current page.north west)}]
+    \fill[okvertfonce] (0,0) rectangle (\paperwidth,-\paperheight);
+    \node[inner sep=0] at (297.6bp,-370bp) {\includegraphics[width=158bp]{charte/logo/logo-dos.pdf}};
+    \node[text=okpale] at (297.6bp,-749bp) {\fontsize{8.9}{12}\selectfont #1};
+    \node[text=okpale] at (297.6bp,-766bp) {\fontsize{8.9}{12}\selectfont \oknomfichier};
+  \end{tikzpicture}\null}
