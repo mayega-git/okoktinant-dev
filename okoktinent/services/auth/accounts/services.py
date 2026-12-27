@@ -13,6 +13,7 @@ import jwt
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -28,7 +29,7 @@ from okok_common.exceptions import (
     UnprocessableProblem,
 )
 
-from . import limites
+from . import limites, totp
 from .models import (
     CompteUtilisateur,
     JetonRafraichissement,
@@ -138,6 +139,8 @@ def _notifier_email_ou_sms(event: dict[str, Any], email: str | None) -> None:
 
 MSG_TROP_D_ECHECS = "Trop d'échecs."
 MOTIFS_ACTIVATION = ("INSCRIPTION", "CHANGEMENT_NUMERO")
+SEL_TOTP = "okok-login-totp"
+DUREE_JETON_TOTP_SEC = 300
 MOTIF_REINIT = "REINITIALISATION_MDP"
 DUREE_CODE_REINIT_MIN = 15
 MSG_TROP_DE_CODES = "Trop de codes incorrects."
@@ -456,9 +459,84 @@ class AuthService:
             raise ForbiddenProblem(f"Compte {user.statut_compte}. Accès refusé.")
 
         limites.reussite(cle_tel)
+        if user.role.code_role == "ADMIN":
+            # R29 : un administrateur ne recoit ses jetons qu'apres le code TOTP (login/totp).
+            _log_audit(user, "LOGIN_PASSWORD_OK_TOTP_PENDING", ip)
+            return AuthService._defi_totp(user)
         tokens = AuthService._issue_tokens(user)
         _log_audit(user, "LOGIN_SUCCESS", ip)
         return tokens
+
+    @staticmethod
+    def _defi_totp(user: CompteUtilisateur) -> dict[str, Any]:
+        defi: dict[str, Any] = {
+            "totpRequis": True,
+            "totpAConfigurer": not user.totp_actif,
+            "jetonTotp": signing.dumps({"uid": str(user.id_utilisateur)}, salt=SEL_TOTP),
+            "role": user.role.code_role,
+        }
+        if not user.totp_actif:
+            secret = totp.dechiffrer(user.totp_secret_chiffre) if user.totp_secret_chiffre else None
+            if not secret:
+                secret = totp.nouveau_secret()
+                user.totp_secret_chiffre = totp.chiffrer(secret)
+                user.totp_dernier_pas = None
+                user.save(update_fields=["totp_secret_chiffre", "totp_dernier_pas"])
+            defi["secretTotp"] = secret
+            defi["otpauthUri"] = totp.uri_otpauth(secret, user.telephone)
+        return defi
+
+    @staticmethod
+    def login_totp(*, jeton_totp: str, code: str, ip: str) -> dict[str, Any]:
+        """Deuxieme etape de connexion d'un administrateur : verifie le code TOTP (R29)."""
+        try:
+            data = signing.loads(jeton_totp, salt=SEL_TOTP, max_age=DUREE_JETON_TOTP_SEC)
+        except signing.BadSignature as exc:
+            raise UnauthorizedProblem("Étape expirée : reconnectez-vous avec votre mot de passe.") from exc
+        cle = f"totp:user:{data.get('uid')}"
+        limites.verifier(cle, message=MSG_TROP_D_ECHECS)
+        with transaction.atomic():
+            user = (
+                CompteUtilisateur.objects.select_for_update().select_related("role")
+                .filter(id_utilisateur=data.get("uid"), statut_compte=CompteUtilisateur.Statut.ACTIF, role__code_role="ADMIN")
+                .first()
+            )
+            secret = totp.dechiffrer(user.totp_secret_chiffre) if user and user.totp_secret_chiffre else None
+            if not user or not secret:
+                raise UnauthorizedProblem("Étape expirée : reconnectez-vous avec votre mot de passe.")
+            pas = totp.verifier(secret, code, dernier_pas=user.totp_dernier_pas)
+            if pas is not None:
+                premiere_fois = not user.totp_actif
+                user.totp_dernier_pas = pas
+                user.totp_actif = True
+                user.save(update_fields=["totp_dernier_pas", "totp_actif"])
+        if pas is None:
+            _log_audit(user, "LOGIN_TOTP_FAILED", ip)
+            limites.echec(cle, seuil=5, message=MSG_TROP_D_ECHECS)
+            raise UnauthorizedProblem("Code de vérification incorrect.")
+        limites.reussite(cle)
+        if premiere_fois:
+            _log_audit(user, "TOTP_ENROLLED", ip)
+        tokens = AuthService._issue_tokens(user)
+        _log_audit(user, "LOGIN_SUCCESS", ip, {"totp": True})
+        return tokens
+
+    @staticmethod
+    def reset_totp(*, id_utilisateur: str, acteur: CompteUtilisateur | None, ip: str) -> CompteUtilisateur:
+        """Retire le second facteur d'un administrateur (telephone perdu) : il le reconfigurera a sa prochaine connexion."""
+        user = CompteUtilisateur.objects.select_related("role").filter(id_utilisateur=id_utilisateur).first()
+        if not user:
+            raise NotFoundProblem("Compte utilisateur introuvable.")
+        if acteur is not None and acteur.id_utilisateur == user.id_utilisateur:
+            raise ForbiddenProblem("Un autre administrateur doit réinitialiser votre second facteur.")
+        user.totp_secret_chiffre = ""
+        user.totp_actif = False
+        user.totp_dernier_pas = None
+        user.save(update_fields=["totp_secret_chiffre", "totp_actif", "totp_dernier_pas"])
+        JetonRafraichissement.objects.filter(utilisateur=user).update(est_revoque=True)
+        _revoke_all_user_tokens_in_redis(user.id_utilisateur)
+        _log_audit(acteur, "TOTP_RESET", ip, {"cible": str(user.id_utilisateur)})
+        return user
 
     @staticmethod
     def change_password(*, user: CompteUtilisateur, ancien_mdp: str, nouveau_mdp: str, access_jti: str, ip: str) -> CompteUtilisateur:

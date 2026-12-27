@@ -154,7 +154,7 @@ class LoginView(APIView):
 
     @safe_extend_schema(
         summary='Se connecter',
-        description="Authentifie un utilisateur avec son téléphone et son mot de passe et retourne un jeton d'accès (JWT) et un jeton de rafraîchissement. Le jeton d'accès doit ensuite être saisi dans Authorize (BearerAuth). Une clé X-App-Key valide est exigée. Numéro inconnu et mot de passe faux donnent la même réponse. Après 5 échecs sur un numéro, ou 20 depuis une même adresse IP, blocage temporaire dont la durée double à chaque nouveau blocage (15 min, 30 min, 1 h, plafond 24 h). Erreurs : 401 identifiants invalides, 403 compte non actif ou clé d'application manquante, 429 trop d'échecs.",
+        description="Authentifie un utilisateur avec son téléphone et son mot de passe et retourne un jeton d'accès (JWT) et un jeton de rafraîchissement. Pour un ADMIN (second facteur obligatoire, R29), la réponse ne contient pas encore les jetons mais {totpRequis: true, totpAConfigurer, jetonTotp} (plus secretTotp et otpauthUri à la première connexion) : envoyer ensuite le code de l'application d'authentification à POST /api/v1/auth/login/totp. Le jeton d'accès doit ensuite être saisi dans Authorize (BearerAuth). Une clé X-App-Key valide est exigée. Numéro inconnu et mot de passe faux donnent la même réponse. Après 5 échecs sur un numéro, ou 20 depuis une même adresse IP, blocage temporaire dont la durée double à chaque nouveau blocage (15 min, 30 min, 1 h, plafond 24 h). Erreurs : 401 identifiants invalides, 403 compte non actif ou clé d'application manquante, 429 trop d'échecs.",
         request=LoginSerializer,
         responses={200: OpenApiTypes.OBJECT},
         tags=[T_PUB],
@@ -165,6 +165,52 @@ class LoginView(APIView):
         d = ser.validated_data
         data = AuthService.login(telephone=d["telephone"], mot_de_passe=d["motDePasse"], ip=_client_ip(request))
         return Response(data, status=status.HTTP_200_OK)
+
+
+class LoginTotpSerializer(drf_serializers.Serializer):
+    jetonTotp = drf_serializers.CharField(max_length=512, help_text="Reçu de POST /auth/login, valable 5 minutes.")
+    code = drf_serializers.CharField(max_length=8, help_text="Code à 6 chiffres de l'application d'authentification.")
+
+
+class LoginTotpView(APIView):
+    permission_classes = [AllowAny]
+
+    @safe_extend_schema(
+        summary="Se connecter : code du second facteur (administrateur)",
+        description=(
+            "Deuxième étape de connexion d'un ADMIN : vérifie le code TOTP (Google Authenticator, Aegis, FreeOTP...) et retourne les jetons. "
+            "À la première connexion, ce code active le second facteur configuré avec secretTotp. Un code ne sert qu'une fois. "
+            "Erreurs : 401 code incorrect ou étape expirée (5 min), 429 après 5 codes faux."
+        ),
+        request=LoginTotpSerializer,
+        responses={200: OpenApiTypes.OBJECT},
+        tags=[T_PUB],
+    )
+    def post(self, request):
+        ser = LoginTotpSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        data = AuthService.login_totp(jeton_totp=d["jetonTotp"], code=d["code"], ip=_client_ip(request))
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class TotpResetView(APIView):
+    permission_classes = [require_roles("ADMIN")]
+
+    @safe_extend_schema(
+        summary="Réinitialiser le second facteur d'un administrateur",
+        description=(
+            "Pour un administrateur qui a perdu son téléphone : retire son second facteur et ferme ses sessions ; "
+            "il le reconfigurera à sa prochaine connexion. Réservé à un autre ADMIN (pas à soi-même). Erreurs : 403, 404."
+        ),
+        request=None,
+        responses={200: OpenApiTypes.OBJECT},
+        tags=[T_ADM],
+    )
+    def post(self, request, id_utilisateur: str):
+        acteur = CompteUtilisateur.objects.filter(id_utilisateur=request.user.id).first()
+        user = AuthService.reset_totp(id_utilisateur=str(id_utilisateur), acteur=acteur, ip=_client_ip(request))
+        return Response({"ok": True, "id_utilisateur": str(user.id_utilisateur), "totp_actif": False}, status=status.HTTP_200_OK)
 
 
 class ChangePasswordView(APIView):

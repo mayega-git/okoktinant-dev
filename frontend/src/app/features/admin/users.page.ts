@@ -1,6 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiFacade } from '../../core/api.facade';
+import { AuthService } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { labelOf } from '../../core/labels';
 import { UserProfile, UserRole } from '../../core/models';
@@ -86,6 +87,9 @@ import { LabelPipe } from '../../shared/label.pipe';
                   } @else if (u.statut_compte === 'SUSPENDU') {
                     <button class="btn-ghost btn" type="button" [disabled]="busy()" (click)="statut(u, 'REACTIVER')">Réactiver</button>
                   }
+                  @if (u.role === 'ADMIN' && u.id_utilisateur !== moi()) {
+                    <button class="btn-ghost btn" type="button" [disabled]="busy()" (click)="reinitTotp(u)">Réinitialiser le second facteur</button>
+                  }
                 </td>
               </tr>
             }
@@ -98,6 +102,8 @@ import { LabelPipe } from '../../shared/label.pipe';
 export class AdminUsersPage {
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
+  readonly moi = computed(() => this.auth.profile()?.id_utilisateur ?? '');
   readonly users = signal<UserProfile[]>([]);
   readonly busy = signal(false);
   readonly confirming = signal<string | null>(null);
@@ -152,6 +158,20 @@ export class AdminUsersPage {
       await this.load();
     } catch (err) {
       this.toast.error(detailOf(err, 'Le compte n’a pas pu être créé.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async reinitTotp(u: UserProfile): Promise<void> {
+    const nom = `${u.prenom || ''} ${u.nom || ''}`.trim() || 'Cet administrateur';
+    if (!confirm(`Retirer le second facteur de ${nom} ? Ses sessions seront fermées et il le reconfigurera à sa prochaine connexion.`)) return;
+    this.busy.set(true);
+    try {
+      await this.api.reinitialiserTotp(u.id_utilisateur);
+      this.toast.success(`${nom} reconfigurera son second facteur à sa prochaine connexion.`);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'Le second facteur n’a pas pu être réinitialisé.'));
     } finally {
       this.busy.set(false);
     }

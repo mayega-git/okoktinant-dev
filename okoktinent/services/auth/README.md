@@ -16,6 +16,7 @@
 | `POST` | `/api/v1/auth/resend-otp` | Public (`Visiteur`) | Renvoyer un OTP (délai min 60 s, réponse toujours identique) | `200`, `422` |
 | `POST` | `/api/v1/auth/verify-otp` | Public (`Visiteur` / `Authentifié`) | Valider OTP inscription ou changement numéro (max 3 essais) | `200`, `403`, `409`, `422`, `429` |
 | `POST` | `/api/v1/auth/login` | Public | Connexion téléphone + mot de passe → JWT RS256 | `200`, `401`, `403`, `422`, `429` |
+| `POST` | `/api/v1/auth/login/totp` | Public (jeton de 1re étape) | Admin : code du second facteur → JWT | `200`, `401`, `429` |
 | `POST` | `/api/v1/auth/change-password` | `Authentifié` | Changer mot de passe (active un staff provisoire) | `200`, `400`, `401`, `422`, `429` |
 | `POST` | `/api/v1/auth/password-reset/request` | Public | Mot de passe oublié : code par e-mail (réponse toujours identique) | `200`, `422` |
 | `POST` | `/api/v1/auth/password-reset/confirm` | Public | Mot de passe oublié : code + nouveau mot de passe | `200`, `422`, `429` |
@@ -92,6 +93,14 @@
 > **UX Frontend critique** : si `doitChangerMdp === true` (première connexion d'un `LIVREUR` ou `FOURNISSEUR`), rediriger immédiatement vers l'écran de changement de mot de passe (`POST /api/v1/auth/change-password`). Après **5 échecs** sur un numéro, ou **20 échecs** depuis une même adresse IP, blocage temporaire (`429`, en-tête `Retry-After`) : 15 min, puis 30 min, 1 h... (la durée double à chaque nouveau blocage, plafond 24 h). Un numéro inconnu est traité comme un mot de passe faux : même message `401 Identifiants invalides.`, même blocage.
 
 > **Pas de fuite sur l'existence d'un compte (R31)** : `POST /auth/register` répond toujours `201` avec le même corps (`telephone`, `statut_compte`, `message`), même si le numéro ou l'e-mail a déjà un compte (rien n'est alors créé, le titulaire reçoit le message `INSCRIPTION_COMPTE_EXISTANT`). `POST /auth/resend-otp` répond toujours `200` ; `POST /auth/verify-otp` répond `422 Code incorrect ou expiré.` que le numéro existe ou non (`429` après 10 codes faux). Mots de passe refusés (`422`) : moins de 8 caractères, courants, uniquement numériques, ou reprenant nom, numéro ou e-mail. Jusqu'à 128 caractères acceptés. Changement de mot de passe : `429` après 5 mots de passe actuels faux.
+
+### Second facteur des administrateurs (TOTP, R29) : `POST /api/v1/auth/login/totp`
+Un `ADMIN` ne reçoit **aucun jeton** avec son seul mot de passe. `POST /auth/login` lui répond `200 {"totpRequis": true, "totpAConfigurer": bool, "jetonTotp": "...", "role": "ADMIN"}` ; à la première connexion, s'y ajoutent `secretTotp` (clé à saisir dans Google Authenticator, Aegis, FreeOTP...) et `otpauthUri`.
+Ensuite `POST /auth/login/totp` `{"jetonTotp": "...", "code": "123456"}` → les jetons habituels. Le premier code valide active le second facteur ; ensuite le secret n'est plus jamais renvoyé. `jetonTotp` vaut 5 minutes ; un code ne sert qu'une fois ; `429` après 5 codes faux.
+* Secret stocké chiffré (clé dérivée de `DJANGO_SECRET_KEY_AUTH`). Si cette clé change, réinitialiser le second facteur des admins.
+* Téléphone perdu : un autre admin appelle `POST /api/v1/users/{id}/totp/reset` (bouton « Réinitialiser le second facteur » dans Utilisateurs) ; s'il n'y a qu'un admin, sur le serveur : `docker compose exec -T auth python manage.py reset_totp +2376XXXXXXXX`.
+* Swagger : se connecter avec `/auth/login`, puis `/auth/login/totp`, puis coller `accessToken` dans Authorize.
+* Script `infra/scripts/smoke_admin_flow.sh` : fournir `TOTP_CODE` (ou `ADMIN_TOTP_SECRET`).
 
 ### `POST /api/v1/auth/change-password`
 **Headers** : `Authorization: Bearer <accessToken>`

@@ -42,6 +42,10 @@ class CompteUtilisateur(models.Model):
     expiration_provisoire = models.DateTimeField(null=True, blank=True)
     tentatives_echec_connexion = models.SmallIntegerField(default=0)
     bloque_jusqua = models.DateTimeField(null=True, blank=True)
+    # Second facteur TOTP des administrateurs (R29) : secret chiffre, actif apres le premier code valide.
+    totp_secret_chiffre = models.CharField(max_length=255, blank=True, default="")
+    totp_actif = models.BooleanField(default=False)
+    totp_dernier_pas = models.BigIntegerField(null=True, blank=True)
     date_inscription = models.DateTimeField(auto_now_add=True)
 
     class Meta:
