@@ -1,0 +1,89 @@
+% Fichier genere par charte/md2tex.py a partir de cahier_developpement.md : modifier le .md, pas ce fichier.
+
+\depavantpropos
+Ce document accompagne {dossier\_architecture\_infra.pdf} et le {cahier de déploiement}. Il décrit le code présent dans le dépôt.
+
+\depsection{Périmètre implémenté}\label{puxe9rimuxe8tre-impluxe9mentuxe9}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1319}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4269}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4412}}}
+\rowcolor{okvert}
+\okth{Composant} & \okth{Emplacement} & \okth{Rôle} \\
+\endhead
+\endlastfoot
+Socle partagé & \texttt{okoktinent/\allowbreak{}shared/\allowbreak{}okok\_\allowbreak{}common/\allowbreak{}} & Erreurs RFC 7807, authentification JWT RS256, RBAC, pagination par curseur, appels internes, stockage des images, journaux sans données personnelles \\
+Auth & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}auth/\allowbreak{}} & Comptes, OTP, sessions, rôles, clés d\textquotesingle application, mot de passe oublié, journal d\textquotesingle audit \\
+Boutique & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}boutique/\allowbreak{}} & Catalogue, menus, panier, commandes, avis, tableaux de bord, envoi d\textquotesingle événements au module IA \\
+Paiement & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}paiement/\allowbreak{}} & Paiements, webhooks signés HMAC, adaptateurs MTN MoMo, Orange Money et bac à sable (simulés) \\
+Livraison & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}livraison/\allowbreak{}} & Zones, créneaux, courses, chaîne du chaud \\
+Notification & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}notification/\allowbreak{}} & Consommation des événements (Celery), e-mail par SMTP, SMS en mode console \\
+Frontend & \texttt{frontend/\allowbreak{}} & Application Angular 21, publiée par Jenkins et servie par Nginx sur la même instance que l\textquotesingle API \\
+Infrastructure & \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}platform/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}ebextensions/\allowbreak{}} & Passerelle Nginx, PostgreSQL, TLS, sauvegardes, hooks Elastic Beanstalk \\
+\end{longtable}
+
+Le module d\textquotesingle IA est développé par une autre équipe ; le dépôt fournit les vues PostgreSQL en lecture seule (rôle \texttt{ia\_\allowbreak{}readonly}) et le contrat d\textquotesingle intégration (\texttt{okoktinent/\allowbreak{}INTEGRATION\_\allowbreak{}IA.\allowbreak{}md}).
+
+\depsection{Tâches de fond}\label{tuxe2ches-de-fond}
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{boutique-{}\allowbreak{}scheduler} (toutes les 30 s) : expire les commandes non payées après 15 minutes (libère stock et créneau), rejoue les appels entre services échoués (table \texttt{evenement\_\allowbreak{}outbox}) et envoie les événements à l\textquotesingle IA.
+\item
+  \texttt{notif-{}\allowbreak{}worker} : lit le flux d\textquotesingle événements Redis.
+\end{itemize}
+
+\depsection{Sécurité applicative}\label{suxe9curituxe9-applicative}
+
+\begin{itemize}
+\tightlist
+\item
+  Jetons internes distincts par service, vérifiés par empreinte SHA-256.
+\item
+  Limitation des tentatives de connexion, de saisie de code et de réinitialisation, avec blocage progressif (15 minutes à 24 heures).
+\item
+  Mot de passe oublié par code à usage unique (15 minutes, stocké haché).
+\item
+  Images validées puis réécrites avec Pillow (4 Mo et 25 mégapixels au plus), copiées sur S3 et restaurées à la demande.
+\item
+  Content-Security-Policy, journal d\textquotesingle accès Nginx sans données personnelles.
+\item
+  Versions de dépendances figées : Django 5.2.20, Django REST Framework 3.18.3, Pillow 13.0.0.
+\end{itemize}
+
+\depsection{Exécution et tests en local}\label{exuxe9cution-et-tests-en-local}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Copier \texttt{.\allowbreak{}env.\allowbreak{}example} vers \texttt{.\allowbreak{}env}, puis générer les clés JWT : \texttt{make keys} (dans \texttt{okoktinent/\allowbreak{}}).
+\item
+  Lancer les tests : \texttt{make test-{}\allowbreak{}all}. Contrôler le contrat d\textquotesingle API : \texttt{make openapi-{}\allowbreak{}check}.
+\item
+  Démarrer la pile : \texttt{make up}, puis \texttt{make migrate} et \texttt{make views}.
+\end{enumerate}
+
+L\textquotesingle intégration continue (\texttt{.\allowbreak{}github/\allowbreak{}workflows/\allowbreak{}backend-{}\allowbreak{}ci.\allowbreak{}yml}) contrôle les secrets suivis par Git, le fichier Compose, la cohérence des diagrammes PlantUML et les tests Django de chaque service.
+
+\depsection{Contribution et livraison}\label{contribution-et-livraison}
+
+Les branches \texttt{master} et \texttt{develop} sont protégées (pull request obligatoire, ni suppression ni force push). Aucun contrôle d\textquotesingle intégration continue n\textquotesingle est encore exigé pour fusionner. Jenkins déploie depuis \texttt{master} ; la procédure est dans le cahier de déploiement.
+
+\depsection{Limites connues et suites}\label{limites-connues-et-suites}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4096}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5904}}}
+\rowcolor{okvert}
+\okth{Sujet} & \okth{État au 27 décembre 2026} \\
+\endhead
+\endlastfoot
+Paiements mobiles & Adaptateurs simulés, aucun appel à un opérateur réel \\
+SMS & Mode console uniquement \\
+Journaux & Sur l\textquotesingle instance seulement (rotation Docker de 5 fichiers de 10 Mo), sans centralisation ni interface de visualisation \\
+Alertes par e-mail & En cours de développement \\
+Surveillance externe, chiffrement du disque & Non réalisés \\
+\end{longtable}

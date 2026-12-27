@@ -1,57 +1,36 @@
-\chapter{D\'eploiement sur AWS Elastic Beanstalk et cha\^ine Jenkins}\label{chap:deploiement}
+% Fichier genere par charte/md2tex.py a partir de docs/DEPLOIEMENT.md : modifier le .md, pas ce fichier.
 
-Ce document explique, étape par étape, comment la plateforme OkokTinent
-a été déployée sur Amazon Web Services (AWS) et comment la livrer en
-continu avec Jenkins. Une personne qui sait utiliser un terminal et la
-console AWS doit pouvoir refaire l'ensemble sans outil d'intelligence
-artificielle.
+\depavantpropos
+Ce document explique, étape par étape, comment la plateforme OkokTinent a été déployée sur Amazon Web Services (AWS) et comment la livrer en continu avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l\textquotesingle ensemble sans outil d\textquotesingle intelligence artificielle.
 
-Il ne contient aucun secret. Toutes les valeurs propres à un compte
-(numéro de compte, adresses IP, identifiants de ressources, mots de
-passe, clés) sont écrites entre chevrons, par exemple
-\texttt{\allowbreak{}\textless{}ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS\textgreater{}}. La table de
-correspondance avec les valeurs réelles est conservée par le
-propriétaire du projet, hors du dépôt (voir la section 13.4).
+Il ne contient aucun secret. Toutes les valeurs propres à un compte (numéro de compte, adresses IP, identifiants de ressources, mots de passe, clés) sont écrites entre chevrons, par exemple \texttt{<ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS>}. La table de correspondance avec les valeurs réelles est conservée par le propriétaire du projet, hors du dépôt (voir la section 13.4).
 
-\section{Vue d'ensemble et
-vocabulaire}\label{vue-densemble-et-vocabulaire}
+\depsection{Vue d\textquotesingle ensemble et vocabulaire}\label{vue-densemble-et-vocabulaire}
 
-\subsection{Ce qui est déployé}\label{ce-qui-est-duxe9ployuxe9}
+\depsubsection{Ce qui est déployé}\label{ce-qui-est-duxe9ployuxe9}
 
-Une seule machine virtuelle AWS (instance EC2) héberge toute la
-plateforme sous forme de conteneurs Docker, pilotés par Docker Compose :
+Une seule machine virtuelle AWS (instance EC2) héberge toute la plateforme sous forme de conteneurs Docker, pilotés par Docker Compose :
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.6471}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.3529}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Conteneur
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Rôle
-\end{minipage} \\
-\midrule\noalign{}
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4335}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5665}}}
+\rowcolor{okvert}
+\okth{Conteneur} & \okth{Rôle} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-\texttt{nginx} & Passerelle : HTTPS sur le port 443, redirection du port
-80, vérification de la clé d'application, routage vers les services \\
-\texttt{auth}, \texttt{boutique}, \texttt{paiement}, \texttt{livraison},
-\texttt{notification} & Les cinq microservices Django \\
-\texttt{notif-worker} & Tâches de fond de la notification (Celery) \\
+\texttt{nginx} & Passerelle : HTTPS sur le port 443, redirection du port 80, vérification de la clé d\textquotesingle application, routage vers les services \\
+\texttt{auth}, \texttt{boutique}, \texttt{paiement}, \texttt{livraison}, \texttt{notification} & Les cinq microservices Django \\
+\texttt{notif-{}\allowbreak{}worker} & Tâches de fond de la notification (Celery) \\
+\texttt{boutique-{}\allowbreak{}scheduler} & Tâches périodiques de la boutique (expiration des commandes non payées, reprise des appels échoués) \\
 \texttt{postgres} & Base PostgreSQL 16, un schéma par service \\
-\texttt{redis-broker}, \texttt{redis-cache} & Deux instances Redis 7
-(messages et cache) \\
+\texttt{redis-{}\allowbreak{}broker}, \texttt{redis-{}\allowbreak{}cache} & Deux instances Redis 7 (messages et cache) \\
 \end{longtable}
 
-La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance
-unique » (pas de répartiteur de charge), sur la plateforme « Docker sur
-Amazon Linux 2023 ». Il n'y a pas de nom de domaine : on accède à
-l'application par son adresse IP, avec un certificat TLS auto-signé.
+La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». La même instance sert le site (application Angular) et l\textquotesingle API : il n\textquotesingle y a pas d\textquotesingle hébergeur de frontend séparé. En production, on y accède par \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}okoktinent.\allowbreak{}duckdns.\allowbreak{}org}, avec un certificat Let\textquotesingle s Encrypt (\texttt{TLS\_\allowbreak{}MODE=\allowbreak{}certbot}, section 11.11) et un CORS limité à ce domaine. Sur une installation neuve, avant cette étape, l\textquotesingle accès se fait par adresse IP avec un certificat auto-signé.
 
-\subsection{Chaîne de livraison}\label{chauxeene-de-livraison}
+\depsubsection{Chaîne de livraison}\label{chauxeene-de-livraison}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 Développeur --git push--> GitHub (branche master)
                               |  webhook (HTTP POST sur le port 8080)
                               v
@@ -64,136 +43,92 @@ Développeur --git push--> GitHub (branche master)
                               |
                               v
                     Instance Elastic Beanstalk (Docker Compose)
-\end{Verbatim}
+\end{okcode}
 
-\subsection{Vocabulaire}\label{vocabulaire}
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{EB} : Elastic Beanstalk, service AWS qui crée l'instance,
-  installe le paquet applicatif et suit sa santé.
-\item
-  \textbf{Version d'application} : un paquet zip stocké sur S3 et
-  enregistré dans EB sous une étiquette
-  (\texttt{v-\allowbreak{}\textless{}numéro\ de\ build\textgreater{}-\allowbreak{}\textless{}commit\textgreater{}}).
-\item
-  \textbf{SSM} : AWS Systems Manager. Sert ici à exécuter une commande
-  sur l'instance sans ouvrir de connexion SSH.
-\item
-  \textbf{Rôle IAM / profil d'instance} : identité donnée à une machine
-  pour qu'elle appelle AWS sans clé secrète stockée dessus.
-\item
-  \textbf{Plan de déploiement} : résultat de l'étape « Decide » :
-  \texttt{none}, \texttt{full} ou une liste de microservices.
-\end{itemize}
-
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
-
-\section{Prérequis}\label{pruxe9requis}
-
-\subsection{Comptes et accès}\label{comptes-et-accuxe8s}
+\depsubsection{Vocabulaire}\label{vocabulaire}
 
 \begin{itemize}
 \tightlist
 \item
-  Un compte AWS dont vous êtes administrateur, avec un moyen de paiement
-  valide.
+  \textbf{EB} : Elastic Beanstalk, service AWS qui crée l\textquotesingle instance, installe le paquet applicatif et suit sa santé.
 \item
-  Un compte GitHub avec les droits d'administration sur le dépôt (pour
-  créer le webhook et pousser les commits).
+  \textbf{Version d\textquotesingle application} : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (\texttt{v-{}\allowbreak{}<numéro de build>-{}\allowbreak{}<commit>}).
 \item
-  Le dépôt GitHub du projet (public) :
-  \texttt{https:/\allowbreak{}/\allowbreak{}github.\allowbreak{}com/\allowbreak{}\allowbreak{}\textless{}ORGANISATION\_\allowbreak{}GITHUB\textgreater{}/\allowbreak{}\allowbreak{}\textless{}DEPOT\textgreater{}.git}.
-  Le dépôt étant public, ni Jenkins ni l'instance n'ont besoin
-  d'identifiants GitHub pour le lire. Si vous le rendez privé, il faudra
-  ajouter des identifiants à Jenkins et modifier
-  \texttt{deploy\_\allowbreak{}service.\allowbreak{}sh} (voir la section 13.3).
+  \textbf{SSM} : AWS Systems Manager. Sert ici à exécuter une commande sur l\textquotesingle instance sans ouvrir de connexion SSH.
+\item
+  \textbf{Rôle IAM / profil d\textquotesingle instance} : identité donnée à une machine pour qu\textquotesingle elle appelle AWS sans clé secrète stockée dessus.
+\item
+  \textbf{Plan de déploiement} : résultat de l\textquotesingle étape « Decide » : \texttt{none}, \texttt{full} ou une liste de microservices.
 \end{itemize}
 
-\subsection{Outils sur votre poste}\label{outils-sur-votre-poste}
 
-\begin{longtable}[]{@{}lll@{}}
-\toprule\noalign{}
-Outil & Usage & Vérification \\
-\midrule\noalign{}
+\depsection{Prérequis}\label{pruxe9requis}
+
+\depsubsection{Comptes et accès}\label{comptes-et-accuxe8s}
+
+\begin{itemize}
+\tightlist
+\item
+  Un compte AWS dont vous êtes administrateur, avec un moyen de paiement valide.
+\item
+  Un compte GitHub avec les droits d\textquotesingle administration sur le dépôt (pour créer le webhook et pousser les commits).
+\item
+  Le dépôt GitHub du projet (public) : \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}github.\allowbreak{}com/\allowbreak{}<ORGANISATION\_\allowbreak{}GITHUB>/\allowbreak{}<DEPOT>.\allowbreak{}git}. Le dépôt étant public, ni Jenkins ni l\textquotesingle instance n\textquotesingle ont besoin d\textquotesingle identifiants GitHub pour le lire. Si vous le rendez privé, il faudra ajouter des identifiants à Jenkins et modifier \texttt{deploy\_\allowbreak{}service.\allowbreak{}sh} (voir la section 13.3).
+\end{itemize}
+
+\depsubsection{Outils sur votre poste}\label{outils-sur-votre-poste}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1960}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.5122}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2918}}}
+\rowcolor{okvert}
+\okth{Outil} & \okth{Usage} & \okth{Vérification} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-AWS CLI v2 & Toutes les opérations AWS ci-dessous &
-\texttt{aws\ -\/\allowbreak{}-version} \\
-\texttt{git} & Récupérer et pousser le code &
-\texttt{git\ -\/\allowbreak{}-version} \\
-\texttt{python3} & Fabriquer le paquet zip &
-\texttt{python3\ -\/\allowbreak{}-version} \\
-\texttt{ssh} & Accès à la machine Jenkins & \texttt{ssh\ -V} \\
-\texttt{curl} & Tests HTTP & \texttt{curl\ -\/\allowbreak{}-version} \\
+AWS CLI v2 & Toutes les opérations AWS ci-dessous & \texttt{aws -{}\allowbreak{}-{}\allowbreak{}version} \\
+\texttt{git} & Récupérer et pousser le code & \texttt{git -{}\allowbreak{}-{}\allowbreak{}version} \\
+\texttt{python3} & Fabriquer le paquet zip & \texttt{python3 -{}\allowbreak{}-{}\allowbreak{}version} \\
+\texttt{ssh} & Accès à la machine Jenkins & \texttt{ssh -{}\allowbreak{}V} \\
+\texttt{curl} & Tests HTTP & \texttt{curl -{}\allowbreak{}-{}\allowbreak{}version} \\
 \end{longtable}
 
-Installez l'AWS CLI en suivant la documentation officielle d'AWS («
-Installing or updating to the latest version of the AWS CLI »).
+Installez l\textquotesingle AWS CLI en suivant la documentation officielle d\textquotesingle AWS (« Installing or updating to the latest version of the AWS CLI »).
 
-\subsection{Configurer l'AWS CLI}\label{configurer-laws-cli}
+\depsubsection{Configurer l\textquotesingle AWS CLI}\label{configurer-laws-cli}
 
-Créez une clé d'accès pour un utilisateur IAM d'administration (section
-3.1), puis :
+Créez une clé d\textquotesingle accès pour un utilisateur IAM d\textquotesingle administration (section 3.1), puis :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws configure
 # Saisir : clé d'accès, clé secrète, région eu-north-1, format de sortie json
 aws sts get-caller-identity
-\end{Verbatim}
+\end{okcode}
 
-Résultat attendu : un JSON contenant \texttt{Account} (votre numéro de
-compte, noté ici \texttt{\allowbreak{}\textless{}ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS\textgreater{}}) et
-l'identité de l'utilisateur. Si la commande échoue avec
-\texttt{InvalidClientTokenId}, la clé est fausse ou désactivée.
+Résultat attendu : un JSON contenant \texttt{Account} (votre numéro de compte, noté ici \texttt{<ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS>}) et l\textquotesingle identité de l\textquotesingle utilisateur. Si la commande échoue avec \texttt{InvalidClientTokenId}, la clé est fausse ou désactivée.
 
-Toutes les commandes de ce guide utilisent la région \texttt{eu-north-1}
-(Stockholm). Pour la changer, remplacez-la partout, y compris dans le
-\texttt{Jenkinsfile}.
+Toutes les commandes de ce guide utilisent la région \texttt{eu-{}\allowbreak{}north-{}\allowbreak{}1} (Stockholm). Pour la changer, remplacez-la partout, y compris dans le \texttt{Jenkinsfile}.
 
-Bonne pratique : ne laissez jamais une clé d'accès dans un fichier du
-dépôt, dans un message ou dans un journal. Une clé qui a été partagée
-doit être désactivée et remplacée.
+Bonne pratique : ne laissez jamais une clé d\textquotesingle accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Compte AWS, utilisateur et rôles
-IAM}\label{compte-aws-utilisateur-et-ruxf4les-iam}
+\depsection{Compte AWS, utilisateur et rôles IAM}\label{compte-aws-utilisateur-et-ruxf4les-iam}
 
-\subsection{Utilisateur
-d'administration}\label{utilisateur-dadministration}
+\depsubsection{Utilisateur d\textquotesingle administration}\label{utilisateur-dadministration}
 
-Dans la console AWS : IAM, Utilisateurs, Créer un utilisateur.
-Donnez-lui les droits nécessaires à ce guide (Elastic Beanstalk, EC2,
-S3, IAM, SSM). Activez l'authentification multifacteur. Créez une clé
-d'accès pour l'AWS CLI.
+Dans la console AWS : IAM, Utilisateurs, Créer un utilisateur. Donnez-lui les droits nécessaires à ce guide (Elastic Beanstalk, EC2, S3, IAM, SSM). Activez l\textquotesingle authentification multifacteur. Créez une clé d\textquotesingle accès pour l\textquotesingle AWS CLI.
 
-\subsection{Rôles utilisés par Elastic
-Beanstalk}\label{ruxf4les-utilisuxe9s-par-elastic-beanstalk}
+\depsubsection{Rôles utilisés par Elastic Beanstalk}\label{ruxf4les-utilisuxe9s-par-elastic-beanstalk}
 
 Elastic Beanstalk a besoin de deux rôles.
 
-\textbf{Rôle de service} (utilisé par EB lui-même), nom conseillé
-\texttt{aws-elasticbeanstalk-service-role}, de confiance
-\texttt{elasticbeanstalk.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées
-\texttt{AWSElasticBeanstalkEnhancedHealth} et
-\texttt{AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy}.
+\textbf{Rôle de service} (utilisé par EB lui-même), nom conseillé \texttt{aws-{}\allowbreak{}elasticbeanstalk-{}\allowbreak{}service-{}\allowbreak{}role}, de confiance \texttt{elasticbeanstalk.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Enhanced\allowbreak{}Health} et \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Managed\allowbreak{}Updates\allowbreak{}Customer\allowbreak{}Role\allowbreak{}Policy}.
 
-\textbf{Rôle d'instance} (utilisé par la machine), nom
-\texttt{aws-elasticbeanstalk-ec2-role}, de confiance
-\texttt{ec2.amazonaws.\allowbreak{}com}, avec les politiques gérées
-\texttt{AWSElasticBeanstalkWebTier},
-\texttt{AWSElasticBeanstalkMulticontainerDocker},
-\texttt{AWSElasticBeanstalkWorkerTier} et
-\texttt{AmazonSSMManagedInstanceCore}. Cette dernière est indispensable
-: sans elle, le déploiement ciblé (section 10) ne peut pas atteindre
-l'instance.
+\textbf{Rôle d\textquotesingle instance} (utilisé par la machine), nom \texttt{aws-{}\allowbreak{}elasticbeanstalk-{}\allowbreak{}ec2-{}\allowbreak{}role}, de confiance \texttt{ec2.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Web\allowbreak{}Tier}, \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Multicontainer\allowbreak{}Docker}, \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Worker\allowbreak{}Tier} et \texttt{Amazon\allowbreak{}SSMManaged\allowbreak{}Instance\allowbreak{}Core}. Cette dernière est indispensable : sans elle, le déploiement ciblé (section 10) ne peut pas atteindre l\textquotesingle instance.
 
-Fichier \texttt{trust-ec2.json} :
+Fichier \texttt{trust-{}\allowbreak{}ec2.\allowbreak{}json} :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -202,11 +137,11 @@ Fichier \texttt{trust-ec2.json} :
     "Action": "sts:AssumeRole"
   }]
 }
-\end{Verbatim}
+\end{okcode}
 
-Création du rôle d'instance et de son profil :
+Création du rôle d\textquotesingle instance et de son profil :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws iam create-role --role-name aws-elasticbeanstalk-ec2-role \
   --assume-role-policy-document file://trust-ec2.json
 for p in AWSElasticBeanstalkWebTier AWSElasticBeanstalkMulticontainerDocker AWSElasticBeanstalkWorkerTier; do
@@ -218,41 +153,27 @@ aws iam attach-role-policy --role-name aws-elasticbeanstalk-ec2-role \
 aws iam create-instance-profile --instance-profile-name aws-elasticbeanstalk-ec2-role
 aws iam add-role-to-instance-profile --instance-profile-name aws-elasticbeanstalk-ec2-role \
   --role-name aws-elasticbeanstalk-ec2-role
-\end{Verbatim}
+\end{okcode}
 
-Le rôle de service se crée de la même façon avec une relation de
-confiance \texttt{elasticbeanstalk.\allowbreak{}amazonaws.\allowbreak{}com}. Si ces rôles existent
-déjà dans le compte (créés par la console EB lors d'un projet
-précédent), réutilisez-les.
+Le rôle de service se crée de la même façon avec une relation de confiance \texttt{elasticbeanstalk.\allowbreak{}amazonaws.\allowbreak{}com}. Si ces rôles existent déjà dans le compte (créés par la console EB lors d\textquotesingle un projet précédent), réutilisez-les.
 
-État actuel à connaître : dans l'environnement de production décrit ici,
-les deux rôles existaient avant le projet et portent la politique large
-\texttt{PowerUserAccess}. Cela fonctionne mais dépasse le besoin.
-Remplacer cette politique par la liste ci-dessus est une amélioration de
-sécurité recommandée.
+État actuel à connaître : dans l\textquotesingle environnement de production décrit ici, les deux rôles existaient avant le projet et portent la politique large \texttt{PowerUserAccess}. Cela fonctionne mais dépasse le besoin. Remplacer cette politique par la liste ci-dessus est une amélioration de sécurité recommandée.
 
-\subsection{Rôle de la machine
-Jenkins}\label{ruxf4le-de-la-machine-jenkins}
+\depsubsection{Rôle de la machine Jenkins}\label{ruxf4le-de-la-machine-jenkins}
 
-La machine Jenkins reçoit un rôle \texttt{jenkins-ec2-deploy-role}
-(profil d'instance \texttt{jenkins-ec2-deploy-profile}), de confiance
-\texttt{ec2.amazonaws.\allowbreak{}com}, avec :
+La machine Jenkins reçoit un rôle \texttt{jenkins-{}\allowbreak{}ec2-{}\allowbreak{}deploy-{}\allowbreak{}role} (profil d\textquotesingle instance \texttt{jenkins-{}\allowbreak{}ec2-{}\allowbreak{}deploy-{}\allowbreak{}profile}), de confiance \texttt{ec2.\allowbreak{}amazonaws.\allowbreak{}com}, avec :
 
 \begin{itemize}
 \tightlist
 \item
-  \texttt{AmazonS3FullAccess} : déposer les paquets. Pour restreindre,
-  limitez à votre bucket.
+  \texttt{AmazonS3FullAccess} : déposer les paquets. Pour restreindre, limitez à votre bucket.
 \item
-  \texttt{AdministratorAccess-AWSElasticBeanstalk} : créer des versions
-  et mettre à jour l'environnement.
+  \texttt{Administrator\allowbreak{}Access-{}\allowbreak{}AWSElastic\allowbreak{}Beanstalk} : créer des versions et mettre à jour l\textquotesingle environnement.
 \item
-  Une politique en ligne \texttt{okoktinent-ssm-deploy-service} qui
-  n'autorise l'exécution de commandes SSM que sur les instances de
-  l'environnement de production :
+  Une politique en ligne \texttt{okoktinent-{}\allowbreak{}ssm-{}\allowbreak{}deploy-{}\allowbreak{}service} qui n\textquotesingle autorise l\textquotesingle exécution de commandes SSM que sur les instances de l\textquotesingle environnement de production :
 \end{itemize}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -266,11 +187,11 @@ La machine Jenkins reçoit un rôle \texttt{jenkins-ec2-deploy-role}
      "Resource": "*"}
   ]
 }
-\end{Verbatim}
+\end{okcode}
 
 Création :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws iam create-role --role-name jenkins-ec2-deploy-role --assume-role-policy-document file://trust-ec2.json
 aws iam attach-role-policy --role-name jenkins-ec2-deploy-role --policy-arn arn:aws:iam::aws:policy/AmazonS3FullAccess
 aws iam attach-role-policy --role-name jenkins-ec2-deploy-role --policy-arn arn:aws:iam::aws:policy/AdministratorAccess-AWSElasticBeanstalk
@@ -278,109 +199,72 @@ aws iam put-role-policy --role-name jenkins-ec2-deploy-role \
   --policy-name okoktinent-ssm-deploy-service --policy-document file://ssm-deploy-service.json
 aws iam create-instance-profile --instance-profile-name jenkins-ec2-deploy-profile
 aws iam add-role-to-instance-profile --instance-profile-name jenkins-ec2-deploy-profile --role-name jenkins-ec2-deploy-role
-\end{Verbatim}
+\end{okcode}
 
-Avantage de ce montage : aucune clé AWS n'est enregistrée dans Jenkins.
-La machine obtient des droits temporaires par son profil.
+Avantage de ce montage : aucune clé AWS n\textquotesingle est enregistrée dans Jenkins. La machine obtient des droits temporaires par son profil.
 
-Contrôle : depuis la machine Jenkins, une commande SSM visant la machine
-Jenkins elle-même doit être refusée (\texttt{AccessDeniedException}),
-car elle n'a pas l'étiquette de l'environnement de production.
+Contrôle : depuis la machine Jenkins, une commande SSM visant la machine Jenkins elle-même doit être refusée (\texttt{AccessDeniedException}), car elle n\textquotesingle a pas l\textquotesingle étiquette de l\textquotesingle environnement de production.
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Réseau : groupes de sécurité et adresses IP
-fixes}\label{ruxe9seau-groupes-de-suxe9curituxe9-et-adresses-ip-fixes}
+\depsection{Réseau : groupes de sécurité et adresses IP fixes}\label{ruxe9seau--groupes-de-suxe9curituxe9-et-adresses-ip-fixes}
 
-\subsection{Ports à ouvrir}\label{ports-uxe0-ouvrir}
+\depsubsection{Ports à ouvrir}\label{ports-uxe0-ouvrir}
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2727}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1818}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3030}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2424}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Machine
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Port
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Ouvert à
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Raison
-\end{minipage} \\
-\midrule\noalign{}
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.1124}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.0967}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.3602}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.4308}}}
+\rowcolor{okvert}
+\okth{Machine} & \okth{Port} & \okth{Ouvert à} & \okth{Raison} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-Application & 80 & Internet (\texttt{0.0.0.0/\allowbreak{}0}) & Redirection vers
-HTTPS \\
+Application & 80 & Internet (\texttt{0.\allowbreak{}0.\allowbreak{}0.\allowbreak{}0/\allowbreak{}0}) & Redirection vers HTTPS \\
 Application & 443 & Internet & API, documentation Swagger \\
-Application & 22 & Votre adresse IP uniquement (recommandé) &
-Administration SSH. Par défaut EB l'ouvre à tous ; restreignez-le. \\
+Application & 22 & Votre adresse IP uniquement (recommandé) & Administration SSH. Par défaut EB l\textquotesingle ouvre à tous ; restreignez-le. \\
 Jenkins & 22 & Votre adresse IP & Administration \\
-Jenkins & 8080 & Plages d'adresses des webhooks GitHub, plus votre IP &
-Interface Jenkins et réception du webhook \\
+Jenkins & 8080 & Plages d\textquotesingle adresses des webhooks GitHub, plus votre IP & Interface Jenkins et réception du webhook \\
 \end{longtable}
 
-Le groupe de sécurité de l'application est créé par Elastic Beanstalk.
-La règle du port 443 est ajoutée par le fichier
-\texttt{okoktinent/\allowbreak{}.ebextensions/\allowbreak{}03\_\allowbreak{}https\_\allowbreak{}security\_\allowbreak{}group.\allowbreak{}config} du
-dépôt : ne la créez pas à la main.
+Le groupe de sécurité de l\textquotesingle application est créé par Elastic Beanstalk. La règle du port 443 est ajoutée par le fichier \texttt{okoktinent/\allowbreak{}.\allowbreak{}ebextensions/\allowbreak{}03\_\allowbreak{}https\_\allowbreak{}security\_\allowbreak{}group.\allowbreak{}config} du dépôt : ne la créez pas à la main.
 
-\subsection{Ouvrir le port 8080 de Jenkins aux webhooks
-GitHub}\label{ouvrir-le-port-8080-de-jenkins-aux-webhooks-github}
+\depsubsection{Ouvrir le port 8080 de Jenkins aux webhooks GitHub}\label{ouvrir-le-port-8080-de-jenkins-aux-webhooks-github}
 
-GitHub publie la liste de ses adresses d'envoi de webhooks :
+GitHub publie la liste de ses adresses d\textquotesingle envoi de webhooks :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 curl -s https://api.github.com/meta | python3 -c "import json,sys; print('\n'.join(x for x in json.load(sys.stdin)['hooks'] if ':' not in x))"
-\end{Verbatim}
+\end{okcode}
 
-La commande affiche les plages IPv4. Pour chacune, ajoutez une règle
-d'entrée sur le groupe de sécurité de Jenkins :
+La commande affiche les plages IPv4. Pour chacune, ajoutez une règle d\textquotesingle entrée sur le groupe de sécurité de Jenkins :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws ec2 authorize-security-group-ingress --group-id <SG_JENKINS> \
   --protocol tcp --port 8080 --cidr <PLAGE_GITHUB>
-\end{Verbatim}
+\end{okcode}
 
-Ajoutez aussi votre propre adresse pour utiliser l'interface :
-\texttt{-\/\allowbreak{}-cidr\ \allowbreak{}\textless{}VOTRE\_\allowbreak{}IP\textgreater{}/\allowbreak{}32}. GitHub peut
-changer ses plages : si les livraisons automatiques cessent de partir,
-relancez cette étape.
+Ajoutez aussi votre propre adresse pour utiliser l\textquotesingle interface : \texttt{-{}\allowbreak{}-{}\allowbreak{}cidr <VOTRE\_\allowbreak{}IP>/\allowbreak{}32}. GitHub peut changer ses plages : si les livraisons automatiques cessent de partir, relancez cette étape.
 
-\subsection{Adresse IP fixe pour
-Jenkins}\label{adresse-ip-fixe-pour-jenkins}
+\depsubsection{Adresse IP fixe pour Jenkins}\label{adresse-ip-fixe-pour-jenkins}
 
-Sans adresse fixe, l'IP de Jenkins change à chaque redémarrage et le
-webhook casse.
+Sans adresse fixe, l\textquotesingle IP de Jenkins change à chaque redémarrage et le webhook casse.
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws ec2 allocate-address --domain vpc \
-  --tag-specifications 'ResourceType=elastic-ip,Tags=[{Key=Name,\allowbreak{}Value=okoktinent-jenkins}]'
+  --tag-specifications 'ResourceType=elastic-ip,Tags=[{Key=Name,Value=okoktinent-jenkins}]'
 aws ec2 associate-address --instance-id <ID_INSTANCE_JENKINS> --allocation-id <ID_ALLOCATION>
-\end{Verbatim}
+\end{okcode}
 
-Notez l'adresse obtenue : \texttt{\allowbreak{}\textless{}IP\_\allowbreak{}JENKINS\textgreater{}}.
+Notez l\textquotesingle adresse obtenue : \texttt{<IP\_\allowbreak{}JENKINS>}.
 
-L'adresse de l'application est créée automatiquement par Elastic
-Beanstalk en mode instance unique. Elle reste la même tant que
-l'environnement n'est pas recréé : si vous supprimez puis recréez
-l'environnement, l'adresse change et il faut prévenir l'équipe frontend.
-Pour la figer, allouez vous-même une adresse élastique et associez-la à
-l'instance après chaque recréation.
+L\textquotesingle adresse de l\textquotesingle application est créée automatiquement par Elastic Beanstalk en mode instance unique. Elle reste la même tant que l\textquotesingle environnement n\textquotesingle est pas recréé : si vous supprimez puis recréez l\textquotesingle environnement, l\textquotesingle adresse change et il faut prévenir l\textquotesingle équipe frontend. Pour la figer, allouez vous-même une adresse élastique et associez-la à l\textquotesingle instance après chaque recréation.
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Stockage des livrables : le bucket
-S3}\label{stockage-des-livrables-le-bucket-s3}
+\depsection{Stockage des livrables : le bucket S3}\label{stockage-des-livrables--le-bucket-s3}
 
-Les paquets zip transitent par un bucket S3. Choisissez un nom unique au
-monde, par exemple
-\texttt{okoktinent-eb-artifacts-\allowbreak{}\textless{}ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS\textgreater{}}.
+Les paquets zip transitent par un bucket S3. Choisissez un nom unique au monde, par exemple \texttt{okoktinent-{}\allowbreak{}eb-{}\allowbreak{}artifacts-{}\allowbreak{}<ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS>}.
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws s3api create-bucket --bucket <BUCKET_ARTEFACTS> --region eu-north-1 \
   --create-bucket-configuration LocationConstraint=eu-north-1
 aws s3api put-bucket-versioning --bucket <BUCKET_ARTEFACTS> --versioning-configuration Status=Enabled
@@ -388,104 +272,67 @@ aws s3api put-bucket-encryption --bucket <BUCKET_ARTEFACTS> \
   --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
 aws s3api put-public-access-block --bucket <BUCKET_ARTEFACTS> \
   --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-\end{Verbatim}
+\end{okcode}
 
-Contrôle :
-\texttt{aws\ s3api\ get-bucket-versioning\ -\/\allowbreak{}-bucket\ \allowbreak{}\textless{}BUCKET\_\allowbreak{}ARTEFACTS\textgreater{}}
-renvoie \texttt{Enabled}. Reportez le nom du bucket dans la variable
-\texttt{S3\_\allowbreak{}BUCKET} du fichier \texttt{okoktinent/\allowbreak{}Jenkinsfile}.
+Contrôle : \texttt{aws s3api get-{}\allowbreak{}bucket-{}\allowbreak{}versioning -{}\allowbreak{}-{}\allowbreak{}bucket <BUCKET\_\allowbreak{}ARTEFACTS>} renvoie \texttt{Enabled}. Reportez le nom du bucket dans la variable \texttt{S3\_\allowbreak{}BUCKET} du fichier \texttt{okoktinent/\allowbreak{}Jenkinsfile}.
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Le paquet applicatif et ses scripts
-d'installation}\label{le-paquet-applicatif-et-ses-scripts-dinstallation}
+\depsection{Le paquet applicatif et ses scripts d\textquotesingle installation}\label{le-paquet-applicatif-et-ses-scripts-dinstallation}
 
-\subsection{Contenu du dépôt utile au
-déploiement}\label{contenu-du-duxe9puxf4t-utile-au-duxe9ploiement}
+\depsubsection{Contenu du dépôt utile au déploiement}\label{contenu-du-duxe9puxf4t-utile-au-duxe9ploiement}
 
 Tout se trouve dans le dossier \texttt{okoktinent/\allowbreak{}} du dépôt :
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.6000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.4000}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Élément
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Rôle
-\end{minipage} \\
-\midrule\noalign{}
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4890}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5110}}}
+\rowcolor{okvert}
+\okth{Élément} & \okth{Rôle} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-\texttt{docker-compose.\allowbreak{}yml} & Définit les conteneurs. EB le lance sur
-l'instance \\
-\texttt{.ebextensions/\allowbreak{}01\_\allowbreak{}swap\_\allowbreak{}and\_\allowbreak{}system.\allowbreak{}config} & Crée 2 Go de
-mémoire d'échange (swap) : l'instance n'a que 2 Go de RAM \\
-\texttt{.ebextensions/\allowbreak{}02\_\allowbreak{}beanstalk\_\allowbreak{}settings.\allowbreak{}config} & Adresse de
-contrôle de santé \texttt{/\allowbreak{}healthz}, disque 30 Go gp3, variables
-d'environnement par défaut \\
-\texttt{.ebextensions/\allowbreak{}03\_\allowbreak{}https\_\allowbreak{}security\_\allowbreak{}group.\allowbreak{}config} & Ouvre le port
-443 \\
-\texttt{.platform/\allowbreak{}hooks/\allowbreak{}predeploy/\allowbreak{}01\_\allowbreak{}prepare\_\allowbreak{}env\_\allowbreak{}and\_\allowbreak{}keys.\allowbreak{}sh} &
-Génère les clés JWT et le fichier \texttt{.env} des secrets (section
-6.3) \\
-\texttt{.platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}01\_\allowbreak{}migrate\_\allowbreak{}and\_\allowbreak{}views.\allowbreak{}sh} &
-Migrations, comptes de départ, vues de la base (section 6.4) \\
+\texttt{docker-{}\allowbreak{}compose.\allowbreak{}yml} & Définit les conteneurs. EB le lance sur l\textquotesingle instance \\
+\texttt{.\allowbreak{}ebextensions/\allowbreak{}01\_\allowbreak{}swap\_\allowbreak{}and\_\allowbreak{}system.\allowbreak{}config} & Crée 2 Go de mémoire d\textquotesingle échange (swap) : l\textquotesingle instance n\textquotesingle a que 2 Go de RAM \\
+\texttt{.\allowbreak{}ebextensions/\allowbreak{}02\_\allowbreak{}beanstalk\_\allowbreak{}settings.\allowbreak{}config} & Adresse de contrôle de santé \texttt{/\allowbreak{}healthz}, disque 30 Go gp3, variables d\textquotesingle environnement par défaut \\
+\texttt{.\allowbreak{}ebextensions/\allowbreak{}03\_\allowbreak{}https\_\allowbreak{}security\_\allowbreak{}group.\allowbreak{}config} & Ouvre le port 443 \\
+\texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}predeploy/\allowbreak{}01\_\allowbreak{}prepare\_\allowbreak{}env\_\allowbreak{}and\_\allowbreak{}keys.\allowbreak{}sh} & Génère les clés JWT et le fichier \texttt{.\allowbreak{}env} des secrets (section 6.3) \\
+\texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}01\_\allowbreak{}migrate\_\allowbreak{}and\_\allowbreak{}views.\allowbreak{}sh} & Migrations, comptes de départ, vues de la base (section 6.4) \\
 \texttt{infra/\allowbreak{}scripts/\allowbreak{}package\_\allowbreak{}eb.\allowbreak{}sh} & Fabrique le zip \\
-\texttt{infra/\allowbreak{}nginx/\allowbreak{}} & Image de la passerelle, certificat auto-signé \\
-\texttt{Jenkinsfile}, \texttt{infra/\allowbreak{}scripts/\allowbreak{}*.sh} & Pipeline de
-livraison \\
+\texttt{infra/\allowbreak{}backup/\allowbreak{}*.\allowbreak{}sh}, \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}02\_\allowbreak{}install\_\allowbreak{}backup.\allowbreak{}sh} & Sauvegarde quotidienne de la base et test de restauration (section 11.5) \\
+\texttt{infra/\allowbreak{}nginx/\allowbreak{}} & Image de la passerelle, certificat auto-signé de premier démarrage \\
+\texttt{Jenkinsfile}, \texttt{infra/\allowbreak{}scripts/\allowbreak{}*.\allowbreak{}sh} & Pipeline de livraison \\
 \end{longtable}
 
-\subsection{Fabriquer le paquet}\label{fabriquer-le-paquet}
+\depsubsection{Fabriquer le paquet}\label{fabriquer-le-paquet}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 cd okoktinent
 ./infra/scripts/package_eb.sh
-\end{Verbatim}
+\end{okcode}
 
-Le script produit \texttt{okoktinent-eb-bundle.\allowbreak{}zip} en excluant les
-dossiers \texttt{.git}, \texttt{keys}, \texttt{certs}, les fichiers
-\texttt{.env} et les caches. Il conserve les droits d'exécution des
-fichiers \texttt{.sh} : un zip fabriqué autrement (par exemple en
-cliquant droit dans un explorateur de fichiers) perd ces droits et les
-scripts d'installation échouent.
+Le script produit \texttt{okoktinent-{}\allowbreak{}eb-{}\allowbreak{}bundle.\allowbreak{}zip} en excluant les dossiers \texttt{.\allowbreak{}git}, \texttt{keys}, \texttt{certs}, les fichiers \texttt{.\allowbreak{}env} et les caches. Il conserve les droits d\textquotesingle exécution des fichiers \texttt{.\allowbreak{}sh} : un zip fabriqué autrement (par exemple en cliquant droit dans un explorateur de fichiers) perd ces droits et les scripts d\textquotesingle installation échouent.
 
-\subsection{\texorpdfstring{Ce que fait le script
-\texttt{predeploy}}{Ce que fait le script predeploy}}\label{ce-que-fait-le-script-predeploy}
+\depsubsection{\texorpdfstring{Ce que fait le script \texttt{predeploy}}{Ce que fait le script }}\label{ce-que-fait-le-script-predeploy}
 
-Il s'exécute sur l'instance avant chaque démarrage de l'application :
+Il s\textquotesingle exécute sur l\textquotesingle instance avant chaque démarrage de l\textquotesingle application :
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Il conserve la paire de clés RSA 2048 qui signe les jetons JWT si elle
-  existe déjà dans \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current/\allowbreak{}infra/\allowbreak{}keys/\allowbreak{}}, sinon il en
-  génère une. Ainsi un redéploiement ne déconnecte pas tous les
-  utilisateurs.
+  Il conserve la paire de clés RSA 2048 qui signe les jetons JWT si elle existe déjà dans \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current/\allowbreak{}infra/\allowbreak{}keys/\allowbreak{}}, sinon il en génère une. Ainsi un redéploiement ne déconnecte pas tous les utilisateurs.
 \item
-  Il construit le fichier \texttt{.env} en repartant de l'ancien, puis
-  applique par-dessus les variables saisies dans la configuration
-  d'Elastic Beanstalk.
+  Il construit le fichier \texttt{.\allowbreak{}env} en repartant de l\textquotesingle ancien, puis applique par-dessus les variables saisies dans la configuration d\textquotesingle Elastic Beanstalk.
 \item
-  Il génère tout secret manquant : mots de passe de la base et des cinq
-  rôles de service, mots de passe Redis, clés secrètes Django, jeton
-  inter-services, secrets des webhooks de paiement, mot de passe de
-  l'administrateur de départ, clé d'application de départ
-  (\texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY}, de la forme \texttt{ok\_\allowbreak{}app\_\allowbreak{}...}).
+  Il génère tout secret manquant : mots de passe de la base et des cinq rôles de service, mots de passe Redis, clés secrètes Django, jeton inter-services, secrets des webhooks de paiement, mot de passe de l\textquotesingle administrateur de départ, clé d\textquotesingle application de départ (\texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY}, de la forme \texttt{ok\_\allowbreak{}app\_\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}).
 \item
-  À la toute première exécution, il écrit les identifiants de départ une
-  seule fois dans \texttt{/\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-engine.\allowbreak{}log}.
+  À la toute première exécution, il écrit les identifiants de départ une seule fois dans \texttt{/\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-{}\allowbreak{}engine.\allowbreak{}log}.
 \end{enumerate}
 
-Aucun secret n'est donc dans le dépôt : ils naissent sur l'instance.
+Aucun secret n\textquotesingle est donc dans le dépôt : ils naissent sur l\textquotesingle instance.
 
-\subsection{\texorpdfstring{Ce que fait le script
-\texttt{postdeploy}}{Ce que fait le script postdeploy}}\label{ce-que-fait-le-script-postdeploy}
+\depsubsection{\texorpdfstring{Ce que fait le script \texttt{postdeploy}}{Ce que fait le script }}\label{ce-que-fait-le-script-postdeploy}
 
-Il s'exécute après le démarrage des conteneurs :
+Il s\textquotesingle exécute après le démarrage des conteneurs :
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
@@ -493,210 +340,167 @@ Il s'exécute après le démarrage des conteneurs :
 \item
   Il attend que PostgreSQL réponde.
 \item
-  Il réaligne les mots de passe des rôles \texttt{svc\_\allowbreak{}auth},
-  \texttt{svc\_\allowbreak{}boutique}, \texttt{svc\_\allowbreak{}paiement},
-  \texttt{svc\_\allowbreak{}livraison}, \texttt{svc\_\allowbreak{}notification} et
-  \texttt{ia\_\allowbreak{}readonly} sur ceux du \texttt{.env} (le disque de la base
-  survit aux redéploiements et pourrait avoir d'anciens mots de passe).
+  Il réaligne les mots de passe des rôles \texttt{svc\_\allowbreak{}auth}, \texttt{svc\_\allowbreak{}boutique}, \texttt{svc\_\allowbreak{}paiement}, \texttt{svc\_\allowbreak{}livraison}, \texttt{svc\_\allowbreak{}notification} et \texttt{ia\_\allowbreak{}readonly} sur ceux du \texttt{.\allowbreak{}env} (le disque de la base survit aux redéploiements et pourrait avoir d\textquotesingle anciens mots de passe).
 \item
   Il applique les migrations de chaque service.
 \item
-  Il crée le compte administrateur et la clé d'application de départ
-  (\texttt{seed\_\allowbreak{}admin}, \texttt{seed\_\allowbreak{}bootstrap\_\allowbreak{}app\_\allowbreak{}key}).
+  Il crée le compte administrateur et la clé d\textquotesingle application de départ (\texttt{seed\_\allowbreak{}admin}, \texttt{seed\_\allowbreak{}bootstrap\_\allowbreak{}app\_\allowbreak{}key}).
 \item
-  Il crée les vues de lecture seule pour le module d'IA
-  (\texttt{infra/\allowbreak{}postgres/\allowbreak{}create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}).
+  Il crée les vues de lecture seule pour le module d\textquotesingle IA (\texttt{infra/\allowbreak{}postgres/\allowbreak{}create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}).
 \end{enumerate}
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Créer l'environnement Elastic
-Beanstalk}\label{cruxe9er-lenvironnement-elastic-beanstalk}
+\depsection{Créer l\textquotesingle environnement Elastic Beanstalk}\label{cruxe9er-lenvironnement-elastic-beanstalk}
 
 À faire une seule fois.
 
-\subsection{Application}\label{application}
+\depsubsection{Application}\label{application}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws elasticbeanstalk create-application --application-name okoktinent --region eu-north-1
-\end{Verbatim}
+\end{okcode}
 
-\subsection{Première version}\label{premiuxe8re-version}
+\depsubsection{Première version}\label{premiuxe8re-version}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 cd okoktinent && ./infra/scripts/package_eb.sh && cd ..
 aws s3 cp okoktinent/okoktinent-eb-bundle.zip s3://<BUCKET_ARTEFACTS>/v-0-initial.zip --region eu-north-1
 aws elasticbeanstalk create-application-version --application-name okoktinent \
   --version-label v-0-initial \
   --source-bundle S3Bucket=<BUCKET_ARTEFACTS>,S3Key=v-0-initial.zip --region eu-north-1
-\end{Verbatim}
+\end{okcode}
 
-\subsection{Paire de clés SSH}\label{paire-de-cluxe9s-ssh}
+\depsubsection{Paire de clés SSH}\label{paire-de-cluxe9s-ssh}
 
-Si vous n'en avez pas :
+Si vous n\textquotesingle en avez pas :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws ec2 create-key-pair --key-name <NOM_CLE_EC2> --query KeyMaterial --output text > <NOM_CLE_EC2>.pem
 chmod 400 <NOM_CLE_EC2>.pem
-\end{Verbatim}
+\end{okcode}
 
-Rangez le fichier \texttt{.pem} hors du dépôt. Il ouvre la machine
-Jenkins et l'instance applicative.
+Rangez le fichier \texttt{.\allowbreak{}pem} hors du dépôt. Il ouvre la machine Jenkins et l\textquotesingle instance applicative.
 
-\subsection{Environnement}\label{environnement}
+\depsubsection{Environnement}\label{environnement}
 
-Cherchez d'abord le nom exact de la plateforme disponible. Au moment de
-la rédaction :
-\texttt{64bit\ Amazon\ Linux\ 2023\ v4.15.2\ running\ Docker}.
+Cherchez d\textquotesingle abord le nom exact de la plateforme disponible. Au moment de la rédaction : \texttt{64bit Amazon Linux 2023 v4.\allowbreak{}15.\allowbreak{}2 running Docker}.
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws elasticbeanstalk list-available-solution-stacks --region eu-north-1 \
   --query "SolutionStacks[?contains(@,'Amazon Linux 2023') && contains(@,'Docker')]" --output text
-\end{Verbatim}
+\end{okcode}
 
 Puis :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws elasticbeanstalk create-environment --region eu-north-1 \
   --application-name okoktinent --environment-name okoktinent-prod \
   --solution-stack-name "<NOM_PLATEFORME>" --version-label v-0-initial \
   --option-settings \
-    Namespace=\allowbreak{}aws:elasticbeanstalk:environment,\allowbreak{}OptionName=EnvironmentType,\allowbreak{}Value=SingleInstance \
-    Namespace=\allowbreak{}aws:elasticbeanstalk:environment,\allowbreak{}OptionName=ServiceRole,\allowbreak{}Value=aws-elasticbeanstalk-service-role \
-    Namespace=\allowbreak{}aws:autoscaling:launchconfiguration,\allowbreak{}OptionName=IamInstanceProfile,\allowbreak{}Value=aws-elasticbeanstalk-ec2-role \
-    Namespace=\allowbreak{}aws:autoscaling:launchconfiguration,\allowbreak{}OptionName=InstanceType,\allowbreak{}Value=t3.small \
-    Namespace=\allowbreak{}aws:autoscaling:launchconfiguration,\allowbreak{}OptionName=EC2KeyName,\allowbreak{}Value=<NOM_CLE_EC2>
-\end{Verbatim}
+    Namespace=aws:elasticbeanstalk:environment,OptionName=EnvironmentType,Value=SingleInstance \
+    Namespace=aws:elasticbeanstalk:environment,OptionName=ServiceRole,Value=aws-elasticbeanstalk-service-role \
+    Namespace=aws:autoscaling:launchconfiguration,OptionName=IamInstanceProfile,Value=aws-elasticbeanstalk-ec2-role \
+    Namespace=aws:autoscaling:launchconfiguration,OptionName=InstanceType,Value=t3.small \
+    Namespace=aws:autoscaling:launchconfiguration,OptionName=EC2KeyName,Value=<NOM_CLE_EC2>
+\end{okcode}
 
 Valeurs retenues et pourquoi :
 
 \begin{itemize}
 \tightlist
 \item
-  \texttt{SingleInstance} : une seule machine, coût minimal, convient à
-  une démonstration. Pas de haute disponibilité.
+  \texttt{SingleInstance} : une seule machine, coût minimal, convient à une démonstration. Pas de haute disponibilité.
 \item
-  \texttt{t3.small} : 2 vCPU, 2 Go de RAM. C'est juste pour dix
-  conteneurs (environ 600 Mo restent libres) ; le swap de 2 Go créé par
-  \texttt{.ebextensions} sert de filet. Pour une charge réelle, passez à
-  \texttt{t3.medium} (changer \texttt{InstanceType} puis redéployer).
+  \texttt{t3.\allowbreak{}small} : 2 vCPU, 2 Go de RAM. C\textquotesingle est juste pour dix conteneurs (environ 600 Mo restent libres) ; le swap de 2 Go créé par \texttt{.\allowbreak{}ebextensions} sert de filet. Pour une charge réelle, passez à \texttt{t3.\allowbreak{}medium} (changer \texttt{InstanceType} puis redéployer).
 \end{itemize}
 
 La création dure environ 5 minutes. Suivi :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws elasticbeanstalk describe-environments --environment-names okoktinent-prod --region eu-north-1 \
   --query 'Environments[0].[Status,Health,CNAME]' --output text
-\end{Verbatim}
+\end{okcode}
 
-On attend \texttt{Ready} et \texttt{Green}. Si l'état reste \texttt{Red}
-ou \texttt{Severe}, voir la section 12 et lisez les événements :
-\texttt{aws\ elasticbeanstalk\ describe-events\ -\/\allowbreak{}-environment-name\ okoktinent-prod\ -\/\allowbreak{}-max-items\ 20}.
+On attend \texttt{Ready} et \texttt{Green}. Si l\textquotesingle état reste \texttt{Red} ou \texttt{Severe}, voir la section 12 et lisez les événements : \texttt{aws elasticbeanstalk describe-{}\allowbreak{}events -{}\allowbreak{}-{}\allowbreak{}environment-{}\allowbreak{}name okoktinent-{}\allowbreak{}prod -{}\allowbreak{}-{}\allowbreak{}max-{}\allowbreak{}items 20}.
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Premier démarrage et
-vérification}\label{premier-duxe9marrage-et-vuxe9rification}
+\depsection{Premier démarrage et vérification}\label{premier-duxe9marrage-et-vuxe9rification}
 
-\subsection{Adresse de l'application}\label{adresse-de-lapplication}
+\depsubsection{Adresse de l\textquotesingle application}\label{adresse-de-lapplication}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws elasticbeanstalk describe-environment-resources --environment-name okoktinent-prod --region eu-north-1 \
   --query 'EnvironmentResources.Instances[0].Id' --output text      # identifiant de l'instance
 aws ec2 describe-instances --instance-ids <ID_INSTANCE_APP> \
   --query 'Reservations[0].Instances[0].PublicIpAddress' --output text   # adresse <IP_APP>
-\end{Verbatim}
+\end{okcode}
 
-\subsection{Tests depuis l'extérieur}\label{tests-depuis-lextuxe9rieur}
+\depsubsection{Tests depuis l\textquotesingle extérieur}\label{tests-depuis-lextuxe9rieur}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 curl -k https://<IP_APP>/healthz
-\end{Verbatim}
+\end{okcode}
 
-Réponse attendue : un code 200. L'option \texttt{-k} est nécessaire car
-le certificat est auto-signé : un navigateur affichera un avertissement
-qu'il faut accepter en connaissance de cause. La documentation
-interactive est à
-\texttt{https:/\allowbreak{}/\allowbreak{}\allowbreak{}\textless{}IP\_\allowbreak{}APP\textgreater{}/\allowbreak{}docs/\allowbreak{}}.
+Réponse attendue : un code 200. L\textquotesingle option \texttt{-{}\allowbreak{}k} est nécessaire car le certificat est auto-signé : un navigateur affichera un avertissement qu\textquotesingle il faut accepter en connaissance de cause. La documentation interactive est à \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}APP>/\allowbreak{}docs/\allowbreak{}}.
 
-Si votre réseau local bloque ces appels (portail captif d'entreprise ou
-d'hôtel), passez par SSM, qui ne dépend pas de l'accès direct :
+Si votre réseau local bloque ces appels (portail captif d\textquotesingle entreprise ou d\textquotesingle hôtel), passez par SSM, qui ne dépend pas de l\textquotesingle accès direct :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws ssm send-command --region eu-north-1 --instance-ids <ID_INSTANCE_APP> \
   --document-name AWS-RunShellScript \
   --parameters 'commands=["curl -sk -o /dev/null -w %{http_code} https://localhost/healthz"]' \
   --query Command.CommandId --output text
 aws ssm get-command-invocation --region eu-north-1 --command-id <ID_COMMANDE> \
   --instance-id <ID_INSTANCE_APP> --query '[Status,StandardOutputContent]' --output text
-\end{Verbatim}
+\end{okcode}
 
-\subsection{Récupérer les identifiants de
-départ}\label{ruxe9cupuxe9rer-les-identifiants-de-duxe9part}
+\depsubsection{Récupérer les identifiants de départ}\label{ruxe9cupuxe9rer-les-identifiants-de-duxe9part}
 
-Ils sont dans le fichier \texttt{.env} de l'instance. Lisez-les par SSM
-ou par SSH et rangez-les dans un gestionnaire de mots de passe, jamais
-dans le dépôt :
+Ils sont dans le fichier \texttt{.\allowbreak{}env} de l\textquotesingle instance. Lisez-les par SSM ou par SSH et rangez-les dans un gestionnaire de mots de passe, jamais dans le dépôt :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 sudo grep -E '^(SEED_ADMIN_TELEPHONE|SEED_ADMIN_PASSWORD|BOOTSTRAP_APP_KEY)=' /var/app/current/.env
-\end{Verbatim}
+\end{okcode}
 
 \begin{itemize}
 \tightlist
 \item
-  \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}TELEPHONE} et \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}PASSWORD} :
-  compte administrateur.
+  \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}TELEPHONE} et \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}PASSWORD} : compte administrateur.
 \item
-  \texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY} : clé d'application de départ, à envoyer
-  dans l'en-tête \texttt{X-App-Key} pour se connecter la première fois.
+  \texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY} : clé d\textquotesingle application de départ, à envoyer dans l\textquotesingle en-tête \texttt{X-{}\allowbreak{}App-{}\allowbreak{}Key} pour se connecter la première fois.
 \end{itemize}
 
-\subsection{Parcours de contrôle
-complet}\label{parcours-de-contruxf4le-complet}
+\depsubsection{Parcours de contrôle complet}\label{parcours-de-contruxf4le-complet}
 
-Le script \texttt{smoke\_\allowbreak{}admin\_\allowbreak{}flow.\allowbreak{}sh} rejoue le parcours : connexion
-de l'administrateur avec la clé de départ, création d'une nouvelle clé
-d'application, appel d'un point de chaque service, et refus (401 ou 403)
-sans clé. Sur l'instance :
+Le script \texttt{smoke\_\allowbreak{}admin\_\allowbreak{}flow.\allowbreak{}sh} rejoue le parcours : connexion de l\textquotesingle administrateur avec la clé de départ, création d\textquotesingle une nouvelle clé d\textquotesingle application, appel d\textquotesingle un point de chaque service, et refus (401 ou 403) sans clé. Sur l\textquotesingle instance :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 cd /var/app/current && BASE=https://localhost ./infra/scripts/smoke_admin_flow.sh /var/app/current/.env
-\end{Verbatim}
+\end{okcode}
 
-Toutes les lignes doivent commencer par \texttt{OK}. Une ligne
-\texttt{FAIL} indique le point précis en erreur.
+Toutes les lignes doivent commencer par \texttt{OK}. Une ligne \texttt{FAIL} indique le point précis en erreur.
 
-\subsection{Donner l'accès à l'équipe
-frontend}\label{donner-laccuxe8s-uxe0-luxe9quipe-frontend}
+\depsubsection{Donner l\textquotesingle accès à l\textquotesingle équipe frontend}\label{donner-laccuxe8s-uxe0-luxe9quipe-frontend}
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Se connecter comme administrateur avec la clé de départ
-  (\texttt{POST\ /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}auth/\allowbreak{}login}).
+  Se connecter comme administrateur avec la clé de départ (\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}auth/\allowbreak{}login}).
 \item
-  Créer une clé dédiée au frontend
-  (\texttt{POST\ /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}app-keys}) et la transmettre par un canal
-  sûr. La valeur n'est affichée qu'à la création.
+  Créer une clé dédiée au frontend (\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}app-{}\allowbreak{}keys}) et la transmettre par un canal sûr. La valeur n\textquotesingle est affichée qu\textquotesingle à la création.
 \item
-  Ne jamais donner la clé de départ à l'équipe frontend.
+  Ne jamais donner la clé de départ à l\textquotesingle équipe frontend.
 \end{enumerate}
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Jenkins : serveur, droits, pipeline et
-webhook}\label{jenkins-serveur-droits-pipeline-et-webhook}
+\depsection{Jenkins : serveur, droits, pipeline et webhook}\label{jenkins--serveur-droits-pipeline-et-webhook}
 
-\subsection{Machine}\label{machine}
+\depsubsection{Machine}\label{machine}
 
-Une instance EC2 distincte de l'application : Amazon Linux 2023, type
-\texttt{m7i-flex.\allowbreak{}large} (une taille plus petite suffit pour ce
-pipeline), même paire de clés, le profil d'instance
-\texttt{jenkins-ec2-deploy-profile}.
+Une instance EC2 distincte de l\textquotesingle application : Amazon Linux 2023, type \texttt{m7i-{}\allowbreak{}flex.\allowbreak{}large} (une taille plus petite suffit pour ce pipeline), même paire de clés, le profil d\textquotesingle instance \texttt{jenkins-{}\allowbreak{}ec2-{}\allowbreak{}deploy-{}\allowbreak{}profile}.
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 AMI=$(aws ssm get-parameter --region eu-north-1 \
   --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
   --query Parameter.Value --output text)
@@ -704,188 +508,128 @@ aws ec2 run-instances --region eu-north-1 --image-id "$AMI" --instance-type <TYP
   --key-name <NOM_CLE_EC2> --security-group-ids <SG_JENKINS> \
   --iam-instance-profile Name=jenkins-ec2-deploy-profile \
   --block-device-mappings 'DeviceName=/dev/xvda,Ebs={VolumeSize=30,VolumeType=gp3}' \
-  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,\allowbreak{}Value=okoktinent-jenkins}]'
-\end{Verbatim}
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=okoktinent-jenkins}]'
+\end{okcode}
 
-Le groupe de sécurité \texttt{\allowbreak{}\textless{}SG\_\allowbreak{}JENKINS\textgreater{}}
-(créé avant avec \texttt{aws\ ec2\ create-security-group}) doit suivre
-la section 4. Associez l'adresse fixe (4.3).
+Le groupe de sécurité \texttt{<SG\_\allowbreak{}JENKINS>} (créé avant avec \texttt{aws ec2 create-{}\allowbreak{}security-{}\allowbreak{}group}) doit suivre la section 4. Associez l\textquotesingle adresse fixe (4.3).
 
-\subsection{Installation de Jenkins}\label{installation-de-jenkins}
+\depsubsection{Installation de Jenkins}\label{installation-de-jenkins}
 
-Connexion :
-\texttt{ssh\ -i\ \allowbreak{}\textless{}NOM\_\allowbreak{}CLE\_\allowbreak{}EC2\textgreater{}.pem\ ec2-user@\allowbreak{}\textless{}IP\_\allowbreak{}JENKINS\textgreater{}}.
-Installez Java 21, Git, puis Jenkins en suivant la documentation
-officielle (jenkins.io, page « Installing Jenkins », section Red
-Hat/Fedora : ajout du dépôt et de la clé de signature). En résumé :
+Connexion : \texttt{ssh -{}\allowbreak{}i <NOM\_\allowbreak{}CLE\_\allowbreak{}EC2>.\allowbreak{}pem ec2-{}\allowbreak{}user@\allowbreak{}<IP\_\allowbreak{}JENKINS>}. Installez Java 21, Git, puis Jenkins en suivant la documentation officielle (jenkins.io, page « Installing Jenkins », section Red Hat/Fedora : ajout du dépôt et de la clé de signature). En résumé :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 sudo dnf install -y java-21-amazon-corretto-headless git
 sudo wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/redhat-stable/jenkins.repo
 sudo rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key   # clé : vérifier sur jenkins.io
 sudo dnf install -y jenkins
 sudo systemctl enable --now jenkins
-\end{Verbatim}
+\end{okcode}
 
-Version en service : Jenkins 2.580.3, Java 21, Git 2.50, AWS CLI v2
-préinstallé sur Amazon Linux 2023. Vérifiez que
-\texttt{aws\ sts\ get-caller-identity} répond depuis la machine sans
-configuration : c'est le profil d'instance qui répond.
+Version en service : Jenkins 2.580.3, Java 21, Git 2.50, AWS CLI v2 préinstallé sur Amazon Linux 2023. Vérifiez que \texttt{aws sts get-{}\allowbreak{}caller-{}\allowbreak{}identity} répond depuis la machine sans configuration : c\textquotesingle est le profil d\textquotesingle instance qui répond.
 
-Si l'adresse \texttt{http:/\allowbreak{}/\allowbreak{}\allowbreak{}\textless{}IP\_\allowbreak{}JENKINS\textgreater{}:8080}
-ne répond pas : \texttt{sudo\ systemctl\ status\ jenkins} et
-\texttt{sudo\ journalctl\ -u\ jenkins\ -n\ 50}, puis revérifiez le
-groupe de sécurité.
+Si l\textquotesingle adresse \texttt{http:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}JENKINS>:\allowbreak{}8080} ne répond pas : \texttt{sudo systemctl status jenkins} et \texttt{sudo journalctl -{}\allowbreak{}u jenkins -{}\allowbreak{}n 50}, puis revérifiez le groupe de sécurité.
 
-\subsection{Configuration initiale}\label{configuration-initiale}
+\depsubsection{Configuration initiale}\label{configuration-initiale}
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Ouvrir \texttt{http:/\allowbreak{}/\allowbreak{}\allowbreak{}\textless{}IP\_\allowbreak{}JENKINS\textgreater{}:8080}. Mot
-  de passe initial :
-  \texttt{sudo\ cat\ /\allowbreak{}var/\allowbreak{}lib/\allowbreak{}jenkins/\allowbreak{}secrets/\allowbreak{}initialAdminPassword}.
+  Ouvrir \texttt{http:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}JENKINS>:\allowbreak{}8080}. Mot de passe initial : \texttt{sudo cat /\allowbreak{}var/\allowbreak{}lib/\allowbreak{}jenkins/\allowbreak{}secrets/\allowbreak{}initial\allowbreak{}Admin\allowbreak{}Password}.
 \item
-  Installer les modules suggérés, plus : \texttt{GitHub},
-  \texttt{Pipeline} (\texttt{workflow-aggregator}) et
-  \texttt{Matrix\ Authorization\ Strategy}.
+  Installer les modules suggérés, plus : \texttt{GitHub}, \texttt{Pipeline} (\texttt{workflow-{}\allowbreak{}aggregator}) et \texttt{Matrix Authorization Strategy}.
 \item
   Créer votre compte administrateur.
 \item
-  Gérer Jenkins, Sécurité, Autorisation : choisir « Project-based Matrix
-  Authorization Strategy ». Donner tous les droits à votre compte
-  administrateur et uniquement \texttt{Overall/\allowbreak{}Read} aux autres.
+  Gérer Jenkins, Sécurité, Autorisation : choisir « Project-based Matrix Authorization Strategy ». Donner tous les droits à votre compte administrateur et uniquement \texttt{Overall/\allowbreak{}Read} aux autres.
 \end{enumerate}
 
-\subsection{Le job}\label{le-job}
+\depsubsection{Le job}\label{le-job}
 
 Nouvel élément, type Pipeline, nom \texttt{okoktinent}.
 
 \begin{itemize}
 \tightlist
 \item
-  Section Pipeline : « Pipeline script from SCM », SCM \texttt{Git}, URL
-  du dépôt, branche \texttt{*/\allowbreak{}master}, chemin du script
-  \texttt{okoktinent/\allowbreak{}Jenkinsfile}.
+  Section Pipeline : « Pipeline script from SCM », SCM \texttt{Git}, URL du dépôt, branche \texttt{*/\allowbreak{}master}, chemin du script \texttt{okoktinent/\allowbreak{}Jenkinsfile}.
 \item
-  \textbf{Décocher « Lightweight checkout »}. Sinon le build échoue avec
-  « Unable to find okoktinent/Jenkinsfile », car le script est dans un
-  sous-dossier et le pipeline a besoin de tout le dépôt (le script
-  \texttt{classify\_\allowbreak{}changes.\allowbreak{}sh} appelle \texttt{git\ diff}).
+  \textbf{Décocher « Lightweight checkout »}. Sinon le build échoue avec « Unable to find okoktinent/Jenkinsfile », car le script est dans un sous-dossier et le pipeline a besoin de tout le dépôt (le script \texttt{classify\_\allowbreak{}changes.\allowbreak{}sh} appelle \texttt{git diff}).
 \item
   Déclencheur : « GitHub hook trigger for GITScm polling ».
 \item
-  Paramètre \texttt{SERVICE} : déclaré par le \texttt{Jenkinsfile}, il
-  apparaît après la première exécution.
+  Paramètre \texttt{SERVICE} : déclaré par le \texttt{Jenkinsfile}, il apparaît après la première exécution.
 \end{itemize}
 
-\subsection{Webhook GitHub}\label{webhook-github}
+\depsubsection{Webhook GitHub}\label{webhook-github}
 
 Dépôt GitHub, Settings, Webhooks, Add webhook :
 
 \begin{itemize}
 \tightlist
 \item
-  Payload URL :
-  \texttt{http:/\allowbreak{}/\allowbreak{}\allowbreak{}\textless{}IP\_\allowbreak{}JENKINS\textgreater{}:8080/\allowbreak{}github-webhook/\allowbreak{}}
+  Payload URL : \texttt{http:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}JENKINS>:\allowbreak{}8080/\allowbreak{}github-{}\allowbreak{}webhook/\allowbreak{}}
 \item
   Content type : \texttt{application/\allowbreak{}json}
 \item
   Événement : « Just the push event »
 \end{itemize}
 
-Après l'enregistrement, GitHub envoie un test : l'onglet « Recent
-Deliveries » doit montrer un code 200. Un délai d'attente ou un échec de
-connexion signale presque toujours un port 8080 fermé pour les adresses
-de GitHub (section 4.2).
+Après l\textquotesingle enregistrement, GitHub envoie un test : l\textquotesingle onglet « Recent Deliveries » doit montrer un code 200. Un délai d\textquotesingle attente ou un échec de connexion signale presque toujours un port 8080 fermé pour les adresses de GitHub (section 4.2).
 
-\subsection{Compte restreint pour un
-développeur}\label{compte-restreint-pour-un-duxe9veloppeur}
+\depsubsection{Compte restreint pour un développeur}\label{compte-restreint-pour-un-duxe9veloppeur}
 
-Pour qu'un développeur lance et suive des builds sans pouvoir modifier
-la configuration :
+Pour qu\textquotesingle un développeur lance et suive des builds sans pouvoir modifier la configuration :
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Gérer Jenkins, Utilisateurs, créer l'utilisateur (par exemple
-  \texttt{dev-backend}).
+  Gérer Jenkins, Utilisateurs, créer l\textquotesingle utilisateur (par exemple \texttt{dev-{}\allowbreak{}backend}).
 \item
   Droits globaux : \texttt{Overall/\allowbreak{}Read} seulement.
 \item
-  Dans le job \texttt{okoktinent}, Configurer, « Enable project-based
-  security » : ajouter l'utilisateur avec \texttt{Read}, \texttt{Build},
-  \texttt{Cancel}, \texttt{Workspace}.
+  Dans le job \texttt{okoktinent}, Configurer, « Enable project-based security » : ajouter l\textquotesingle utilisateur avec \texttt{Read}, \texttt{Build}, \texttt{Cancel}, \texttt{Workspace}.
 \end{enumerate}
 
-Contrôle à faire : avec ce compte, \texttt{/\allowbreak{}manage}, \texttt{/\allowbreak{}script},
-\texttt{/\allowbreak{}credentials} et \texttt{/\allowbreak{}job/\allowbreak{}okoktinent/\allowbreak{}configure} doivent
-répondre 403.
+Contrôle à faire : avec ce compte, \texttt{/\allowbreak{}manage}, \texttt{/\allowbreak{}script}, \texttt{/\allowbreak{}credentials} et \texttt{/\allowbreak{}job/\allowbreak{}okoktinent/\allowbreak{}configure} doivent répondre 403.
 
-\subsection{Premier build}\label{premier-build}
+\depsubsection{Premier build}\label{premier-build}
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Lancer le job (il s'exécute en mode \texttt{auto}). Ce premier build
-  n'a pas de commit précédent : l'étape \texttt{Decide} compare avec
-  \texttt{HEAD\textasciitilde{}1} et peut conclure \texttt{none}, ce qui
-  est normal.
+  Lancer le job (il s\textquotesingle exécute en mode \texttt{auto}). Ce premier build n\textquotesingle a pas de commit précédent : l\textquotesingle étape \texttt{Decide} compare avec \texttt{HEAD\textasciitilde{}1} et peut conclure \texttt{none}, ce qui est normal.
 \item
-  Relancer avec \texttt{Build\ with\ Parameters}, \texttt{SERVICE=full}.
-  Le déploiement complet se déroule (environ 5 à 8 minutes).
+  Relancer avec \texttt{Build with Parameters}, \texttt{SERVICE=\allowbreak{}full}. Le déploiement complet se déroule (environ 5 à 8 minutes).
 \end{enumerate}
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\section{Livraison continue au
-quotidien}\label{livraison-continue-au-quotidien}
+\depsection{Livraison continue au quotidien}\label{livraison-continue-au-quotidien}
 
-\subsection{Règles de décision}\label{ruxe8gles-de-duxe9cision}
+\depsubsection{Règles de décision}\label{ruxe8gles-de-duxe9cision}
 
-Le script
-\texttt{okoktinent/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}classify\_\allowbreak{}changes.\allowbreak{}sh\ \allowbreak{}\textless{}commit\_\allowbreak{}base\textgreater{}\ \allowbreak{}\textless{}commit\_\allowbreak{}cible\textgreater{}}
-lit la liste des fichiers modifiés et affiche une ligne :
+Le script \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}classify\_\allowbreak{}changes.\allowbreak{}sh <commit\_\allowbreak{}base> <commit\_\allowbreak{}cible>} lit la liste des fichiers modifiés et affiche une ligne :
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5938}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1875}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2188}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Fichiers modifiés
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Plan
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Effet
-\end{minipage} \\
-\midrule\noalign{}
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4062}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1876}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4062}}}
+\rowcolor{okvert}
+\okth{Fichiers modifiés} & \okth{Plan} & \okth{Effet} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-Uniquement dans
-\texttt{okoktinent/\allowbreak{}services/\allowbreak{}\allowbreak{}\textless{}nom\textgreater{}/\allowbreak{}} &
-\texttt{\allowbreak{}\textless{}nom\textgreater{}} (ou plusieurs noms) & Seul ce
-microservice est reconstruit et recréé \\
-\texttt{okoktinent/\allowbreak{}shared/\allowbreak{}}, \texttt{docker-compose.\allowbreak{}yml},
-\texttt{infra/\allowbreak{}} (hors \texttt{infra/\allowbreak{}scripts/\allowbreak{}}), \texttt{.platform/\allowbreak{}},
-\texttt{.ebextensions/\allowbreak{}}, ou tout autre fichier du dossier
-\texttt{okoktinent/\allowbreak{}} & \texttt{full} & Déploiement Elastic Beanstalk
-complet : tous les conteneurs sont recréés \\
-Seulement \texttt{Jenkinsfile}, \texttt{Makefile}, \texttt{README.md},
-\texttt{FRONTEND\_\allowbreak{}GUIDE.md}, \texttt{infra/\allowbreak{}scripts/\allowbreak{}}, documentation hors
-du dossier \texttt{okoktinent/\allowbreak{}} & \texttt{none} & Aucun déploiement \\
+Uniquement dans \texttt{okoktinent/\allowbreak{}services/\allowbreak{}<nom>/\allowbreak{}} & \texttt{<nom>} (ou plusieurs noms) & Seul ce microservice est reconstruit et recréé \\
+\texttt{okoktinent/\allowbreak{}shared/\allowbreak{}}, \texttt{docker-{}\allowbreak{}compose.\allowbreak{}yml}, \texttt{infra/\allowbreak{}} (hors \texttt{infra/\allowbreak{}scripts/\allowbreak{}}), \texttt{.\allowbreak{}platform/\allowbreak{}}, \texttt{.\allowbreak{}ebextensions/\allowbreak{}}, ou tout autre fichier du dossier \texttt{okoktinent/\allowbreak{}} & \texttt{full} & Déploiement Elastic Beanstalk complet : tous les conteneurs sont recréés \\
+Uniquement dans \texttt{frontend/\allowbreak{}} & \texttt{frontend} & Application Angular reconstruite et publiée, sans toucher aux conteneurs \\
+Seulement \texttt{Jenkinsfile}, \texttt{Makefile}, \texttt{README.\allowbreak{}md}, \texttt{FRONTEND\_\allowbreak{}GUIDE.\allowbreak{}md}, \texttt{infra/\allowbreak{}scripts/\allowbreak{}}, documentation hors du dossier \texttt{okoktinent/\allowbreak{}} & \texttt{none} & Aucun déploiement \\
 \end{longtable}
 
-Le commit de base est le dernier build réussi. On peut aussi forcer le
-plan à la main avec le paramètre \texttt{SERVICE} (\texttt{full} ou le
-nom d'un service).
+Les plans se combinent : une modification de \texttt{okoktinent/\allowbreak{}services/\allowbreak{}auth/\allowbreak{}} et de \texttt{frontend/\allowbreak{}} donne \texttt{auth frontend}, un changement d\textquotesingle infrastructure et de \texttt{frontend/\allowbreak{}} donne \texttt{full frontend}. Dans ce dernier cas le frontend est publié après la fin de la mise à jour Elastic Beanstalk.
 
-\subsection{\texorpdfstring{Plan
-\texttt{full}}{Plan full}}\label{plan-full}
+Le commit de base est le dernier build réussi. On peut aussi forcer le plan à la main avec le paramètre \texttt{SERVICE} (\texttt{full} ou le nom d\textquotesingle un service).
+
+\depsubsection{\texorpdfstring{Plan \texttt{full}}{Plan }}\label{plan-full}
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
@@ -893,381 +637,431 @@ nom d'un service).
 \item
   \texttt{package\_\allowbreak{}eb.\allowbreak{}sh} fabrique le zip.
 \item
-  Envoi sur S3 sous le nom
-  \texttt{v-\allowbreak{}\textless{}numéro\ de\ build\textgreater{}-\allowbreak{}\textless{}commit\ court\textgreater{}.zip}.
+  Envoi sur S3 sous le nom \texttt{v-{}\allowbreak{}<numéro de build>-{}\allowbreak{}<commit court>.\allowbreak{}zip}.
 \item
-  \texttt{create-application-version} enregistre cette version, puis
-  \texttt{update-environment} la déploie.
+  \texttt{create-{}\allowbreak{}application-{}\allowbreak{}version} enregistre cette version, puis \texttt{update-{}\allowbreak{}environment} la déploie.
 \end{enumerate}
 
-Pendant ce déploiement, EB rejoue le \texttt{predeploy}, recrée les
-conteneurs et rejoue le \texttt{postdeploy}.
+Pendant ce déploiement, EB rejoue le \texttt{predeploy}, recrée les conteneurs et rejoue le \texttt{postdeploy}.
 
-\subsection{Plan ciblé}\label{plan-cibluxe9}
+\depsubsection{Plan ciblé}\label{plan-cibluxe9}
 
-\texttt{infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}service.\allowbreak{}sh\ \allowbreak{}\textless{}service\textgreater{}}
-agit, par SSM, sur l'unique instance de l'environnement :
+\texttt{infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}service.\allowbreak{}sh <service>} agit, par SSM, sur l\textquotesingle unique instance de l\textquotesingle environnement :
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Télécharge l'archive du commit sur GitHub (dépôt public) et en extrait
-  uniquement \texttt{services/\allowbreak{}\allowbreak{}\textless{}service\textgreater{}/\allowbreak{}}.
+  Télécharge l\textquotesingle archive du commit sur GitHub (dépôt public) et en extrait uniquement \texttt{services/\allowbreak{}<service>/\allowbreak{}}.
 \item
-  Remplace uniquement ce dossier dans \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current}
-  (\texttt{rsync\ -\/\allowbreak{}-delete}).
+  Remplace uniquement ce dossier dans \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current} (\texttt{rsync -{}\allowbreak{}-{}\allowbreak{}delete}).
 \item
-  \texttt{docker\ compose\ build\ \allowbreak{}\textless{}service\textgreater{}} puis
-  \texttt{docker\ compose\ up\ -d\ -\/\allowbreak{}-no-deps\ -\/\allowbreak{}-force-recreate\ \allowbreak{}\textless{}service\textgreater{}}
-  : les autres conteneurs ne sont pas touchés. Pour
-  \texttt{notification}, le conteneur \texttt{notif-worker}, qui partage
-  la même image, est recréé avec lui.
+  \texttt{docker compose build <service>} puis \texttt{docker compose up -{}\allowbreak{}d -{}\allowbreak{}-{}\allowbreak{}no-{}\allowbreak{}deps -{}\allowbreak{}-{}\allowbreak{}force-{}\allowbreak{}recreate <service>} : les autres conteneurs ne sont pas touchés. Pour \texttt{notification}, le conteneur \texttt{notif-{}\allowbreak{}worker}, qui partage la même image, est recréé avec lui.
 \item
-  Attend jusqu'à deux minutes que le conteneur soit \texttt{healthy},
-  puis lance les migrations de ce service.
+  Attend jusqu\textquotesingle à deux minutes que le conteneur soit \texttt{healthy}, puis lance les migrations de ce service.
 \item
-  Affiche les journaux de la commande en masquant les valeurs
-  \texttt{PASSWORD}, \texttt{KEY}, \texttt{SECRET}.
+  Affiche les journaux de la commande en masquant les valeurs \texttt{PASSWORD}, \texttt{KEY}, \texttt{SECRET}.
 \end{enumerate}
 
-Limite connue à retenir : le déploiement ciblé modifie le dossier
-\texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current} de l'instance sans passer par Elastic
-Beanstalk. Un déploiement complet ultérieur repart du paquet, donc du
-dépôt : il n'y a pas de dérive tant que tout passe par git.
+Limite connue à retenir : le déploiement ciblé modifie le dossier \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current} de l\textquotesingle instance sans passer par Elastic Beanstalk. Un déploiement complet ultérieur repart du paquet, donc du dépôt : il n\textquotesingle y a pas de dérive tant que tout passe par git.
 
-\subsection{Procédure d'un
-développeur}\label{procuxe9dure-dun-duxe9veloppeur}
+\depsubsection{Procédure d\textquotesingle un développeur}\label{procuxe9dure-dun-duxe9veloppeur}
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Créer une branche depuis \texttt{develop} :
-  \texttt{feature/\allowbreak{}\allowbreak{}\textless{}module\textgreater{}-\allowbreak{}\textless{}sujet\textgreater{}}.
+  Créer une branche depuis \texttt{develop} : \texttt{feature/\allowbreak{}<module>-{}\allowbreak{}<sujet>} (frontend : \texttt{feature/\allowbreak{}frontend-{}\allowbreak{}<sujet>}).
 \item
-  Coder, lancer les tests (\texttt{make\ test-all}) et le contrôle du
-  contrat d'API (\texttt{make\ openapi-check}).
+  Coder, lancer les tests (\texttt{make test-{}\allowbreak{}all}) et le contrôle du contrat d\textquotesingle API (\texttt{make openapi-{}\allowbreak{}check}).
 \item
   Ouvrir une demande de fusion vers \texttt{develop}.
 \item
-  Une fois validée, \texttt{develop} est fusionnée dans \texttt{master}
-  : c'est cette fusion qui déclenche le webhook. Les règles de branches
-  sont décrites dans \texttt{CONTRIBUTING\_\allowbreak{}GIT.md}.
+  Une fois validée, \texttt{develop} est fusionnée dans \texttt{master} par une PR \texttt{develop} vers \texttt{master} (la protection de \texttt{master} interdit toute fusion directe) : c\textquotesingle est cette fusion qui déclenche le webhook. Les règles de branches sont décrites dans \texttt{CONTRIBUTING\_\allowbreak{}GIT.\allowbreak{}md}.
 \item
-  Suivre le build dans Jenkins : la ligne « Plan de déploiement »
-  indique ce qui sera fait.
+  Suivre le build dans Jenkins : la ligne « Plan de déploiement » indique ce qui sera fait.
 \end{enumerate}
 
-\subsection{Vérifier après un
-déploiement}\label{vuxe9rifier-apruxe8s-un-duxe9ploiement}
+\depsubsection{Vérifier après un déploiement}\label{vuxe9rifier-apruxe8s-un-duxe9ploiement}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\begin{okcode}
 aws elasticbeanstalk describe-environments --environment-names okoktinent-prod --region eu-north-1 \
   --query 'Environments[0].[VersionLabel,Health]' --output text
-\end{Verbatim}
+\end{okcode}
 
-Puis le test \texttt{/\allowbreak{}healthz} et, si l'API a changé,
-\texttt{smoke\_\allowbreak{}admin\_\allowbreak{}flow.\allowbreak{}sh} (section 8.4).
+Puis le test \texttt{/\allowbreak{}healthz} et, si l\textquotesingle API a changé, \texttt{smoke\_\allowbreak{}admin\_\allowbreak{}flow.\allowbreak{}sh} (section 8.4).
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+\depsubsection{Le frontend (application Angular)}\label{le-frontend-application-angular}
 
-\section{Exploitation}\label{exploitation}
+L\textquotesingle application Angular est servie par le Nginx de la passerelle, sur la même adresse et le même certificat que l\textquotesingle API (\texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}okoktinent.\allowbreak{}duckdns.\allowbreak{}org/\allowbreak{}}). Elle n\textquotesingle ajoute aucun conteneur ni processus : ce sont des fichiers statiques, environ 5 Mo sur le disque.
 
-\subsection{Se connecter à l'instance sans
-SSH}\label{se-connecter-uxe0-linstance-sans-ssh}
+Chaîne de publication, pilotée par Jenkins quand \texttt{frontend/\allowbreak{}} change :
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
-aws ssm start-session --target <ID_INSTANCE_APP> --region eu-north-1
-\end{Verbatim}
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Étape « Build frontend » : \texttt{npm ci} (npm 11.6.2, version figée dans \texttt{package.\allowbreak{}json}) puis \texttt{npm run build} avec \texttt{APP\_\allowbreak{}KEY=\allowbreak{}\_\allowbreak{}\_\allowbreak{}OKOK\_\allowbreak{}APP\_\allowbreak{}KEY\_\allowbreak{}\_\allowbreak{}} et \texttt{API\_\allowbreak{}BASE=\allowbreak{}/\allowbreak{}api/\allowbreak{}v1}. La clé d\textquotesingle application n\textquotesingle est donc jamais dans Jenkins ni dans le dépôt.
+\item
+  Étape « Deploy frontend » : \texttt{infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}frontend.\allowbreak{}sh} envoie l\textquotesingle archive sur S3, l\textquotesingle instance la télécharge par SSM, remplace le marqueur \texttt{\_\allowbreak{}\_\allowbreak{}OKOK\_\allowbreak{}APP\_\allowbreak{}KEY\_\allowbreak{}\_\allowbreak{}} par la clé de \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}front\_\allowbreak{}key.\allowbreak{}txt}, puis synchronise \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}frontend/\allowbreak{}site} (\texttt{rsync -{}\allowbreak{}-{}\allowbreak{}delete}). Le script contrôle ensuite que \texttt{GET /\allowbreak{}} répond 200.
+\item
+  Nginx lit ce dossier en lecture seule (\texttt{/\allowbreak{}usr/\allowbreak{}share/\allowbreak{}nginx/\allowbreak{}html/\allowbreak{}app}). Les fichiers à empreinte (\texttt{main-{}\allowbreak{}XXXXXXXX.\allowbreak{}js}) sont mis en cache un an, \texttt{index.\allowbreak{}html} n\textquotesingle est jamais mis en cache, et toute URL inconnue hors \texttt{/\allowbreak{}api} renvoie l\textquotesingle application (routage côté navigateur).
+\end{enumerate}
 
-Cette commande demande le plugin « Session Manager » de l'AWS CLI
-(installation décrite dans la documentation d'AWS). À défaut, utilisez
-SSH avec la clé \texttt{.pem}, ou \texttt{aws\ ssm\ send-command} pour
-une commande isolée (section 8.2).
+Points à retenir :
 
-\subsection{Journaux}\label{journaux}
-
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2286}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7714}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Besoin
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Commande (sur l'instance)
-\end{minipage} \\
-\midrule\noalign{}
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4549}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5451}}}
+\rowcolor{okvert}
+\okth{Sujet} & \okth{Règle} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-État des conteneurs &
-\texttt{cd\ /\allowbreak{}var/\allowbreak{}app/\allowbreak{}current\ \&\&\ sudo\ docker\ compose\ ps} \\
-Journal d'un service &
-\texttt{sudo\ docker\ logs\ -\/\allowbreak{}-tail\ 100\ current-\allowbreak{}\textless{}service\textgreater{}-1} \\
-Déploiement EB & \texttt{sudo\ tail\ -n\ 100\ /\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-engine.\allowbreak{}log} \\
-Hooks & \texttt{sudo\ tail\ -n\ 100\ /\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-hooks.\allowbreak{}log} \\
+Prérequis Jenkins & Node 22 (Angular 21 exige \texttt{\textasciicircum{}20.\allowbreak{}19.\allowbreak{}0}, \texttt{\textasciicircum{}22.\allowbreak{}12.\allowbreak{}0} ou plus ; une 20 plus ancienne échoue) installé sur l\textquotesingle EC2 Jenkins. Sur Amazon Linux 2023 : \texttt{sudo dnf search nodejs} puis \texttt{sudo dnf install -{}\allowbreak{}y nodejs22}, sinon le dépôt NodeSource (\texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}rpm.\allowbreak{}nodesource.\allowbreak{}com/\allowbreak{}setup\_\allowbreak{}22.\allowbreak{}x}). Vérifier avec \texttt{node -{}\allowbreak{}v} \\
+Le dossier survit aux déploiements & Il est hors de \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current}. Un déploiement complet ne l\textquotesingle efface pas \\
+Premier déploiement & Le dossier est vide tant que le frontend n\textquotesingle a pas été publié : \texttt{/\allowbreak{}} répond 404, l\textquotesingle API et \texttt{/\allowbreak{}healthz} fonctionnent \\
+Rotation de la clé d\textquotesingle application & Mettre à jour \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}front\_\allowbreak{}key.\allowbreak{}txt}, puis relancer un build avec \texttt{SERVICE=\allowbreak{}frontend} \\
+Navigateur et certificat & Certificat Let\textquotesingle s Encrypt reconnu (section 11.11). Sur une installation neuve sans nom de domaine, accepter une fois l\textquotesingle avertissement du certificat auto-signé \\
+Retour arrière & Relancer un build de l\textquotesingle ancien commit avec \texttt{SERVICE=\allowbreak{}frontend} (une seule version est conservée sur le serveur) \\
+Version publiée & \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}frontend/\allowbreak{}VERSION} contient le commit \\
+Contrôle des demandes de fusion & Le travail « Build frontend (Angular) » de la CI GitHub reconstruit l\textquotesingle application à chaque push \\
+Droits IAM de Jenkins & Déjà couverts par le rôle \texttt{jenkins-{}\allowbreak{}ec2-{}\allowbreak{}deploy-{}\allowbreak{}role} : accès S3, Elastic Beanstalk et \texttt{ssm:\allowbreak{}SendCommand}. Aucun ajout nécessaire \\
+Fusion \texttt{develop} vers \texttt{master} sans changement de \texttt{frontend/\allowbreak{}} & Le plan est \texttt{full} sans \texttt{frontend} : le frontend n\textquotesingle est pas republié. Pour le republier : build Jenkins avec \texttt{SERVICE=\allowbreak{}frontend} \\
 \end{longtable}
 
-\subsection{Redémarrer un service}\label{reduxe9marrer-un-service}
 
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
+\depsection{Exploitation}\label{exploitation}
+
+\depsubsection{Se connecter à l\textquotesingle instance sans SSH}\label{se-connecter-uxe0-linstance-sans-ssh}
+
+\begin{okcode}
+aws ssm start-session --target <ID_INSTANCE_APP> --region eu-north-1
+\end{okcode}
+
+Cette commande demande le plugin « Session Manager » de l\textquotesingle AWS CLI (installation décrite dans la documentation d\textquotesingle AWS). À défaut, utilisez SSH avec la clé \texttt{.\allowbreak{}pem}, ou \texttt{aws ssm send-{}\allowbreak{}command} pour une commande isolée (section 8.2).
+
+\depsubsection{Journaux}\label{journaux}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3451}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.6549}}}
+\rowcolor{okvert}
+\okth{Besoin} & \okth{Commande (sur l\textquotesingle instance)} \\
+\endhead
+\endlastfoot
+État des conteneurs & \texttt{cd /\allowbreak{}var/\allowbreak{}app/\allowbreak{}current \&\& sudo docker compose ps} \\
+Journal d\textquotesingle un service & \texttt{sudo docker logs -{}\allowbreak{}-{}\allowbreak{}tail 100 current-{}\allowbreak{}<service>-{}\allowbreak{}1} \\
+Déploiement EB & \texttt{sudo tail -{}\allowbreak{}n 100 /\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-{}\allowbreak{}engine.\allowbreak{}log} \\
+Hooks & \texttt{sudo tail -{}\allowbreak{}n 100 /\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-{}\allowbreak{}hooks.\allowbreak{}log} \\
+\end{longtable}
+
+\textbf{Où vivent les journaux.} Les journaux des conteneurs restent sur l\textquotesingle instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l\textquotesingle instance : il n\textquotesingle est pas fixé dans les fichiers du dépôt, à contrôler avec \texttt{sudo docker inspect -{}\allowbreak{}f '\{\{.\allowbreak{}Host\allowbreak{}Config.\allowbreak{}Log\allowbreak{}Config\}\}' <conteneur>}. Il n\textquotesingle y a ni centralisation ni interface de visualisation : on les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l\textquotesingle instance est remplacée.
+
+\textbf{Aucune donnée personnelle dans le journal d\textquotesingle accès Nginx.} Le format \texttt{sans\_\allowbreak{}donnees\_\allowbreak{}personnelles} écrit l\textquotesingle adresse IP, l\textquotesingle heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l\textquotesingle agent utilisateur et l\textquotesingle identifiant de corrélation. Les rejets de limitation de débit sont au niveau \texttt{info}, qui n\textquotesingle est pas écrit dans le journal d\textquotesingle erreurs.
+
+\depsubsection{Redémarrer un service}\label{reduxe9marrer-un-service}
+
+\begin{okcode}
 cd /var/app/current && sudo docker compose restart <service>
-\end{Verbatim}
+\end{okcode}
 
-\subsection{Retour arrière}\label{retour-arriuxe8re}
-
-\begin{itemize}
-\item
-  Déploiement complet : redéployer une ancienne version, qui reste
-  enregistrée dans EB :
-
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
-aws elasticbeanstalk describe-application-versions --application-name okoktinent --region eu-north-1 \
-  --query 'ApplicationVersions[].[VersionLabel,DateCreated]' --output text
-aws elasticbeanstalk update-environment --environment-name okoktinent-prod \
-  --version-label <ANCIENNE_VERSION> --region eu-north-1
-\end{Verbatim}
-\item
-  Déploiement ciblé : le plus propre est d'annuler le commit fautif
-  (\texttt{git\ revert\ \allowbreak{}\textless{}commit\textgreater{}}), de pousser,
-  et de laisser Jenkins redéployer. En urgence, depuis une machine ayant
-  les droits SSM :
-  \texttt{SHA=\allowbreak{}\textless{}ancien\_\allowbreak{}commit\textgreater{}\ ./\allowbreak{}okoktinent/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}service.\allowbreak{}sh\ \allowbreak{}\textless{}service\textgreater{}}.
-\end{itemize}
-
-Attention : les migrations de base de données ne sont pas annulées par
-un retour arrière du code. Une migration qui supprime une colonne exige
-une correction de la base à part.
-
-\subsection{Sauvegarde de la base}\label{sauvegarde-de-la-base}
-
-Aucune sauvegarde automatique n'est en place à la date de rédaction :
-c'est le principal risque d'exploitation restant. Pour une copie
-manuelle, sur l'instance :
-
-\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=single,framerule=0.2pt,rulecolor=\color{gray}]
-cd /var/app/current
-sudo docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > /tmp/okoktinent-$(date +%F).sql.gz
-aws s3 cp /tmp/okoktinent-$(date +%F).sql.gz s3://<BUCKET_SAUVEGARDES>/
-\end{Verbatim}
-
-Cette procédure n'a pas été exécutée sur l'environnement de production
-au moment de la rédaction : testez-la, y compris une restauration sur
-une machine vierge, avant de vous y fier. Le rôle d'instance doit avoir
-le droit d'écrire dans le bucket choisi.
-
-\subsection{Changer un secret}\label{changer-un-secret}
+\depsubsection{Retour arrière}\label{retour-arriuxe8re}
 
 \begin{itemize}
 \tightlist
 \item
-  Mot de passe d'un service
-  (\texttt{SVC\_\allowbreak{}\allowbreak{}\textless{}SERVICE\textgreater{}\_\allowbreak{}DB\_\allowbreak{}PASS}), mots de
-  passe Redis, clés secrètes Django : définir la nouvelle valeur comme
-  propriété d'environnement dans EB
-  (\texttt{aws\ elasticbeanstalk\ update-environment\ -\/\allowbreak{}-option-settings\ Namespace=\allowbreak{}aws:elasticbeanstalk:application:environment,\allowbreak{}OptionName=\allowbreak{}\textless{}NOM\textgreater{},\allowbreak{}Value=\allowbreak{}\textless{}VALEUR\textgreater{}}),
-  car le \texttt{predeploy} applique ces propriétés par-dessus le
-  \texttt{.env}. Le \texttt{postdeploy} réaligne alors les rôles de base
-  \texttt{svc\_\allowbreak{}*}. Après un changement de configuration, lancez un
-  déploiement complet : un simple changement de configuration d'EB peut
-  laisser le dossier de travail de l'instance incohérent.
+  Déploiement complet : redéployer une ancienne version, qui reste enregistrée dans EB :
+
+  \begin{okcode}
+  aws elasticbeanstalk describe-application-versions --application-name okoktinent --region eu-north-1 \
+    --query 'ApplicationVersions[].[VersionLabel,DateCreated]' --output text
+  aws elasticbeanstalk update-environment --environment-name okoktinent-prod \
+    --version-label <ANCIENNE_VERSION> --region eu-north-1
+  \end{okcode}
 \item
-  \texttt{POSTGRES\_\allowbreak{}PASSWORD} (compte administrateur de la base) : ne
-  pas le changer sans exécuter d'abord
-  \texttt{ALTER\ ROLE\ postgres\ WITH\ PASSWORD\ \textquotesingle{}\allowbreak{}\textless{}NOUVEAU\textgreater{}\textquotesingle{}}
-  dans la base. Le \texttt{postdeploy} ne le réaligne pas.
-\item
-  Clé d'application d'un client : la faire pivoter par l'API
-  (\texttt{POST\ /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}app-keys/\allowbreak{}\{id\}/\allowbreak{}rotate}) plutôt que par
-  le \texttt{.env}.
-\item
-  Mot de passe administrateur : par l'API
-  (\texttt{POST\ /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}auth/\allowbreak{}change-password}).
-\item
-  Une clé AWS, un jeton GitHub ou un mot de passe qui a été diffusé en
-  clair : désactivez-le chez le fournisseur sans attendre, puis créez-en
-  un nouveau.
+  Déploiement ciblé : le plus propre est d\textquotesingle annuler le commit fautif (\texttt{git revert <commit>}), de pousser, et de laisser Jenkins redéployer. En urgence, depuis une machine ayant les droits SSM : \texttt{SHA=\allowbreak{}<ancien\_\allowbreak{}commit> .\allowbreak{}/\allowbreak{}okoktinent/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}service.\allowbreak{}sh <service>}.
 \end{itemize}
 
-\subsection{Coût}\label{couxfbt}
+Attention : les migrations de base de données ne sont pas annulées par un retour arrière du code. Une migration qui supprime une colonne exige une correction de la base à part.
 
-Deux instances EC2 en marche (application et Jenkins) plus du stockage :
-arrêter Jenkins entre deux livraisons réduit la facture mais suspend la
-livraison automatique. Surveillez la facture dans AWS Billing et créez
-une alerte budgétaire.
+\depsubsection{Sauvegarde de la base}\label{sauvegarde-de-la-base}
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+\textbf{Ce qui est fait.} Chaque jour vers 01 h 30 UTC, \texttt{infra/\allowbreak{}backup/\allowbreak{}backup\_\allowbreak{}db.\allowbreak{}sh} exporte toutes les bases et les rôles (\texttt{pg\_\allowbreak{}dumpall}), compresse, vérifie que l\textquotesingle export est complet, puis l\textquotesingle envoie chiffré (SSE-S3, AES256) sous \texttt{s3:\allowbreak{}/\allowbreak{}/\allowbreak{}<bucket>/\allowbreak{}backups/\allowbreak{}}. Le bucket est celui de la variable \texttt{MEDIA\_\allowbreak{}S3\_\allowbreak{}BUCKET} (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous \texttt{/\allowbreak{}var/\allowbreak{}tmp}) est supprimé dans tous les cas.
 
-\section{Incidents rencontrés et
-remèdes}\label{incidents-rencontruxe9s-et-remuxe8des}
+\textbf{Installation.} Le hook \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}02\_\allowbreak{}install\_\allowbreak{}backup.\allowbreak{}sh} installe le timer systemd \texttt{okok-{}\allowbreak{}backup.\allowbreak{}timer} à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
 
-Ces incidents sont réellement arrivés pendant le déploiement initial.
-Ils servent de guide de diagnostic.
+\textbf{Vérifier et lancer à la main} (sur l\textquotesingle instance, par Session Manager) :
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2800}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3200}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Symptôme
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Cause
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Remède
-\end{minipage} \\
-\midrule\noalign{}
+\begin{okcode}
+systemctl list-timers okok-backup.timer
+sudo systemctl start okok-backup.service        # sauvegarde immédiate
+sudo journalctl -u okok-backup.service -n 50    # résultat ; un échec commence par "ECHEC"
+systemctl is-failed okok-backup.service         # "failed" si la dernière sauvegarde a échoué
+\end{okcode}
+
+La sauvegarde est chiffrée au repos dans S3 (\texttt{-{}\allowbreak{}-{}\allowbreak{}sse AES256}). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Aucune alerte automatique n\textquotesingle est encore en production (section 11.14) : contrôlez ces commandes, ou la date du dernier objet sous \texttt{backups/\allowbreak{}}, au moins une fois par semaine.
+
+\textbf{Tester la restauration} (à faire après la mise en service, puis chaque mois) :
+
+\begin{okcode}
+cd /var/app/current && sudo ./infra/backup/restore_test.sh
+\end{okcode}
+
+Le script télécharge la dernière sauvegarde, la restaure dans un conteneur PostgreSQL jetable sans réseau, compte les tables, puis supprime le conteneur. La base réelle n\textquotesingle est pas touchée.
+
+\textbf{Conservation.} 30 jours (variable \texttt{BACKUP\_\allowbreak{}RETENTION\_\allowbreak{}DAYS} pour changer). Seuls les objets \texttt{backups/\allowbreak{}okoktinent-{}\allowbreak{}*.\allowbreak{}sql.\allowbreak{}gz} sont supprimés. Le bucket étant versionné, une suppression garde l\textquotesingle ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie \textbf{limitée au préfixe \texttt{backups/\allowbreak{}}} qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe \texttt{media/\allowbreak{}}.
+
+\textbf{Droits.} Le rôle d\textquotesingle instance doit avoir \texttt{s3:\allowbreak{}ListBucket}, \texttt{s3:\allowbreak{}PutObject}, \texttt{s3:\allowbreak{}GetObject} et \texttt{s3:\allowbreak{}DeleteObject} sur ce bucket. C\textquotesingle est le cas avec la politique actuelle \texttt{PowerUserAccess}. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
+
+\textbf{Restaurer en production} (perte de la base ; les applications sont arrêtées pendant l\textquotesingle opération) :
+
+\begin{okcode}
+cd /var/app/current
+aws s3 ls s3://<BUCKET>/backups/                # choisir la sauvegarde
+( umask 077; aws s3 cp s3://<BUCKET>/backups/<FICHIER>.sql.gz /var/tmp/restore.sql.gz )
+sudo docker compose stop                        # arrête tout
+sudo docker compose up -d postgres              # la base seule
+# Supprime la base actuelle : vérifiez le fichier téléchargé avant (gzip -t /var/tmp/restore.sql.gz).
+sudo docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+gzip -dc /var/tmp/restore.sql.gz | sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres'
+rm -f /var/tmp/restore.sql.gz
+\end{okcode}
+
+Les erreurs \texttt{role ".\allowbreak{}.\allowbreak{}.\allowbreak{}" already exists} sont attendues. Relancez ensuite un déploiement complet, qui réaligne les mots de passe des rôles et redémarre les services.
+
+\textbf{Ce que la sauvegarde ne contient pas.} Le \texttt{.\allowbreak{}env} (dont \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}) et les clés JWT de \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}}. Sans le même \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, les clés d\textquotesingle application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l\textquotesingle instance.
+
+\depsubsection{Changer un secret}\label{changer-un-secret}
+
+\begin{itemize}
+\tightlist
+\item
+  Mot de passe d\textquotesingle un service (\texttt{SVC\_\allowbreak{}<SERVICE>\_\allowbreak{}DB\_\allowbreak{}PASS}), mots de passe Redis, clés secrètes Django : définir la nouvelle valeur comme propriété d\textquotesingle environnement dans EB (\texttt{aws elasticbeanstalk update-{}\allowbreak{}environment -{}\allowbreak{}-{}\allowbreak{}option-{}\allowbreak{}settings Namespace=\allowbreak{}aws:\allowbreak{}elasticbeanstalk:\allowbreak{}application:\allowbreak{}environment,\allowbreak{}Option\allowbreak{}Name=\allowbreak{}<NOM>,\allowbreak{}Value=\allowbreak{}<VALEUR>}), car le \texttt{predeploy} applique ces propriétés par-dessus le \texttt{.\allowbreak{}env}. Le \texttt{postdeploy} réaligne alors les rôles de base \texttt{svc\_\allowbreak{}*}. Après un changement de configuration, lancez un déploiement complet : un simple changement de configuration d\textquotesingle EB peut laisser le dossier de travail de l\textquotesingle instance incohérent.
+\item
+  \texttt{POSTGRES\_\allowbreak{}PASSWORD} (compte administrateur de la base) : ne pas le changer sans exécuter d\textquotesingle abord \texttt{ALTER ROLE postgres WITH PASSWORD '<NOUVEAU>'} dans la base. Le \texttt{postdeploy} ne le réaligne pas.
+\item
+  Clé d\textquotesingle application d\textquotesingle un client : la faire pivoter par l\textquotesingle API (\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}app-{}\allowbreak{}keys/\allowbreak{}\{id\}/\allowbreak{}rotate}) plutôt que par le \texttt{.\allowbreak{}env}.
+\item
+  Mot de passe administrateur : par l\textquotesingle API (\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}auth/\allowbreak{}change-{}\allowbreak{}password}).
+\item
+  Une clé AWS, un jeton GitHub ou un mot de passe qui a été diffusé en clair : désactivez-le chez le fournisseur sans attendre, puis créez-en un nouveau.
+\end{itemize}
+
+\depsubsection{Coût}\label{couxfbt}
+
+Deux instances EC2 en marche (application et Jenkins) plus du stockage : arrêter Jenkins entre deux livraisons réduit la facture mais suspend la livraison automatique. Surveillez la facture dans AWS Billing et créez une alerte budgétaire.
+
+\depsubsection{Modifier les variables d\textquotesingle environnement dans la console EB}\label{modifier-les-variables-denvironnement-dans-la-console-eb}
+
+Elastic Beanstalk génère le \texttt{.\allowbreak{}env} à partir des variables de la console puis redémarre les conteneurs. Ce que fait le projet pour que les secrets générés (mots de passe PostgreSQL, \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, clé d\textquotesingle amorçage, clés JWT) survivent :
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Une copie durable vit dans \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}} : \texttt{env}, \texttt{jwt\_\allowbreak{}private.\allowbreak{}pem}, \texttt{jwt\_\allowbreak{}public.\allowbreak{}pem}, \texttt{console\_\allowbreak{}keys} (noms des variables de la console), plus \texttt{front\_\allowbreak{}key.\allowbreak{}txt} et \texttt{ia\_\allowbreak{}key.\allowbreak{}txt} (clés d\textquotesingle application). Le dossier est en mode 700, les fichiers en 600.
+\item
+  \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}predeploy/\allowbreak{}} (déploiement d\textquotesingle application) et \texttt{.\allowbreak{}platform/\allowbreak{}confighooks/\allowbreak{}predeploy/\allowbreak{}} (changement de configuration) reconstruisent le \texttt{.\allowbreak{}env} depuis cette copie, puis appliquent les variables de la console, qui gardent la priorité. Le hook de configuration restaure aussi les clés JWT.
+\item
+  \texttt{.\allowbreak{}platform/\allowbreak{}confighooks/\allowbreak{}postdeploy/\allowbreak{}} réaligne les mots de passe des rôles PostgreSQL.
+\end{enumerate}
+
+Règles : saisir toutes les variables, appliquer une seule fois, attendre \texttt{Ready}. Ne pas modifier \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER} ni \texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY} (cela invaliderait toutes les clés d\textquotesingle application). Test fait en production le 21/12/2026 : ajout puis retrait d\textquotesingle une variable, secrets et clés conservés.
+
+\depsubsection{Comptes de test}\label{comptes-de-test}
+
+Les commandes se lancent à la main par Session Manager (\texttt{sudo -{}\allowbreak{}i}, puis \texttt{cd /\allowbreak{}var/\allowbreak{}app/\allowbreak{}current} dans le nouveau shell) :
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5000}}}
+\rowcolor{okvert}
+\okth{Besoin} & \okth{Commande} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-Les conteneurs Celery ne démarrent pas, erreur
-\texttt{kombu}/\texttt{redis} à l'import & Versions incompatibles de
-\texttt{redis} et \texttt{kombu} & Versions bornées dans les
-\texttt{requirements.\allowbreak{}txt} : \texttt{redis\textgreater{}=5,\allowbreak{}\textless{}6},
-\texttt{kombu\textgreater{}=5.4,\allowbreak{}\textless{}5.6} \\
-\texttt{password\ authentication\ failed\ for\ user\ "svc\_\allowbreak{}..."} après
-un redéploiement & Le disque de la base survit, mais le \texttt{.env} a
-de nouveaux mots de passe & Le \texttt{postdeploy} fait
-\texttt{ALTER\ ROLE} à chaque déploiement. Si l'erreur persiste,
-relancer un déploiement complet \\
-Erreur 400 « Invalid HTTP\_HOST header » & Le service reçoit un nom
-d'hôte non listé dans \texttt{DJANGO\_\allowbreak{}ALLOWED\_\allowbreak{}HOSTS} & Nginx transmet
-\texttt{Host:\ nginx} (valeur déjà dans la liste). Ne pas mettre
-\texttt{*} : Django le refuse en production \\
-Le conteneur d'un service plante au démarrage sur un import circulaire &
-Gestionnaire d'exceptions importé trop tôt & Import déplacé dans la
-fonction (corrigé dans le code) \\
-Swagger (\texttt{/\allowbreak{}docs/\allowbreak{}}) répond 500 ou schémas vides & Les réglages de
-la documentation n'étaient pas rechargés (cache interne de Django REST
-Framework) & La fonction \texttt{reload\_\allowbreak{}drf\_\allowbreak{}settings} est appelée à la
-fin de chaque \texttt{settings.\allowbreak{}py} \\
-\texttt{/\allowbreak{}docs/\allowbreak{}} répond 500 & Directive \texttt{alias} Nginx mal formée &
-Remplacée par \texttt{root} et \texttt{rewrite\ ...\ break} dans
-\texttt{routes.\allowbreak{}conf.\allowbreak{}template} \\
-Un service est \texttt{unhealthy} juste après un déploiement ; la vue
-plante à l'import & Erreur de syntaxe Python (étoile en trop devant un
-appel) dans \texttt{auth/\allowbreak{}views.\allowbreak{}py} & Corrigé. Réflexe : reproduire en
-local et lire
-\texttt{docker\ logs\ current-\allowbreak{}\textless{}service\textgreater{}-1} \\
-Après un changement de configuration EB, l'application ne répond plus &
-Le dossier de travail \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}staging} est incohérent & Lancer
-un déploiement complet (\texttt{SERVICE=full}) \\
-Build Jenkins en échec : « Unable to find okoktinent/Jenkinsfile » & «
-Lightweight checkout » activé & Le décocher (section 9.4) \\
-Le build ne déploie rien alors qu'un service a changé & Pas de build
-réussi précédent, comparaison avec \texttt{HEAD\textasciitilde{}1} &
-Relancer avec \texttt{SERVICE=\allowbreak{}\textless{}nom\textgreater{}} ou
-\texttt{full} \\
-Un déploiement complet recrée tous les conteneurs alors qu'un seul
-service a changé & Le plan était \texttt{full} (fichier hors
-\texttt{services/\allowbreak{}} modifié) & Normal. Pour éviter cela, ne modifier
-qu'un dossier \texttt{services/\allowbreak{}\allowbreak{}\textless{}nom\textgreater{}/\allowbreak{}} par
-commit \\
-\texttt{curl} vers l'application bloqué ou intercepté depuis votre poste
-& Portail captif ou filtrage du réseau local & Tester par SSM (section
-8.2) ou changer de réseau \\
-Le webhook GitHub reste en attente & Port 8080 de Jenkins fermé aux
-adresses de GitHub & Section 4.2 \\
+3 comptes fixes (CLIENT \texttt{+237699000001}, FOURNISSEUR \texttt{+237699000002}, LIVREUR \texttt{+237699000003}) & \texttt{docker compose exec -{}\allowbreak{}T -{}\allowbreak{}e SEED\_\allowbreak{}TEST\_\allowbreak{}PASSWORD=\allowbreak{}'<mot de passe>' auth python manage.\allowbreak{}py seed\_\allowbreak{}test\_\allowbreak{}accounts} ; \texttt{-{}\allowbreak{}-{}\allowbreak{}reset-{}\allowbreak{}passwords} pour réinitialiser \\
+N comptes aléatoires (plage \texttt{+2376991XXXXXX}, 1 à 50) & \texttt{docker compose exec -{}\allowbreak{}T -{}\allowbreak{}e SEED\_\allowbreak{}TEST\_\allowbreak{}PASSWORD=\allowbreak{}'<mot de passe>' auth python manage.\allowbreak{}py seed\_\allowbreak{}random\_\allowbreak{}test\_\allowbreak{}accounts -{}\allowbreak{}-{}\allowbreak{}count 10} ; \texttt{-{}\allowbreak{}-{}\allowbreak{}role CLIENT} (répétable) pour limiter les rôles \\
+Supprimer les comptes aléatoires & \texttt{.\allowbreak{}.\allowbreak{}.\allowbreak{} seed\_\allowbreak{}random\_\allowbreak{}test\_\allowbreak{}accounts -{}\allowbreak{}-{}\allowbreak{}purge} (les 3 comptes fixes ne sont pas touchés) \\
 \end{longtable}
 
-\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+Sans \texttt{SEED\_\allowbreak{}TEST\_\allowbreak{}PASSWORD}, un mot de passe aléatoire est généré par compte et affiché une seule fois. Il n\textquotesingle y a pas de compte administrateur de test : l\textquotesingle administrateur est créé par \texttt{seed\_\allowbreak{}admin}. Un compte créé par ces scripts n\textquotesingle a pas d\textquotesingle adresse e-mail et ne reçoit donc pas d\textquotesingle OTP par mail.
 
-\section{Annexes}\label{annexes}
+\depsubsection{Copie des images sur S3}\label{copie-des-images-sur-s3}
 
-\subsection{Variables d'environnement (noms
-seulement)}\label{variables-denvironnement-noms-seulement}
+Les images restent servies par Nginx depuis les volumes. Si la variable \texttt{MEDIA\_\allowbreak{}S3\_\allowbreak{}BUCKET} est définie dans la console EB (valeur : le bucket des livrables, \texttt{okoktinent-{}\allowbreak{}eb-{}\allowbreak{}artifacts-{}\allowbreak{}<ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS>}), chaque image envoyée est aussi copiée sous \texttt{media/\allowbreak{}produits/\allowbreak{}} ou \texttt{media/\allowbreak{}profils/\allowbreak{}}. Le bucket reste privé. Quand un fichier manque dans le volume (instance remplacée), le service le récupère dans S3 à la première demande.
 
-Définies par défaut dans
-\texttt{.ebextensions/\allowbreak{}02\_\allowbreak{}beanstalk\_\allowbreak{}settings.\allowbreak{}config} et complétées par
-le \texttt{predeploy} :
+Copier une fois les images déjà présentes, après avoir défini la variable :
 
-\texttt{DJANGO\_\allowbreak{}ENV}, \texttt{DJANGO\_\allowbreak{}DEBUG},
-\texttt{DJANGO\_\allowbreak{}ALLOWED\_\allowbreak{}HOSTS}, \texttt{NGINX\_\allowbreak{}HOST\_\allowbreak{}PORT},
-\texttt{NGINX\_\allowbreak{}HTTPS\_\allowbreak{}PORT}, \texttt{HTTPS\_\allowbreak{}ENABLED},
-\texttt{TLS\_\allowbreak{}MODE}, \texttt{CORS\_\allowbreak{}ALLOW\_\allowbreak{}ORIGIN},
-\texttt{APP\_\allowbreak{}KEY\_\allowbreak{}REQUIRED\_\allowbreak{}ON\_\allowbreak{}LOGIN}, \texttt{PAYMENT\_\allowbreak{}MODE},
-\texttt{SMS\_\allowbreak{}PROVIDER}, \texttt{SMS\_\allowbreak{}SENDER\_\allowbreak{}ID}, \texttt{POSTGRES\_\allowbreak{}DB},
-\texttt{POSTGRES\_\allowbreak{}USER}, \texttt{POSTGRES\_\allowbreak{}HOST},
-\texttt{POSTGRES\_\allowbreak{}PORT}, \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}TELEPHONE},
-\texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}NOM}.
+\begin{okcode}
+docker compose exec -T boutique python manage.py shell -c "from okok_common import media; print(media.backup_all(url_prefix='/media/produits'))"
+docker compose exec -T auth python manage.py shell -c "from okok_common import media; print(media.backup_all(url_prefix='/media/profils'))"
+\end{okcode}
 
-Générées au premier déploiement (secrets) : \texttt{POSTGRES\_\allowbreak{}PASSWORD},
-\texttt{SVC\_\allowbreak{}AUTH\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{SVC\_\allowbreak{}BOUTIQUE\_\allowbreak{}DB\_\allowbreak{}PASS},
-\texttt{SVC\_\allowbreak{}PAIEMENT\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{SVC\_\allowbreak{}LIVRAISON\_\allowbreak{}DB\_\allowbreak{}PASS},
-\texttt{SVC\_\allowbreak{}NOTIFICATION\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{IA\_\allowbreak{}READONLY\_\allowbreak{}DB\_\allowbreak{}PASS},
-\texttt{REDIS\_\allowbreak{}BROKER\_\allowbreak{}PASSWORD}, \texttt{REDIS\_\allowbreak{}CACHE\_\allowbreak{}PASSWORD},
-\texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}AUTH},
-\texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}BOUTIQUE},
-\texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}PAIEMENT},
-\texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}LIVRAISON},
-\texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}NOTIFICATION},
-\texttt{INTERNAL\_\allowbreak{}SERVICE\_\allowbreak{}TOKEN}, \texttt{MOMO\_\allowbreak{}WEBHOOK\_\allowbreak{}SECRET},
-\texttt{OM\_\allowbreak{}WEBHOOK\_\allowbreak{}SECRET}, \texttt{SANDBOX\_\allowbreak{}WEBHOOK\_\allowbreak{}SECRET},
-\texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, \texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY},
-\texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}PASSWORD}.
+Le résultat est \texttt{(réussies,\allowbreak{} échouées)}. Un échec de copie ne bloque pas l\textquotesingle envoi d\textquotesingle une photo : il est écrit dans le journal du service, et ces deux commandes rattrapent les images manquantes. Ne pas ajouter de règle d\textquotesingle expiration qui toucherait le préfixe \texttt{media/\allowbreak{}}.
 
-Valeurs de production à connaître : \texttt{SMS\_\allowbreak{}PROVIDER=CONSOLE} (les
-SMS ne sont pas réellement envoyés, ils sont écrits dans les journaux),
-\texttt{PAYMENT\_\allowbreak{}MODE=SANDBOX} (aucun vrai paiement),
-\texttt{CORS\_\allowbreak{}ALLOW\_\allowbreak{}ORIGIN=*} (à restreindre à l'origine du frontend
-dès qu'elle est connue). Ces trois points sont à traiter avant une mise
-en service réelle.
+\depsubsection{Nom de domaine et certificat Let\textquotesingle s Encrypt}\label{nom-de-domaine-et-certificat-lets-encrypt}
 
-\subsection{Commandes de référence}\label{commandes-de-ruxe9fuxe9rence}
+Avec \texttt{TLS\_\allowbreak{}MODE=\allowbreak{}certbot}, le script \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}tls/\allowbreak{}certbot\_\allowbreak{}tls.\allowbreak{}sh} obtient un certificat reconnu par les navigateurs (défi HTTP-01 sur le port 80) et un minuteur systemd (\texttt{okok-{}\allowbreak{}certbot.\allowbreak{}timer}, deux fois par jour) le renouvelle puis recharge Nginx. Certificats et fichiers du défi sont dans \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}certbot/\allowbreak{}} (hors du dossier de l\textquotesingle application, ils survivent aux déploiements). Aucun service AWS supplémentaire n\textquotesingle est utilisé. Sans certificat (premier essai en échec), le site reste en ligne avec le certificat auto-signé et le déploiement réussit.
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.4444}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5556}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Action
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Commande
-\end{minipage} \\
-\midrule\noalign{}
+Étapes du propriétaire :
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Sur \url{https://www.duckdns.org}, créer un sous-domaine et y saisir l\textquotesingle adresse IP élastique de l\textquotesingle instance. Vérifier depuis son poste : \texttt{nslookup <nom>.\allowbreak{}duckdns.\allowbreak{}org} doit renvoyer cette adresse.
+\item
+  Vérifier que le groupe de sécurité de l\textquotesingle instance autorise les ports 80 et 443 depuis \texttt{0.\allowbreak{}0.\allowbreak{}0.\allowbreak{}0/\allowbreak{}0}. Le port 80 doit rester ouvert en permanence, pour les renouvellements.
+\item
+  Fusionner la modification et laisser Jenkins faire un déploiement complet (plan \texttt{full}).
+\item
+  Essai : dans la console EB (Configuration, puis propriétés d\textquotesingle environnement), saisir :
+\end{enumerate}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2830}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.7170}}}
+\rowcolor{okvert}
+\okth{Variable} & \okth{Valeur} \\
 \endhead
-\bottomrule\noalign{}
 \endlastfoot
-Tester en local & \texttt{cd\ okoktinent\ \&\&\ make\ test-all} \\
-Contrôler le contrat d'API & \texttt{make\ openapi-check} \\
-Fabriquer le paquet & \texttt{./\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}package\_\allowbreak{}eb.\allowbreak{}sh} \\
-Déployer un service &
-\texttt{SHA=\allowbreak{}\textless{}commit\textgreater{}\ ./\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}service.\allowbreak{}sh\ \allowbreak{}\textless{}service\textgreater{}} \\
-Prévoir le plan d'un push &
-\texttt{./\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}classify\_\allowbreak{}changes.\allowbreak{}sh\ \allowbreak{}\textless{}commit\_\allowbreak{}base\textgreater{}\ \allowbreak{}\textless{}commit\_\allowbreak{}cible\textgreater{}} \\
-État de l'environnement &
-\texttt{aws\ elasticbeanstalk\ describe-environments\ -\/\allowbreak{}-environment-names\ okoktinent-prod} \\
+\texttt{TLS\_\allowbreak{}MODE} & \texttt{certbot} \\
+\texttt{TLS\_\allowbreak{}DOMAIN} & \texttt{<nom>.\allowbreak{}duckdns.\allowbreak{}org} (sans \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}} ni \texttt{/\allowbreak{}}) \\
+\texttt{TLS\_\allowbreak{}EMAIL} & adresse de contact (facultative) \\
+\texttt{TLS\_\allowbreak{}STAGING} & \texttt{true} \\
 \end{longtable}
 
-\subsection{Si le dépôt devient
-privé}\label{si-le-duxe9puxf4t-devient-privuxe9}
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\setcounter{enumi}{4}
+\tightlist
+\item
+  Après la mise à jour, ouvrir \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}<nom>.\allowbreak{}duckdns.\allowbreak{}org/\allowbreak{}}. Le navigateur affiche encore un avertissement, mais l\textquotesingle émetteur du certificat doit être un émetteur de test Let\textquotesingle s Encrypt (mention « STAGING »). En cas d\textquotesingle échec, consulter \texttt{/\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-{}\allowbreak{}hooks.\allowbreak{}log} et \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}certbot/\allowbreak{}log/\allowbreak{}letsencrypt.\allowbreak{}log} (Session Manager, section 11.1).
+\item
+  Passage au certificat réel : mettre \texttt{TLS\_\allowbreak{}STAGING} à \texttt{false} et, dans la même mise à jour, \texttt{CORS\_\allowbreak{}ALLOW\_\allowbreak{}ORIGIN} à \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}<nom>.\allowbreak{}duckdns.\allowbreak{}org} (ajouter les autres origines encore utilisées, séparées par des virgules). Vérifier que le navigateur n\textquotesingle affiche plus d\textquotesingle avertissement.
+\end{enumerate}
 
-\texttt{deploy\_\allowbreak{}service.\allowbreak{}sh} télécharge l'archive de
-\texttt{codeload.\allowbreak{}github.\allowbreak{}com} sans identifiant. Pour un dépôt privé, il
-faudrait fournir à l'instance un jeton en lecture seule (stocké dans AWS
-Secrets Manager ou le magasin de paramètres SSM, jamais en clair dans le
-script), et Jenkins aurait besoin d'identifiants pour cloner. Cette
-modification n'est pas faite.
+Faire l\textquotesingle essai avec \texttt{TLS\_\allowbreak{}STAGING=\allowbreak{}true} d\textquotesingle abord : Let\textquotesingle s Encrypt limite le nombre d\textquotesingle essais et de certificats en production.
 
-\subsection{Table de correspondance (hors
-dépôt)}\label{table-de-correspondance-hors-duxe9puxf4t}
+Relancer l\textquotesingle obtention sans attendre le minuteur : \texttt{sudo systemctl start okok-{}\allowbreak{}certbot.\allowbreak{}service}, puis \texttt{journalctl -{}\allowbreak{}u okok-{}\allowbreak{}certbot.\allowbreak{}service}. Vérifier le minuteur : \texttt{systemctl list-{}\allowbreak{}timers okok-{}\allowbreak{}certbot.\allowbreak{}timer}.
 
-Les valeurs suivantes ne figurent pas dans ce document ; le propriétaire
-du projet les conserve dans un fichier non versionné :
+\texttt{DJANGO\_\allowbreak{}ALLOWED\_\allowbreak{}HOSTS} n\textquotesingle a pas à changer : Nginx transmet \texttt{Host:\allowbreak{} nginx} aux services. L\textquotesingle accès par adresse IP reste possible (\texttt{http:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}APP>/\allowbreak{}healthz} répond toujours 200), mais en HTTPS le navigateur signalera que le certificat ne correspond pas à l\textquotesingle adresse. Retour arrière : \texttt{TLS\_\allowbreak{}MODE=\allowbreak{}selfsigned}.
 
-\texttt{\allowbreak{}\textless{}ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS\textgreater{}},
-\texttt{\allowbreak{}\textless{}BUCKET\_\allowbreak{}ARTEFACTS\textgreater{}},
-\texttt{\allowbreak{}\textless{}IP\_\allowbreak{}APP\textgreater{}},
-\texttt{\allowbreak{}\textless{}ID\_\allowbreak{}INSTANCE\_\allowbreak{}APP\textgreater{}},
-\texttt{\allowbreak{}\textless{}IP\_\allowbreak{}JENKINS\textgreater{}},
-\texttt{\allowbreak{}\textless{}ID\_\allowbreak{}INSTANCE\_\allowbreak{}JENKINS\textgreater{}},
-\texttt{\allowbreak{}\textless{}SG\_\allowbreak{}JENKINS\textgreater{}},
-\texttt{\allowbreak{}\textless{}NOM\_\allowbreak{}CLE\_\allowbreak{}EC2\textgreater{}} et le chemin du fichier
-\texttt{.pem},
-\texttt{\allowbreak{}\textless{}ORGANISATION\_\allowbreak{}GITHUB\textgreater{}/\allowbreak{}\allowbreak{}\textless{}DEPOT\textgreater{}},
-ainsi que tous les identifiants et clés (administrateur de
-l'application, clé de départ, comptes Jenkins).
+\depsubsection{Sécurité applicative en place}\label{suxe9curituxe9-applicative-en-place}
 
-Le fichier du dépôt \texttt{HANDOVER\_\allowbreak{}DEV.md} donne le mode d'emploi
-côté développeur et les règles de transmission.
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3286}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.6714}}}
+\rowcolor{okvert}
+\okth{Mesure} & \okth{Détail} \\
+\endhead
+\endlastfoot
+Jetons internes par service & Chaque service et la passerelle ont leur jeton \texttt{INTERNAL\_\allowbreak{}TOKEN} ; le service appelé ne connaît que les empreintes SHA-256 (\texttt{okok\_\allowbreak{}common/\allowbreak{}internes.\allowbreak{}py}). \texttt{INTERNAL\_\allowbreak{}TOKENS\_\allowbreak{}SEPARES=\allowbreak{}false} revient au jeton commun \\
+Limitation des tentatives & Connexion, code OTP et mot de passe oublié : compteurs en base, blocage de durée doublée à chaque récidive, plafonnée à 24 h. S\textquotesingle ajoute à la limitation de débit de Nginx \\
+Mot de passe oublié & \texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}auth/\allowbreak{}password-{}\allowbreak{}reset/\allowbreak{}request} puis \texttt{/\allowbreak{}confirm} : code à usage unique valable 15 minutes, stocké haché, même réponse que le compte existe ou non \\
+Images & Contrôle de la signature du fichier, taille et nombre de pixels bornés, réécriture complète par Pillow (les métadonnées EXIF sont perdues) \\
+Navigateur & En-tête \texttt{Content-{}\allowbreak{}Security-{}\allowbreak{}Policy} sur l\textquotesingle application et les médias, HSTS en HTTPS \\
+Journaux & Journal d\textquotesingle accès Nginx sans données personnelles (section 11.2) \\
+Dépendances & Versions figées dans les \texttt{requirements.\allowbreak{}txt} (Django 5.2, DRF, Pillow) \\
+\end{longtable}
+
+\depsubsection{Protection des branches}\label{protection-des-branches}
+
+Sur GitHub, les branches \texttt{master} et \texttt{develop} sont protégées : toute modification passe par une pull request, la suppression et le force push sont interdits. Aucun contrôle d\textquotesingle intégration continue n\textquotesingle est encore exigé pour fusionner : le workflow \texttt{backend-{}\allowbreak{}ci.\allowbreak{}yml} s\textquotesingle exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n\textquotesingle est pas décrit par un fichier du dépôt.
+
+\depsubsection{Alertes par e-mail (en cours) et perspectives}\label{alertes-par-e-mail-en-cours-et-perspectives}
+
+Des alertes par e-mail sont \textbf{en cours de développement} (dossier \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}alerts/\allowbreak{}}). Elles ne sont pas en production : tant qu\textquotesingle elles ne le sont pas, la surveillance reste manuelle.
+
+Perspectives, non réalisées à ce jour :
+
+\begin{itemize}
+\tightlist
+\item
+  centralisation des journaux et interface de consultation ;
+\item
+  surveillance externe de la disponibilité du site ;
+\item
+  chiffrement du disque de l\textquotesingle instance ;
+\item
+  contrôle d\textquotesingle intégration continue exigé avant fusion.
+\end{itemize}
+
+
+\depsection{Incidents rencontrés et remèdes}\label{incidents-rencontruxe9s-et-remuxe8des}
+
+Ces incidents sont réellement arrivés pendant le déploiement initial. Ils servent de guide de diagnostic.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3333}}}
+\rowcolor{okvert}
+\okth{Symptôme} & \okth{Cause} & \okth{Remède} \\
+\endhead
+\endlastfoot
+Les conteneurs Celery ne démarrent pas, erreur \texttt{kombu}/\texttt{redis} à l\textquotesingle import & Versions incompatibles de \texttt{redis} et \texttt{kombu} & Versions bornées dans les \texttt{requirements.\allowbreak{}txt} : \texttt{redis>=\allowbreak{}5,\allowbreak{}<6}, \texttt{kombu>=\allowbreak{}5.\allowbreak{}4,\allowbreak{}<5.\allowbreak{}6} \\
+\texttt{password authentication failed for user "svc\_\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}"} après un redéploiement & Le disque de la base survit, mais le \texttt{.\allowbreak{}env} a de nouveaux mots de passe & Le \texttt{postdeploy} fait \texttt{ALTER ROLE} à chaque déploiement. Si l\textquotesingle erreur persiste, relancer un déploiement complet \\
+Erreur 400 « Invalid HTTP\_HOST header » & Le service reçoit un nom d\textquotesingle hôte non listé dans \texttt{DJANGO\_\allowbreak{}ALLOWED\_\allowbreak{}HOSTS} & Nginx transmet \texttt{Host:\allowbreak{} nginx} (valeur déjà dans la liste). Ne pas mettre \texttt{*} : Django le refuse en production \\
+Le conteneur d\textquotesingle un service plante au démarrage sur un import circulaire & Gestionnaire d\textquotesingle exceptions importé trop tôt & Import déplacé dans la fonction (corrigé dans le code) \\
+Swagger (\texttt{/\allowbreak{}docs/\allowbreak{}}) répond 500 ou schémas vides & Les réglages de la documentation n\textquotesingle étaient pas rechargés (cache interne de Django REST Framework) & La fonction \texttt{reload\_\allowbreak{}drf\_\allowbreak{}settings} est appelée à la fin de chaque \texttt{settings.\allowbreak{}py} \\
+\texttt{/\allowbreak{}docs/\allowbreak{}} répond 500 & Directive \texttt{alias} Nginx mal formée & Remplacée par \texttt{root} et \texttt{rewrite .\allowbreak{}.\allowbreak{}.\allowbreak{} break} dans \texttt{routes.\allowbreak{}conf.\allowbreak{}template} \\
+Un service est \texttt{unhealthy} juste après un déploiement ; la vue plante à l\textquotesingle import & Erreur de syntaxe Python (étoile en trop devant un appel) dans \texttt{auth/\allowbreak{}views.\allowbreak{}py} & Corrigé. Réflexe : reproduire en local et lire \texttt{docker logs current-{}\allowbreak{}<service>-{}\allowbreak{}1} \\
+Après un changement de configuration EB, l\textquotesingle application ne répond plus & Le dossier de travail \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}staging} est incohérent & Lancer un déploiement complet (\texttt{SERVICE=\allowbreak{}full}) \\
+Après une modification des variables d\textquotesingle environnement dans la console EB, erreurs 500 et \texttt{password authentication failed for user "svc\_\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}"} & EB régénère le \texttt{.\allowbreak{}env} à partir des seules variables de la console et redémarre les conteneurs. Les hooks \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}} ne tournent pas pour un changement de configuration : les secrets générés (mots de passe PostgreSQL, \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, clé bootstrap) disparaissaient du \texttt{.\allowbreak{}env} & Les hooks \texttt{.\allowbreak{}platform/\allowbreak{}confighooks/\allowbreak{}predeploy/\allowbreak{}01\_\allowbreak{}restore\_\allowbreak{}env.\allowbreak{}sh} (restaure le \texttt{.\allowbreak{}env} depuis \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}env} puis applique les variables de la console) et \texttt{postdeploy/\allowbreak{}01\_\allowbreak{}sync\_\allowbreak{}db\_\allowbreak{}roles.\allowbreak{}sh} (réaligne les rôles PostgreSQL) couvrent ce cas. Sans eux : restaurer le \texttt{.\allowbreak{}env} depuis la copie durable, \texttt{ALTER ROLE} des 5 rôles \texttt{svc\_\allowbreak{}*}, puis \texttt{docker compose up -{}\allowbreak{}d -{}\allowbreak{}-{}\allowbreak{}force-{}\allowbreak{}recreate} \\
+Login en 500 : \texttt{Clé privée JWT RS256 absente} (après une mise à jour de configuration EB) & \texttt{infra/\allowbreak{}keys/\allowbreak{}} est recréé vide : la clé privée JWT n\textquotesingle existe plus dans le conteneur & Le hook \texttt{confighooks/\allowbreak{}predeploy/\allowbreak{}01\_\allowbreak{}restore\_\allowbreak{}env.\allowbreak{}sh} recopie \texttt{jwt\_\allowbreak{}private.\allowbreak{}pem} et \texttt{jwt\_\allowbreak{}public.\allowbreak{}pem} depuis \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets}. Sans lui : copier les deux fichiers dans \texttt{/\allowbreak{}var/\allowbreak{}app/\allowbreak{}current/\allowbreak{}infra/\allowbreak{}keys/\allowbreak{}} puis recréer les services \\
+500 sur toute l\textquotesingle API alors que les conteneurs sont sains, juste après une recréation & \texttt{nginx} garde les anciennes adresses IP des conteneurs & \texttt{docker compose restart nginx} \\
+Une variable supprimée de la console EB réapparaît dans le \texttt{.\allowbreak{}env} & Elle avait été recopiée dans la copie durable & Corrigé : les noms des variables de la console sont mémorisés dans \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}console\_\allowbreak{}keys} et une variable retirée de la console est retirée du \texttt{.\allowbreak{}env}. Au tout premier passage rien n\textquotesingle est supprimé \\
+\texttt{Temporary failure in name resolution} sur \texttt{smtp.\allowbreak{}gmail.\allowbreak{}com} (aucun e-mail OTP) & \texttt{backend\_\allowbreak{}net} et \texttt{data\_\allowbreak{}net} sont \texttt{internal:\allowbreak{} true} : les conteneurs n\textquotesingle avaient aucune sortie Internet & Réseau \texttt{egress\_\allowbreak{}net} (non interne) rattaché à \texttt{notification}, \texttt{notif-{}\allowbreak{}worker} et \texttt{boutique} dans \texttt{docker-{}\allowbreak{}compose.\allowbreak{}yml}. Aucun port n\textquotesingle est publié par ces services \\
+L\textquotesingle inscription réussit mais aucun e-mail OTP n\textquotesingle arrive, alors que le SMTP fonctionne & Le compte a été créé sans champ \texttt{email} : seul l\textquotesingle événement SMS (simulé) est publié & Le frontend doit envoyer \texttt{email} à l\textquotesingle inscription \\
+\texttt{POST https:\allowbreak{}/\allowbreak{}/\allowbreak{}<site-{}\allowbreak{}vercel>/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}auth/\allowbreak{}login} répond 405 & L\textquotesingle ancien déploiement Vercel n\textquotesingle avait pas de fonction pour \texttt{/\allowbreak{}api/\allowbreak{}v1}, donc le site s\textquotesingle appelait lui-même & Le frontend contient maintenant la fonction proxy \texttt{frontend/\allowbreak{}api}. L\textquotesingle application servie par la passerelle (\texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}APP>/\allowbreak{}}) appelle l\textquotesingle API en chemin relatif, sans proxy \\
+Build Jenkins en échec : « Unable to find okoktinent/Jenkinsfile » & « Lightweight checkout » activé & Le décocher (section 9.4) \\
+Le build ne déploie rien alors qu\textquotesingle un service a changé & Pas de build réussi précédent, comparaison avec \texttt{HEAD\textasciitilde{}1} & Relancer avec \texttt{SERVICE=\allowbreak{}<nom>} ou \texttt{full} \\
+Un déploiement complet recrée tous les conteneurs alors qu\textquotesingle un seul service a changé & Le plan était \texttt{full} (fichier hors \texttt{services/\allowbreak{}} modifié) & Normal. Pour éviter cela, ne modifier qu\textquotesingle un dossier \texttt{services/\allowbreak{}<nom>/\allowbreak{}} par commit \\
+\texttt{curl} vers l\textquotesingle application bloqué ou intercepté depuis votre poste & Portail captif ou filtrage du réseau local & Tester par SSM (section 8.2) ou changer de réseau \\
+Le webhook GitHub reste en attente & Port 8080 de Jenkins fermé aux adresses de GitHub & Section 4.2 \\
+\end{longtable}
+
+
+\depsection{Annexes}\label{annexes}
+
+\depsubsection{Variables d\textquotesingle environnement (noms seulement)}\label{variables-denvironnement-noms-seulement}
+
+Définies par défaut dans \texttt{.\allowbreak{}ebextensions/\allowbreak{}02\_\allowbreak{}beanstalk\_\allowbreak{}settings.\allowbreak{}config} et complétées par le \texttt{predeploy} :
+
+\texttt{DJANGO\_\allowbreak{}ENV}, \texttt{DJANGO\_\allowbreak{}DEBUG}, \texttt{DJANGO\_\allowbreak{}ALLOWED\_\allowbreak{}HOSTS}, \texttt{NGINX\_\allowbreak{}HOST\_\allowbreak{}PORT}, \texttt{NGINX\_\allowbreak{}HTTPS\_\allowbreak{}PORT}, \texttt{HTTPS\_\allowbreak{}ENABLED}, \texttt{TLS\_\allowbreak{}MODE}, \texttt{TLS\_\allowbreak{}DOMAIN}, \texttt{TLS\_\allowbreak{}EMAIL}, \texttt{TLS\_\allowbreak{}STAGING}, \texttt{CORS\_\allowbreak{}ALLOW\_\allowbreak{}ORIGIN}, \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}REQUIRED\_\allowbreak{}ON\_\allowbreak{}LOGIN}, \texttt{PAYMENT\_\allowbreak{}MODE}, \texttt{SMS\_\allowbreak{}PROVIDER}, \texttt{SMS\_\allowbreak{}SENDER\_\allowbreak{}ID}, \texttt{POSTGRES\_\allowbreak{}DB}, \texttt{POSTGRES\_\allowbreak{}USER}, \texttt{POSTGRES\_\allowbreak{}HOST}, \texttt{POSTGRES\_\allowbreak{}PORT}, \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}TELEPHONE}, \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}NOM}.
+
+Générées au premier déploiement (secrets) : \texttt{POSTGRES\_\allowbreak{}PASSWORD}, \texttt{SVC\_\allowbreak{}AUTH\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{SVC\_\allowbreak{}BOUTIQUE\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{SVC\_\allowbreak{}PAIEMENT\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{SVC\_\allowbreak{}LIVRAISON\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{SVC\_\allowbreak{}NOTIFICATION\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{IA\_\allowbreak{}READONLY\_\allowbreak{}DB\_\allowbreak{}PASS}, \texttt{REDIS\_\allowbreak{}BROKER\_\allowbreak{}PASSWORD}, \texttt{REDIS\_\allowbreak{}CACHE\_\allowbreak{}PASSWORD}, \texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}AUTH}, \texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}BOUTIQUE}, \texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}PAIEMENT}, \texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}LIVRAISON}, \texttt{DJANGO\_\allowbreak{}SECRET\_\allowbreak{}KEY\_\allowbreak{}NOTIFICATION}, \texttt{INTERNAL\_\allowbreak{}SERVICE\_\allowbreak{}TOKEN}, \texttt{MOMO\_\allowbreak{}WEBHOOK\_\allowbreak{}SECRET}, \texttt{OM\_\allowbreak{}WEBHOOK\_\allowbreak{}SECRET}, \texttt{SANDBOX\_\allowbreak{}WEBHOOK\_\allowbreak{}SECRET}, \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, \texttt{BOOTSTRAP\_\allowbreak{}APP\_\allowbreak{}KEY}, \texttt{SEED\_\allowbreak{}ADMIN\_\allowbreak{}PASSWORD}.
+
+Saisies par le propriétaire dans la console EB (jamais dans Git) : \texttt{EMAIL\_\allowbreak{}PROVIDER}, \texttt{EMAIL\_\allowbreak{}HOST}, \texttt{EMAIL\_\allowbreak{}PORT}, \texttt{EMAIL\_\allowbreak{}HOST\_\allowbreak{}USER}, \texttt{EMAIL\_\allowbreak{}HOST\_\allowbreak{}PASSWORD}, \texttt{EMAIL\_\allowbreak{}USE\_\allowbreak{}TLS}, \texttt{AI\_\allowbreak{}SERVICE\_\allowbreak{}TOKEN}, \texttt{IA\_\allowbreak{}CATALOGUE\_\allowbreak{}TOKEN}, \texttt{OKOK\_\allowbreak{}IA\_\allowbreak{}BASE\_\allowbreak{}URL}. Une valeur contenant des espaces est acceptée (le \texttt{.\allowbreak{}env} la met entre apostrophes).
+
+Valeurs de production à connaître : \texttt{SMS\_\allowbreak{}PROVIDER=\allowbreak{}CONSOLE} (les SMS ne sont pas réellement envoyés, ils sont écrits dans les journaux), \texttt{PAYMENT\_\allowbreak{}MODE=\allowbreak{}SANDBOX} (aucun vrai paiement), \texttt{CORS\_\allowbreak{}ALLOW\_\allowbreak{}ORIGIN=\allowbreak{}*} (à restreindre à l\textquotesingle origine du frontend dès qu\textquotesingle elle est connue). Ces trois points sont à traiter avant une mise en service réelle.
+
+\depsubsection{Commandes de référence}\label{commandes-de-ruxe9fuxe9rence}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3224}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.6776}}}
+\rowcolor{okvert}
+\okth{Action} & \okth{Commande} \\
+\endhead
+\endlastfoot
+Tester en local & \texttt{cd okoktinent \&\& make test-{}\allowbreak{}all} \\
+Contrôler le contrat d\textquotesingle API & \texttt{make openapi-{}\allowbreak{}check} \\
+Fabriquer le paquet & \texttt{.\allowbreak{}/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}package\_\allowbreak{}eb.\allowbreak{}sh} \\
+Déployer un service & \texttt{SHA=\allowbreak{}<commit> .\allowbreak{}/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}deploy\_\allowbreak{}service.\allowbreak{}sh <service>} \\
+Prévoir le plan d\textquotesingle un push & \texttt{.\allowbreak{}/\allowbreak{}infra/\allowbreak{}scripts/\allowbreak{}classify\_\allowbreak{}changes.\allowbreak{}sh <commit\_\allowbreak{}base> <commit\_\allowbreak{}cible>} \\
+État de l\textquotesingle environnement & \texttt{aws elasticbeanstalk describe-{}\allowbreak{}environments -{}\allowbreak{}-{}\allowbreak{}environment-{}\allowbreak{}names okoktinent-{}\allowbreak{}prod} \\
+\end{longtable}
+
+\depsubsection{Si le dépôt devient privé}\label{si-le-duxe9puxf4t-devient-privuxe9}
+
+\texttt{deploy\_\allowbreak{}service.\allowbreak{}sh} télécharge l\textquotesingle archive de \texttt{codeload.\allowbreak{}github.\allowbreak{}com} sans identifiant. Pour un dépôt privé, il faudrait fournir à l\textquotesingle instance un jeton en lecture seule (stocké dans AWS Secrets Manager ou le magasin de paramètres SSM, jamais en clair dans le script), et Jenkins aurait besoin d\textquotesingle identifiants pour cloner. Cette modification n\textquotesingle est pas faite.
+
+\depsubsection{Table de correspondance (hors dépôt)}\label{table-de-correspondance-hors-duxe9puxf4t}
+
+Les valeurs suivantes ne figurent pas dans ce document ; le propriétaire du projet les conserve dans un fichier non versionné :
+
+\texttt{<ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS>}, \texttt{<BUCKET\_\allowbreak{}ARTEFACTS>}, \texttt{<IP\_\allowbreak{}APP>}, \texttt{<ID\_\allowbreak{}INSTANCE\_\allowbreak{}APP>}, \texttt{<IP\_\allowbreak{}JENKINS>}, \texttt{<ID\_\allowbreak{}INSTANCE\_\allowbreak{}JENKINS>}, \texttt{<SG\_\allowbreak{}JENKINS>}, \texttt{<NOM\_\allowbreak{}CLE\_\allowbreak{}EC2>} et le chemin du fichier \texttt{.\allowbreak{}pem}, \texttt{<ORGANISATION\_\allowbreak{}GITHUB>/\allowbreak{}<DEPOT>}, ainsi que tous les identifiants et clés (administrateur de l\textquotesingle application, clé de départ, comptes Jenkins).
+
+Le fichier du dépôt \texttt{HANDOVER\_\allowbreak{}DEV.\allowbreak{}md} donne le mode d\textquotesingle emploi côté développeur et les règles de transmission.

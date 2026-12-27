@@ -33,10 +33,11 @@ Une seule machine virtuelle AWS (instance EC2) héberge toute la plateforme sous
 | `nginx` | Passerelle : HTTPS sur le port 443, redirection du port 80, vérification de la clé d'application, routage vers les services |
 | `auth`, `boutique`, `paiement`, `livraison`, `notification` | Les cinq microservices Django |
 | `notif-worker` | Tâches de fond de la notification (Celery) |
+| `boutique-scheduler` | Tâches périodiques de la boutique (expiration des commandes non payées, reprise des appels échoués) |
 | `postgres` | Base PostgreSQL 16, un schéma par service |
 | `redis-broker`, `redis-cache` | Deux instances Redis 7 (messages et cache) |
 
-La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». Par défaut, on accède à l'application par son adresse IP, avec un certificat TLS auto-signé ; la section 11.11 décrit le passage à un nom de domaine avec un certificat Let's Encrypt.
+La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». La même instance sert le site (application Angular) et l'API : il n'y a pas d'hébergeur de frontend séparé. En production, on y accède par `https://okoktinent.duckdns.org`, avec un certificat Let's Encrypt (`TLS_MODE=certbot`, section 11.11) et un CORS limité à ce domaine. Sur une installation neuve, avant cette étape, l'accès se fait par adresse IP avec un certificat auto-signé.
 
 ### 1.2 Chaîne de livraison
 
@@ -273,7 +274,7 @@ Tout se trouve dans le dossier `okoktinent/` du dépôt :
 | `.platform/hooks/postdeploy/01_migrate_and_views.sh` | Migrations, comptes de départ, vues de la base (section 6.4) |
 | `infra/scripts/package_eb.sh` | Fabrique le zip |
 | `infra/backup/*.sh`, `.platform/hooks/postdeploy/02_install_backup.sh` | Sauvegarde quotidienne de la base et test de restauration (section 11.5) |
-| `infra/nginx/` | Image de la passerelle, certificat auto-signé |
+| `infra/nginx/` | Image de la passerelle, certificat auto-signé de premier démarrage |
 | `Jenkinsfile`, `infra/scripts/*.sh` | Pipeline de livraison |
 
 ### 6.2 Fabriquer le paquet
@@ -571,7 +572,7 @@ Puis le test `/healthz` et, si l'API a changé, `smoke_admin_flow.sh` (section 8
 
 ### 10.6 Le frontend (application Angular)
 
-L'application Angular est servie par le Nginx de la passerelle, sur la même adresse et le même certificat que l'API (`https://<IP_APP>/`). Elle n'ajoute aucun conteneur ni processus : ce sont des fichiers statiques, environ 5 Mo sur le disque.
+L'application Angular est servie par le Nginx de la passerelle, sur la même adresse et le même certificat que l'API (`https://okoktinent.duckdns.org/`). Elle n'ajoute aucun conteneur ni processus : ce sont des fichiers statiques, environ 5 Mo sur le disque.
 
 Chaîne de publication, pilotée par Jenkins quand `frontend/` change :
 
@@ -587,7 +588,7 @@ Points à retenir :
 | Le dossier survit aux déploiements | Il est hors de `/var/app/current`. Un déploiement complet ne l'efface pas |
 | Premier déploiement | Le dossier est vide tant que le frontend n'a pas été publié : `/` répond 404, l'API et `/healthz` fonctionnent |
 | Rotation de la clé d'application | Mettre à jour `/opt/okoktinent-secrets/front_key.txt`, puis relancer un build avec `SERVICE=frontend` |
-| Navigateur et certificat | Le certificat est auto-signé : accepter l'avertissement une fois en ouvrant `https://<IP_APP>/` |
+| Navigateur et certificat | Certificat Let's Encrypt reconnu (section 11.11). Sur une installation neuve sans nom de domaine, accepter une fois l'avertissement du certificat auto-signé |
 | Retour arrière | Relancer un build de l'ancien commit avec `SERVICE=frontend` (une seule version est conservée sur le serveur) |
 | Version publiée | `/opt/okoktinent-frontend/VERSION` contient le commit |
 | Contrôle des demandes de fusion | Le travail « Build frontend (Angular) » de la CI GitHub reconstruit l'application à chaque push |
@@ -614,6 +615,10 @@ Cette commande demande le plugin « Session Manager » de l'AWS CLI (installatio
 | Journal d'un service | `sudo docker logs --tail 100 current-<service>-1` |
 | Déploiement EB | `sudo tail -n 100 /var/log/eb-engine.log` |
 | Hooks | `sudo tail -n 100 /var/log/eb-hooks.log` |
+
+**Où vivent les journaux.** Les journaux des conteneurs restent sur l'instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l'instance : il n'est pas fixé dans les fichiers du dépôt, à contrôler avec `sudo docker inspect -f '{{.HostConfig.LogConfig}}' <conteneur>`. Il n'y a ni centralisation ni interface de visualisation : on les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l'instance est remplacée.
+
+**Aucune donnée personnelle dans le journal d'accès Nginx.** Le format `sans_donnees_personnelles` écrit l'adresse IP, l'heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l'agent utilisateur et l'identifiant de corrélation. Les rejets de limitation de débit sont au niveau `info`, qui n'est pas écrit dans le journal d'erreurs.
 
 ### 11.3 Redémarrer un service
 
@@ -649,7 +654,7 @@ sudo journalctl -u okok-backup.service -n 50    # résultat ; un échec commence
 systemctl is-failed okok-backup.service         # "failed" si la dernière sauvegarde a échoué
 ```
 
-Aucune alerte automatique n'est envoyée : contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
+La sauvegarde est chiffrée au repos dans S3 (`--sse AES256`). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Aucune alerte automatique n'est encore en production (section 11.14) : contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
 
 **Tester la restauration** (à faire après la mise en service, puis chaque mois) :
 
@@ -748,13 +753,39 @@ Avec `TLS_MODE=certbot`, le script `okoktinent/infra/tls/certbot_tls.sh` obtient
 
 5. Après la mise à jour, ouvrir `https://<nom>.duckdns.org/`. Le navigateur affiche encore un avertissement, mais l'émetteur du certificat doit être un émetteur de test Let's Encrypt (mention « STAGING »). En cas d'échec, consulter `/var/log/eb-hooks.log` et `/opt/okoktinent-certbot/log/letsencrypt.log` (Session Manager, section 11.1).
 6. Passage au certificat réel : mettre `TLS_STAGING` à `false` et, dans la même mise à jour, `CORS_ALLOW_ORIGIN` à `https://<nom>.duckdns.org` (ajouter les autres origines encore utilisées, séparées par des virgules). Vérifier que le navigateur n'affiche plus d'avertissement.
-7. Si le frontend Vercel est encore utilisé, y définir `API_ORIGIN=https://<nom>.duckdns.org`.
 
 Faire l'essai avec `TLS_STAGING=true` d'abord : Let's Encrypt limite le nombre d'essais et de certificats en production.
 
 Relancer l'obtention sans attendre le minuteur : `sudo systemctl start okok-certbot.service`, puis `journalctl -u okok-certbot.service`. Vérifier le minuteur : `systemctl list-timers okok-certbot.timer`.
 
 `DJANGO_ALLOWED_HOSTS` n'a pas à changer : Nginx transmet `Host: nginx` aux services. L'accès par adresse IP reste possible (`http://<IP_APP>/healthz` répond toujours 200), mais en HTTPS le navigateur signalera que le certificat ne correspond pas à l'adresse. Retour arrière : `TLS_MODE=selfsigned`.
+
+### 11.12 Sécurité applicative en place
+
+| Mesure | Détail |
+|--------|--------|
+| Jetons internes par service | Chaque service et la passerelle ont leur jeton `INTERNAL_TOKEN` ; le service appelé ne connaît que les empreintes SHA-256 (`okok_common/internes.py`). `INTERNAL_TOKENS_SEPARES=false` revient au jeton commun |
+| Limitation des tentatives | Connexion, code OTP et mot de passe oublié : compteurs en base, blocage de durée doublée à chaque récidive, plafonnée à 24 h. S'ajoute à la limitation de débit de Nginx |
+| Mot de passe oublié | `POST /api/v1/auth/password-reset/request` puis `/confirm` : code à usage unique valable 15 minutes, stocké haché, même réponse que le compte existe ou non |
+| Images | Contrôle de la signature du fichier, taille et nombre de pixels bornés, réécriture complète par Pillow (les métadonnées EXIF sont perdues) |
+| Navigateur | En-tête `Content-Security-Policy` sur l'application et les médias, HSTS en HTTPS |
+| Journaux | Journal d'accès Nginx sans données personnelles (section 11.2) |
+| Dépendances | Versions figées dans les `requirements.txt` (Django 5.2, DRF, Pillow) |
+
+### 11.13 Protection des branches
+
+Sur GitHub, les branches `master` et `develop` sont protégées : toute modification passe par une pull request, la suppression et le force push sont interdits. Aucun contrôle d'intégration continue n'est encore exigé pour fusionner : le workflow `backend-ci.yml` s'exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n'est pas décrit par un fichier du dépôt.
+
+### 11.14 Alertes par e-mail (en cours) et perspectives
+
+Des alertes par e-mail sont **en cours de développement** (dossier `okoktinent/infra/alerts/`). Elles ne sont pas en production : tant qu'elles ne le sont pas, la surveillance reste manuelle.
+
+Perspectives, non réalisées à ce jour :
+
+* centralisation des journaux et interface de consultation ;
+* surveillance externe de la disponibilité du site ;
+* chiffrement du disque de l'instance ;
+* contrôle d'intégration continue exigé avant fusion.
 
 ---
 

@@ -1,20 +1,54 @@
-# Cahier de Développement Backend — OkokTinent (`v4.1`)
+# Cahier de Développement Backend : OkokTinent (`v4.3`, 27 décembre 2026)
 
-Ce document accompagne [dossier_architecture_infra.pdf](./dossier_architecture_infra.pdf) et décrit l'implémentation réelle livrée dans le dossier racine [okoktinent/](./okoktinent/).
+Ce document accompagne [dossier_architecture_infra.pdf](./dossier_architecture_infra.pdf) et le [cahier de déploiement](./cahier_deploiement.pdf). Il décrit le code présent dans le dépôt.
 
-## 1. Périmètre implémenté vs exclusions assumées
-- **Implémenté (`okoktinent/`) :**
-  - Infrastructure locale Docker (`docker-compose.yml`, Nginx API Gateway avec 429 Problem+JSON, PostgreSQL 16 + `init.sql` + `create_ia_views.sql`, double Redis `redis-broker` AOF/`noeviction` + `redis-cache` `allkeys-lru`).
-  - Bibliothèque transverse `shared/okok_common/` (RFC 7807 + parseurs stricts, JWT RS256 + `ADR-003` *fail-closed/open* + révocation utilisateur immédiate, RBAC, `X-Correlation-ID`, masquage PII logs `M-03`, pagination curseur, bus Redis, client `/internal/*`).
-  - **5 microservices Django 5 / DRF** (`auth`, `boutique`, `paiement`, `livraison`, `notification`) alignés sur les MLD `v4.1` avec migrations (`0001_initial.py` + `0002_compteutilisateur_adresse.py`), consommateurs/tâches (`consume_events`, `expire_orders`, Celery `--beat`) et suites de tests complètes (`tests.py`).
-  - **Documentation API & Guide Frontend Angular** : un `README.md` détaillé par microservice (`services/<service>/README.md`) + [okoktinent/FRONTEND_GUIDE.md](./okoktinent/FRONTEND_GUIDE.md).
-- **Exclus volontairement :**
-  - **Code Frontend Angular** (non codé dans ce lot ; toute l'interface contractuelle et TypeScript est fournie à l'équipe frontend).
-  - **Module IA** (aucun code applicatif ni consommation HTTP/Redis : uniquement les 4 vues PostgreSQL RO sans PII `vue_ia_catalogue`, `vue_ia_ventes_anonymes`, `vue_ia_avis_produits`, `vue_ia_creneaux_zones` sous le rôle `ia_readonly`).
-  - **Exécution des tests en environnement complet et déploiement sur instance EC2** (à exécuter par l'équipe dédiée).
+## 1. Périmètre implémenté
 
-## 2. État des vérifications locales effectuées
-- `py_compile` sur les **88 fichiers Python** de `okoktinent/` : **0 erreur de syntaxe**.
-- `docker compose config --quiet` dans `okoktinent/` : **valide (code 0)**.
-- `pdflatex` double passe sur [dossier_architecture_infra.tex](./dossier_architecture_infra.tex) et [guide_collaboration_github.tex](./guide_collaboration_github.tex) : compilation propre.
-- *Remarque :* l'exécution directe de `make test-all` sur l'hôte nécessite l'installation de `Django`, `djangorestframework`, `PyJWT`, `cryptography`, `argon2-cffi` et `celery` dans un `.venv` local ou le lancement via `docker compose`.
+| Composant | Emplacement | Rôle |
+|-----------|-------------|------|
+| Socle partagé | `okoktinent/shared/okok_common/` | Erreurs RFC 7807, authentification JWT RS256, RBAC, pagination par curseur, appels internes, stockage des images, journaux sans données personnelles |
+| Auth | `okoktinent/services/auth/` | Comptes, OTP, sessions, rôles, clés d'application, mot de passe oublié, journal d'audit |
+| Boutique | `okoktinent/services/boutique/` | Catalogue, menus, panier, commandes, avis, tableaux de bord, envoi d'événements au module IA |
+| Paiement | `okoktinent/services/paiement/` | Paiements, webhooks signés HMAC, adaptateurs MTN MoMo, Orange Money et bac à sable (simulés) |
+| Livraison | `okoktinent/services/livraison/` | Zones, créneaux, courses, chaîne du chaud |
+| Notification | `okoktinent/services/notification/` | Consommation des événements (Celery), e-mail par SMTP, SMS en mode console |
+| Frontend | `frontend/` | Application Angular 21, publiée par Jenkins et servie par Nginx sur la même instance que l'API |
+| Infrastructure | `okoktinent/infra/`, `okoktinent/.platform/`, `okoktinent/.ebextensions/` | Passerelle Nginx, PostgreSQL, TLS, sauvegardes, hooks Elastic Beanstalk |
+
+Le module d'IA est développé par une autre équipe ; le dépôt fournit les vues PostgreSQL en lecture seule (rôle `ia_readonly`) et le contrat d'intégration (`okoktinent/INTEGRATION_IA.md`).
+
+## 2. Tâches de fond
+
+* `boutique-scheduler` (toutes les 30 s) : expire les commandes non payées après 15 minutes (libère stock et créneau), rejoue les appels entre services échoués (table `evenement_outbox`) et envoie les événements à l'IA.
+* `notif-worker` : lit le flux d'événements Redis.
+
+## 3. Sécurité applicative
+
+* Jetons internes distincts par service, vérifiés par empreinte SHA-256.
+* Limitation des tentatives de connexion, de saisie de code et de réinitialisation, avec blocage progressif (15 minutes à 24 heures).
+* Mot de passe oublié par code à usage unique (15 minutes, stocké haché).
+* Images validées puis réécrites avec Pillow (4 Mo et 25 mégapixels au plus), copiées sur S3 et restaurées à la demande.
+* Content-Security-Policy, journal d'accès Nginx sans données personnelles.
+* Versions de dépendances figées : Django 5.2.20, Django REST Framework 3.18.3, Pillow 13.0.0.
+
+## 4. Exécution et tests en local
+
+1. Copier `.env.example` vers `.env`, puis générer les clés JWT : `make keys` (dans `okoktinent/`).
+2. Lancer les tests : `make test-all`. Contrôler le contrat d'API : `make openapi-check`.
+3. Démarrer la pile : `make up`, puis `make migrate` et `make views`.
+
+L'intégration continue (`.github/workflows/backend-ci.yml`) contrôle les secrets suivis par Git, le fichier Compose, la cohérence des diagrammes PlantUML et les tests Django de chaque service.
+
+## 5. Contribution et livraison
+
+Les branches `master` et `develop` sont protégées (pull request obligatoire, ni suppression ni force push). Aucun contrôle d'intégration continue n'est encore exigé pour fusionner. Jenkins déploie depuis `master` ; la procédure est dans le cahier de déploiement.
+
+## 6. Limites connues et suites
+
+| Sujet | État au 27 décembre 2026 |
+|-------|--------------------------|
+| Paiements mobiles | Adaptateurs simulés, aucun appel à un opérateur réel |
+| SMS | Mode console uniquement |
+| Journaux | Sur l'instance seulement (rotation Docker de 5 fichiers de 10 Mo), sans centralisation ni interface de visualisation |
+| Alertes par e-mail | En cours de développement |
+| Surveillance externe, chiffrement du disque | Non réalisés |
