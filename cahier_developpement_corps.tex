@@ -20,7 +20,7 @@ Paiement & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}paiement/\allow
 Livraison & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}livraison/\allowbreak{}} & Zones, créneaux, courses, chaîne du chaud \\
 Notification & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}notification/\allowbreak{}} & Consommation des événements (Celery), e-mail par SMTP, SMS en mode console \\
 Frontend & \texttt{frontend/\allowbreak{}} & Application Angular 21, publiée par Jenkins et servie par Nginx sur la même instance que l\textquotesingle API \\
-Infrastructure & \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}platform/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}ebextensions/\allowbreak{}} & Passerelle Nginx, PostgreSQL, TLS, sauvegardes, hooks Elastic Beanstalk \\
+Infrastructure & \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}platform/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}ebextensions/\allowbreak{}} & Passerelle Nginx, PostgreSQL, TLS, sauvegardes, alertes par e-mail, journaux (Loki, Grafana, Alloy), hooks Elastic Beanstalk \\
 \end{longtable}
 
 Le moteur d\textquotesingle IA est développé par une autre équipe et hébergé à part (Render) ; le contrat est décrit dans \texttt{okoktinent/\allowbreak{}INTEGRATION\_\allowbreak{}IA.\allowbreak{}md}.
@@ -52,6 +52,34 @@ Chaque service a son propre jeton interne, que le destinataire vérifie par empr
 
 Les images envoyées sont contrôlées (4 Mo et 25 mégapixels au plus), réécrites avec Pillow, copiées sur S3 puis restaurées à la demande si le disque les a perdues. Nginx pose une Content-Security-Policy et écrit un journal d\textquotesingle accès sans données personnelles. Les dépendances sont figées, entre autres Django 5.2.20, Django REST Framework 3.18.3 et Pillow 13.0.0.
 
+\depsection{Commandes, suivi et données personnelles}\label{commandes-suivi-et-donnuxe9es-personnelles}
+
+Un visiteur sans compte suit sa commande par un lien secret, de la forme \texttt{/\allowbreak{}suivi/\allowbreak{}<id\_\allowbreak{}commande>\#<jeton>}, ajouté à la notification quand \texttt{FRONTEND\_\allowbreak{}BASE\_\allowbreak{}URL} est défini. Le navigateur renvoie le jeton dans l\textquotesingle en-tête \texttt{X-{}\allowbreak{}Suivi-{}\allowbreak{}Token}. Boutique le compare elle-même ; Paiement et Livraison le lui font vérifier par une route interne, et refusent si elle ne répond pas.
+
+Quatre variables bornent les commandes :
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3350}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1512}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.5139}}}
+\rowcolor{okvert}
+\okth{Variable} & \okth{Défaut} & \okth{Limite} \\
+\endhead
+\endlastfoot
+\texttt{QUANTITE\_\allowbreak{}MAX\_\allowbreak{}PAR\_\allowbreak{}ARTICLE} & 20 & Quantité d\textquotesingle un même article \\
+\texttt{PANIER\_\allowbreak{}LIGNES\_\allowbreak{}MAX} & 30 & Lignes dans un panier \\
+\texttt{COMMANDES\_\allowbreak{}EN\_\allowbreak{}ATTENTE\_\allowbreak{}MAX} & 3 & Commandes impayées par téléphone ou par compte \\
+\texttt{COMMANDES\_\allowbreak{}PAR\_\allowbreak{}IP\_\allowbreak{}MAX\_\allowbreak{}15MIN} & 10 & Commandes par adresse IP sur 15 minutes \\
+\end{longtable}
+
+La dernière s\textquotesingle appuie sur le cache Redis : s\textquotesingle il est indisponible, seule la limite par téléphone ou compte reste.
+
+Boutique, Paiement et Livraison tiennent chacun un journal d\textquotesingle audit des écritures faites par le personnel (auteur, rôle, adresse IP, action, données envoyées avec les secrets masqués). L\textquotesingle application interdit de modifier ou de supprimer ses lignes. Seul un administrateur le lit, par \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}audit}, \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}paiements/\allowbreak{}audit} et \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}livraisons/\allowbreak{}audit}. La conservation sur douze mois et la protection côté base restent à organiser. Auth garde son propre journal d\textquotesingle activité.
+
+À l\textquotesingle inscription, la case de consentement n\textquotesingle est pas cochée d\textquotesingle avance et \texttt{acceptePolitique} doit valoir \texttt{true}. La date et la version de la politique sont enregistrées. Un utilisateur connecté exporte ses données d\textquotesingle Auth par \texttt{GET /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}users/\allowbreak{}me/\allowbreak{}export} ; ses commandes, paiements et avis se consultent dans leurs pages. La page \texttt{/\allowbreak{}confidentialite} affiche le contact réglé par \texttt{CONTACT\_\allowbreak{}DONNEES\_\allowbreak{}EMAIL}, ou aucun si la variable est vide.
+
+Côté interface, la carte est limitée à l\textquotesingle okok sucré ou salé, avec bâton ou manioc (\texttt{frontend/\allowbreak{}src/\allowbreak{}app/\allowbreak{}core/\allowbreak{}offre.\allowbreak{}ts}). Cette restriction est dans le frontend, pas dans l\textquotesingle API.
+
 \depsection{Exécution et tests en local}\label{exuxe9cution-et-tests-en-local}
 
 \begin{enumerate}
@@ -74,15 +102,16 @@ On passe par une pull request pour toute modification de \texttt{master} ou \tex
 \depsection{Limites connues et suites}\label{limites-connues-et-suites}
 
 \begin{longtable}[]{
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4096}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5904}}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4219}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5781}}}
 \rowcolor{okvert}
 \okth{Sujet} & \okth{État au 27 décembre 2026} \\
 \endhead
 \endlastfoot
 Paiements mobiles & Adaptateurs simulés, aucun appel à un opérateur réel \\
 SMS & Mode console uniquement \\
-Journaux & Sur l\textquotesingle instance seulement (rotation Docker de 5 fichiers de 10 Mo), sans centralisation ni interface de visualisation \\
-Alertes par e-mail & En cours de développement \\
+Journaux & Journaux Docker (rotation de 5 fichiers de 10 Mo), rassemblés dans Loki et consultés avec Grafana, conservés 14 jours \\
+Alertes par e-mail & Installées ; elles n\textquotesingle envoient rien tant que \texttt{ALERT\_\allowbreak{}EMAIL} est vide. Si toute l\textquotesingle instance s\textquotesingle arrête, aucun message ne part \\
+Second facteur (TOTP) pour les administrateurs & Non livré \\
 Surveillance externe, chiffrement du disque & Non réalisés \\
 \end{longtable}
