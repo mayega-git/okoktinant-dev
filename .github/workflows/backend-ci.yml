@@ -64,6 +64,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r services/${{ matrix.service }}/requirements.txt
 
+      # pip-audit ne filtre pas par gravite : toute vulnerabilite connue fait echouer le job.
+      # Exception : Pillow 13.0.0 (ImageMath, non utilise par le projet). A retirer des qu'un correctif sort.
+      - name: Audit des dépendances Python (pip-audit ${{ matrix.service }})
+        working-directory: okoktinent
+        run: |
+          python -m venv /tmp/audit
+          /tmp/audit/bin/pip install pip-audit==2.10.1
+          /tmp/audit/bin/pip-audit --no-deps --disable-pip --ignore-vuln CVE-2026-137940 -r services/${{ matrix.service }}/requirements.txt
+
       - name: Vérification syntaxique Python (shared + ${{ matrix.service }})
         working-directory: okoktinent
         run: |
@@ -90,6 +99,16 @@ jobs:
       - name: Installer les dépendances (npm 11.6.2, version figée par packageManager)
         working-directory: frontend
         run: npx -y npm@11.6.2 ci --no-audit --no-fund
+
+      - name: Audit npm bloquant (dépendances livrées, critique et élevé)
+        working-directory: frontend
+        run: npx -y npm@11.6.2 audit --omit=dev --audit-level=high
+
+      # Outils de build : les alertes restantes exigent une montee de version majeure (Angular 22), on les affiche sans bloquer.
+      - name: Audit npm informatif (outils de développement inclus)
+        working-directory: frontend
+        continue-on-error: true
+        run: npx -y npm@11.6.2 audit --audit-level=high
 
       - name: Construire l'application (clé d'application factice, jamais une vraie clé)
         working-directory: frontend
