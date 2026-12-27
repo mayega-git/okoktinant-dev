@@ -253,6 +253,8 @@ location = /docs/schemas/notification.json {
 }
 
 # Route santé dédiée Load Balancer / Elastic Beanstalk
+include /etc/nginx/snippets/legal*.conf;
+
 location = /healthz {
     default_type application/json;
     return 200 '{"status":"ok","gateway":"nginx"}';

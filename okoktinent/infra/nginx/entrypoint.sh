@@ -70,7 +70,7 @@ add_header X-Frame-Options "DENY" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header X-Correlation-ID \$correlation_id always;
 add_header Access-Control-Allow-Origin \$cors_origin always;
-add_header Access-Control-Allow-Headers "Authorization, Content-Type, X-App-Key, Idempotency-Key, X-Correlation-ID, X-Visitor-Token" always;
+add_header Access-Control-Allow-Headers "Authorization, Content-Type, X-App-Key, Idempotency-Key, X-Correlation-ID, X-Visitor-Token, X-Suivi-Token" always;
 add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
 add_header Access-Control-Expose-Headers "X-Correlation-ID" always;
 add_header Vary "Origin" always;
@@ -173,6 +173,19 @@ EOF
         echo "[nginx-entrypoint] Certificat absent pour $G_CERT : sous-domaine Grafana non publie."
     fi
 fi
+
+# 8. Contact affiche par la page de confidentialite (variable Elastic Beanstalk, hors du depot).
+CONTACT="${CONTACT_DONNEES_EMAIL:-}"
+if [ -n "$CONTACT" ] && ! printf '%s' "$CONTACT" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'; then
+    echo "[nginx-entrypoint] CONTACT_DONNEES_EMAIL invalide : ignore."
+    CONTACT=""
+fi
+cat > /etc/nginx/snippets/legal.conf <<EOF
+location = /legal.json {
+    default_type application/json;
+    return 200 '{"contact":"$CONTACT"}';
+}
+EOF
 
 nginx -t
 # "entrypoint.sh reload" : appele apres l'obtention ou le renouvellement d'un certificat.

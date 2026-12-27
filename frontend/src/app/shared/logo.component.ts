@@ -18,6 +18,6 @@ import { Component, input } from '@angular/core';
 })
 export class LogoComponent {
   readonly withText = input(true);
-  readonly subtitle = input('Boutique du campus');
+  readonly subtitle = input('Okok du campus · ENSPY');
   readonly onDark = input(false);
 }

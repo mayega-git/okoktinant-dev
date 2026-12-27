@@ -1,8 +1,10 @@
 """MLD schema_boutique models (strict alignment with boutique_02_mld.puml + R-02/R-04/R-05)."""
 from __future__ import annotations
 
+import secrets
 import uuid
 from django.db import models
+from okok_common.audit import JournalAuditBase
 
 
 class Fournisseur(models.Model):
@@ -154,6 +156,11 @@ class LignePanier(models.Model):
         db_table = "ligne_panier"
 
 
+def generer_jeton_suivi() -> str:
+    """Jeton du lien de suivi d'une commande : 192 bits aleatoires (R32 : au moins 128 bits)."""
+    return secrets.token_urlsafe(24)
+
+
 class Commande(models.Model):
     id_commande = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     id_client_ref = models.UUIDField(null=True, blank=True, db_index=True)
@@ -162,6 +169,8 @@ class Commande(models.Model):
     offre_promo = models.ForeignKey(OffrePromotionnelle, db_column="id_offre_promo", on_delete=models.SET_NULL, null=True, blank=True)
     cle_idempotence = models.UUIDField(unique=True, default=uuid.uuid4)
     reference = models.CharField(max_length=32, unique=True)
+    # R32 : seul ce jeton secret (lien de suivi) ouvre la commande a un visiteur ; la reference ne suffit pas.
+    jeton_suivi = models.CharField(max_length=64, unique=True, null=True, blank=True, default=generer_jeton_suivi, editable=False)
     nom_visiteur = models.CharField(max_length=120, blank=True, default="")
     tel_visiteur = models.CharField(max_length=20, blank=True, default="")
     adresse_livraison = models.CharField(max_length=255, blank=True, default="")
@@ -258,3 +267,10 @@ class EvenementOutbox(models.Model):
     class Meta:
         db_table = "evenement_outbox"
         ordering = ["date_creation"]
+
+
+class JournalAudit(JournalAuditBase):
+    """Journal d'audit en ajout seul (R21) : ecritures du personnel, avec auteur (voir okok_common.audit)."""
+
+    class Meta(JournalAuditBase.Meta):
+        db_table = "journal_audit"

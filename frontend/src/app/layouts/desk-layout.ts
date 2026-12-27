@@ -37,7 +37,7 @@ import { LogoComponent } from '../shared/logo.component';
             Déconnexion
           </button>
         </header>
-        <router-outlet />
+        <div id="contenu"><router-outlet /></div>
       </div>
     </div>
   `,

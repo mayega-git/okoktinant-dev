@@ -1,4 +1,7 @@
 from django.urls import path
+from okok_common.audit_views import vue_journal_audit
+
+from .models import JournalAudit
 
 from .views import (
     AdminDashboardView,
@@ -14,6 +17,7 @@ from .views import (
     FournisseurDashboardView,
     InternalClientActiveOrdersView,
     InternalCommandePaymentInfoView,
+    InternalVerifierSuiviView,
     InternalCommandeStatusView,
     InternalFournisseurProvisionView,
     InternalPaymentConfirmedView,
@@ -38,6 +42,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("admin/audit", vue_journal_audit(JournalAudit, tag="Boutique - Administration", service="boutique").as_view(), name="journal-audit"),
     path("menus", MenusView.as_view(), name="menus"),
     path("medias", MediaUploadView.as_view(), name="medias-upload"),
     path("ia/recommendations", IaRecommandationsView.as_view(), name="ia-recommendations"),
@@ -73,6 +78,7 @@ internal_urlpatterns = [
     path("commandes/<uuid:id_commande>/payment-confirmed", InternalPaymentConfirmedView.as_view(), name="internal-payment-confirmed"),
     path("commandes/<uuid:id_commande>/status", InternalCommandeStatusView.as_view(), name="internal-commande-status"),
     path("commandes/<uuid:id_commande>/payment-info", InternalCommandePaymentInfoView.as_view(), name="internal-commande-payment-info"),
+    path("commandes/<uuid:id_commande>/verifier-suivi", InternalVerifierSuiviView.as_view(), name="internal-commande-verifier-suivi"),
     path("clients/<uuid:id_client>/active-orders", InternalClientActiveOrdersView.as_view(), name="internal-client-active-orders"),
     path("fournisseurs", InternalFournisseurProvisionView.as_view(), name="internal-fournisseur-provision"),
 ]

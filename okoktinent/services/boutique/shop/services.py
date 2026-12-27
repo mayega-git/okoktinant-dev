@@ -154,6 +154,15 @@ def normalize_supplements(raw_supps: Any, menu_supps_by_id: dict[str, Supplement
     return [{"id_supplement": sid, "quantite": q} for sid, q in sorted(aggregated.items())]
 
 
+def texte_lien_suivi(cmd: Commande) -> str:
+    """Lien secret de suivi (R32) ajoute au message de commande, si l'adresse publique du site est configuree."""
+    base = getattr(settings, "FRONTEND_BASE_URL", "").rstrip("/")
+    if not base or not cmd.jeton_suivi:
+        return ""
+    # Le jeton est dans le fragment (#) : il n'est jamais envoye au serveur ni ecrit dans ses journaux.
+    return f" Suivi : {base}/suivi/{cmd.id_commande}#{cmd.jeton_suivi}"
+
+
 class BoutiqueService:
     @staticmethod
     @transaction.atomic
@@ -172,6 +181,7 @@ class BoutiqueService:
         frais_livraison_fcfa: int = 0,
         canal_vente: str = "EN_LIGNE",
         correlation_id: str = "",
+        ip: str = "",
     ) -> Commande:
         idemp_uuid = require_uuid(idemp_key, "Idempotency-Key")
         creneau_uuid = require_uuid(id_creneau_ref, "idCreneau")
@@ -219,6 +229,8 @@ class BoutiqueService:
 
         if not user_id and (not final_nom or not final_tel):
             raise UnprocessableProblem("Nom et téléphone du destinataire requis pour une commande visiteur.")
+        if canal == "EN_LIGNE":
+            _limiter_commandes_en_attente(user_id=user_id, telephone=final_tel, ip=ip)
 
         if getattr(settings, "ORDER_WINDOW_ENABLED", False):
             dispo_code, dispo_resp = call_internal_service(
@@ -409,7 +421,7 @@ class BoutiqueService:
                 "canal": "SMS",
                 "contact_destinataire": final_tel or "client",
                 "langue": "fr",
-                "variables": {"reference": cmd.reference, "montant": str(montant_total)},
+                "variables": {"reference": cmd.reference, "montant": str(montant_total), "suivi": texte_lien_suivi(cmd)},
             },
         )
         return cmd
@@ -628,3 +640,34 @@ def _replay_outbox_event(evt: EvenementOutbox) -> bool:
         return code_http < 500
     logger.warning("Type d'outbox non rejouable : %s", evt.type_evenement)
     return True
+
+
+# R37 / R38 : regroupe en fin de fichier.
+from django.db.models import Q  # noqa: E402
+from okok_common.exceptions import TooManyRequestsProblem  # noqa: E402
+
+
+def _limiter_commandes_en_attente(*, user_id: str | None, telephone: str, ip: str) -> None:
+    """R38 : limite les commandes non payees par telephone (ou compte) et le nombre de commandes par adresse IP."""
+    max_attente = int(getattr(settings, "COMMANDES_EN_ATTENTE_MAX", 3))
+    en_attente = Commande.objects.filter(statut_commande="EN_ATTENTE_PAIEMENT", expire_reservation_a__gt=timezone.now())
+    cibles = Q(tel_visiteur=telephone) if telephone else Q()
+    if user_id:
+        cibles = (cibles | Q(id_client_ref=user_id)) if telephone else Q(id_client_ref=user_id)
+    if (telephone or user_id) and en_attente.filter(cibles).count() >= max_attente:
+        raise TooManyRequestsProblem(
+            f"Vous avez déjà {max_attente} commandes en attente de paiement. Payez-les ou attendez leur expiration (15 min)."
+        )
+    redis_client = getattr(settings, "OKOK_REDIS_CACHE", None)
+    if not ip or redis_client is None:
+        return
+    cle = f"okok:commandes:ip:{ip}"
+    try:
+        nb = redis_client.incr(cle)
+        if nb == 1:
+            redis_client.expire(cle, 15 * 60)
+    except Exception:  # cache indisponible : la limite par telephone reste active
+        logger.warning("R38 : compteur de commandes par IP indisponible")
+        return
+    if nb > int(getattr(settings, "COMMANDES_PAR_IP_MAX_15MIN", 10)):
+        raise TooManyRequestsProblem("Trop de commandes depuis cette connexion. Réessayez dans quelques minutes.")

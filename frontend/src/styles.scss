@@ -308,13 +308,39 @@ header.page.topbar { padding-top: 8px; padding-bottom: 0; min-height: 68px; }
 .page-desk .muted { color: #3d433a; }
 .page-desk .table td strong,
 .page-desk .card .between > strong { font-size: 15px; }
-.table { width: 100%; border-collapse: collapse; }
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 80;
+  padding: 10px 14px;
+  background: var(--green);
+  color: var(--paper);
+}
+.skip-link:focus { top: 12px; }
+.cart-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.icon-btn { position: relative; }
+.page-desk .card:has(.table) { overflow-x: auto; }
+.table { width: 100%; min-width: 560px; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 14px 12px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
 .table td .btn, .table td .btn-ghost, .table td .btn-danger { margin: 4px 0; }
 .table th { color: var(--muted); font-weight: 600; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 20px; }
-.filters button { min-height: 40px; }
+.filters button { min-height: 44px; }
 .stars { color: var(--orange); letter-spacing: 1px; font-weight: 700; }
 
 .bottom-nav {
@@ -448,6 +474,8 @@ body:has(app-desk-layout) app-desk-layout {
   padding: 8px 12px 20px;
 }
 .desk-mobile { display: none; padding: 16px; gap: 12px; }
+.desk-mobile nav { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.desk-mobile .chip { flex: 0 0 auto; min-height: 44px; }
 
 .menu-grid {
   display: grid;
@@ -486,8 +514,8 @@ body:has(app-desk-layout) app-desk-layout {
   padding: 4px;
 }
 .qty button {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 6px;
   background: #fffdf6;
@@ -616,7 +644,7 @@ body:has(app-desk-layout) app-desk-layout {
 .auth-brand {
   background:
     linear-gradient(180deg, rgba(0, 40, 32, 0.28), rgba(0, 40, 32, 0.78)),
-    url('/photos/okok-naturel.jpg') center/cover;
+    url('/photos/okok-manioc.jpg') center/cover;
   color: #f4f3e7;
   padding: 56px 48px;
   display: grid;

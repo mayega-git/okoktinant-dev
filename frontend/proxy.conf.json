@@ -1,12 +1,12 @@
 {
   "/api/v1": {
-    "target": "https://13.61.200.36",
-    "secure": false,
+    "target": "https://okoktinent.duckdns.org",
+    "secure": true,
     "changeOrigin": true
   },
   "/media": {
-    "target": "https://13.61.200.36",
-    "secure": false,
+    "target": "https://okoktinent.duckdns.org",
+    "secure": true,
     "changeOrigin": true
   }
 }

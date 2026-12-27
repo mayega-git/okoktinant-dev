@@ -6,6 +6,15 @@ from rest_framework.permissions import BasePermission
 from .internes import COMMUN, appelant
 
 
+class RefusParDefaut(BasePermission):
+    """R06 : permission par defaut de DRF. Une vue qui n'a pas declare ses permissions refuse tout appel."""
+
+    message = "Accès refusé."
+
+    def has_permission(self, request, view) -> bool:
+        return False
+
+
 class HasRole(BasePermission):
     """Require authenticated user whose JWT role matches view.allowed_roles."""
 

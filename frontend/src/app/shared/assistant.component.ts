@@ -1,10 +1,11 @@
-import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiFacade } from '../core/api.facade';
 import { dishPhoto } from '../core/dish';
 import { fcfa } from '../core/money';
 import { IaSuggestion, Produit } from '../core/models';
+import { familleOkok, normalise } from '../core/offre';
 import { IconComponent } from './icon.component';
 
 interface Suggestion {
@@ -19,21 +20,21 @@ interface Message {
   empty?: boolean;
 }
 
-const PROMPTS = ['Pas trop gras', 'Un plat copieux', 'Le mieux noté', 'Sans arachide'];
+const PROMPTS = ['Sucré ou salé ?', 'Bâton ou manioc ?', 'Comment commander ?', 'Mardi ou jeudi ?'];
 
 @Component({
   selector: 'app-assistant',
   imports: [FormsModule, RouterLink, IconComponent],
   template: `
     @if (open()) {
-      <section class="assistant-panel" role="dialog" aria-label="Assistant OkokTinent">
+      <section id="assistant-panel" class="assistant-panel" role="dialog" aria-modal="true" aria-labelledby="assistant-title" #panel>
         <header class="assistant-head">
           <span class="assistant-badge"><app-icon name="sparkles" [size]="18" /></span>
           <div>
-            <strong>Assistant OkokTinent</strong>
-            <small>Dites ce qui vous fait envie, il choisit dans la carte du jour.</small>
+            <strong id="assistant-title">Aide OkokTinent</strong>
+            <small>Je vous aide à choisir l’okok sucré ou salé, l’accompagnement et le créneau.</small>
           </div>
-          <button type="button" class="assistant-close" aria-label="Fermer l’assistant" (click)="open.set(false)">
+          <button type="button" class="assistant-close" aria-label="Fermer l’assistant" (click)="fermer()">
             <app-icon name="close" [size]="18" />
           </button>
         </header>
@@ -57,12 +58,12 @@ const PROMPTS = ['Pas trop gras', 'Un plat copieux', 'Le mieux noté', 'Sans ara
                 </div>
               }
               @if (m.empty) {
-                <a class="assistant-link" routerLink="/catalogue" (click)="open.set(false)">Voir toute la carte</a>
+                <a class="assistant-link" routerLink="/catalogue" (click)="open.set(false)">Voir la carte de l’okok</a>
               }
             </div>
           }
           @if (busy()) {
-            <div class="assistant-msg"><p class="assistant-typing">L’assistant cherche dans la carte…</p></div>
+            <div class="assistant-msg"><p class="assistant-typing">Je regarde la carte de l’okok…</p></div>
           }
         </div>
 
@@ -79,7 +80,7 @@ const PROMPTS = ['Pas trop gras', 'Un plat copieux', 'Le mieux noté', 'Sans ara
             name="q"
             [(ngModel)]="draft"
             maxlength="200"
-            placeholder="Ex. un okok pas trop salé, avec bâton"
+            placeholder="Ex. okok sucré avec bâton, mardi"
             autocomplete="off"
             aria-label="Votre demande"
           />
@@ -92,19 +93,21 @@ const PROMPTS = ['Pas trop gras', 'Un plat copieux', 'Le mieux noté', 'Sans ara
     <button
       type="button"
       class="assistant-fab"
+      #fab
       [class.on]="open()"
       [attr.aria-expanded]="open()"
+      aria-controls="assistant-panel"
       (click)="toggle()"
     >
       <app-icon [name]="open() ? 'close' : 'sparkles'" [size]="18" />
-      <span>{{ open() ? 'Fermer' : 'Assistant' }}</span>
+      <span>{{ open() ? 'Fermer' : 'Aide okok' }}</span>
     </button>
   `,
   styles: `
     :host { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: grid; justify-items: end; gap: 12px; }
     .assistant-fab {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 12px 18px; border: 0; border-radius: 999px;
+      min-height: 44px; padding: 12px 18px; border: 0; border-radius: 999px;
       background: var(--green); color: var(--paper);
       font: 600 14px/1 var(--font); cursor: pointer;
       transition: background 0.2s ease, transform 0.2s ease;
@@ -167,12 +170,12 @@ const PROMPTS = ['Pas trop gras', 'Un plat copieux', 'Le mieux noté', 'Sans ara
       padding: 12px 16px 16px; border-top: 1px solid var(--line);
     }
     .assistant-form input {
-      min-width: 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 999px;
+      min-width: 0; min-height: 44px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 999px;
       background: var(--paper); font: 400 14px/1.2 var(--font); color: var(--ink);
     }
     .assistant-form input:focus { outline: 2px solid var(--green-soft); border-color: var(--green); }
     .assistant-send {
-      width: 42px; height: 42px; border: 0; border-radius: 50%; display: grid; place-items: center;
+      width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center;
       background: var(--green); color: var(--paper); cursor: pointer;
     }
     .assistant-send:disabled { opacity: 0.45; cursor: default; }
@@ -185,10 +188,12 @@ const PROMPTS = ['Pas trop gras', 'Un plat copieux', 'Le mieux noté', 'Sans ara
 export class AssistantComponent {
   private readonly api = inject(ApiFacade);
   @ViewChild('thread') private thread?: ElementRef<HTMLElement>;
+  @ViewChild('panel') private panel?: ElementRef<HTMLElement>;
+  @ViewChild('fab') private fab?: ElementRef<HTMLButtonElement>;
   readonly open = signal(false);
   readonly busy = signal(false);
   readonly messages = signal<Message[]>([
-    { from: 'bot', text: 'Bonjour. Que voulez-vous manger aujourd’hui ? Décrivez une envie, un budget ou un aliment à éviter.' },
+    { from: 'bot', text: 'Bonjour. Je vous aide à commander l’okok du campus : sucré ou salé, bâton ou manioc, créneau du mardi ou du jeudi.' },
   ]);
   readonly prompts = PROMPTS;
   readonly fcfa = fcfa;
@@ -197,7 +202,40 @@ export class AssistantComponent {
   private catalogue?: Promise<Produit[]>;
 
   toggle(): void {
-    this.open.update((v) => !v);
+    if (this.open()) this.fermer();
+    else {
+      this.open.set(true);
+      queueMicrotask(() => this.panel?.nativeElement.querySelector<HTMLElement>('button, input, a')?.focus());
+    }
+  }
+
+  fermer(): void {
+    this.open.set(false);
+    queueMicrotask(() => this.fab?.nativeElement.focus());
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKey(event: KeyboardEvent): void {
+    if (!this.open()) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.fermer();
+      return;
+    }
+    if (event.key !== 'Tab' || !this.panel) return;
+    const nodes = [...this.panel.nativeElement.querySelectorAll<HTMLElement>('button, input, a, [tabindex]:not([tabindex="-1"])')].filter(
+      (el) => !el.hasAttribute('disabled'),
+    );
+    if (!nodes.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   async ask(text: string): Promise<void> {
@@ -207,21 +245,31 @@ export class AssistantComponent {
     this.push({ from: 'user', text: preferences });
     this.busy.set(true);
     try {
-      const [reco, produits] = await Promise.all([
-        this.api.iaRecommandations({ contexte: 'chat', preferences, langue: 'fr', limite: 3 }),
-        this.loadCatalogue(),
-      ]);
+      const produits = await this.loadCatalogue();
+      const local = this.reponseLocale(preferences, produits);
+      if (local) {
+        this.push(local);
+        return;
+      }
+      const reco = await this.api.iaRecommandations({ contexte: 'chat', preferences, langue: 'fr', limite: 3 });
       const suggestions = this.toSuggestions(reco.items, produits);
-      const disponibles = produits
-        .filter((p) => p.statut_publication === 'PUBLIE' && p.stock_disponible > 0)
-        .slice(0, 3)
-        .map((produit) => ({ produit, motif: 'Disponible aujourd’hui' }));
       if (suggestions.length) {
-        this.push({ from: 'bot', text: suggestions.length > 1 ? 'Voici ce que je vous propose :' : 'Je vous propose ce plat :', suggestions });
-      } else if (disponibles.length) {
-        this.push({ from: 'bot', text: 'Je n’ai pas de choix précis pour cette demande. Voici ce qui est disponible aujourd’hui :', suggestions: disponibles });
+        this.push({
+          from: 'bot',
+          text: suggestions.length > 1 ? 'Voici les okok qui correspondent à votre demande :' : 'Voici l’okok qui correspond à votre demande :',
+          suggestions,
+        });
       } else {
-        this.push({ from: 'bot', text: 'Je n’ai pas de suggestion pour le moment : les plats du jour sont épuisés. Parcourez la carte.', empty: true });
+        const disponibles = this.disponibles(produits);
+        if (disponibles.length) {
+          this.push({
+            from: 'bot',
+            text: 'Le service de suggestion n’a rien renvoyé pour cette demande. Voici l’okok encore disponible, pour que vous choisissiez vous-même :',
+            suggestions: disponibles,
+          });
+        } else {
+          this.push({ from: 'bot', text: 'Aucun okok n’est disponible pour le moment. La carte reste visible.', empty: true });
+        }
       }
     } catch (err) {
       const offline = (err as { status?: number }).status === 0;
@@ -229,12 +277,47 @@ export class AssistantComponent {
         from: 'bot',
         text: offline
           ? 'Pas de connexion Internet : je ne peux pas répondre. Réessayez une fois reconnecté.'
-          : 'L’assistant ne répond pas pour le moment. La carte reste disponible.',
+          : 'Je ne peux pas joindre le service de suggestion. La carte de l’okok reste disponible.',
         empty: true,
       });
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private reponseLocale(texte: string, produits: Produit[]): Message | null {
+    const q = normalise(texte);
+    const stock = this.disponibles(produits);
+    if (q.includes('comment commander') || q === 'commander') {
+      return { from: 'bot', text: 'Ouvrez la carte, choisissez okok sucré ou okok salé, puis bâton ou manioc. Ajoutez au panier, prenez le créneau du mardi ou du jeudi, et payez par MoMo, Orange Money ou espèces. Un compte n’est pas obligatoire.', empty: true };
+    }
+    if (q.includes('mardi') || q.includes('jeudi') || q.includes('creneau') || q.includes('horaire')) {
+      return { from: 'bot', text: 'L’okok est servi le mardi et le jeudi, de 12h à 14h. Vous retirez à l’ENSPY ou vous faites livrer dans une zone du campus.' };
+    }
+    if (q.includes('baton') || q.includes('manioc') || q.includes('accompagnement')) {
+      return { from: 'bot', text: 'L’accompagnement est le bâton de manioc ou le manioc. Choisissez-en un sur la fiche de l’okok, avant d’ajouter au panier.' };
+    }
+    if (q.includes('sucre') || q.includes('sale') || q.includes('sucre ou sale')) {
+      const sucre = stock.filter((s) => familleOkok(s.produit.nom) === 'sucre');
+      const sale = stock.filter((s) => familleOkok(s.produit.nom) === 'sale');
+      const choix = [...sucre, ...sale];
+      if (!choix.length) {
+        return { from: 'bot', text: 'L’okok sucré est plus doux. L’okok salé est servi sans sucre. Aucune portion n’est disponible pour le moment.', empty: true };
+      }
+      return {
+        from: 'bot',
+        text: 'L’okok sucré est plus doux. L’okok salé est servi sans sucre. Voici ce qui reste disponible :',
+        suggestions: choix.slice(0, 3),
+      };
+    }
+    return null;
+  }
+
+  private disponibles(produits: Produit[]): Suggestion[] {
+    return produits
+      .filter((p) => p.statut_publication === 'PUBLIE' && p.stock_disponible > 0)
+      .slice(0, 3)
+      .map((produit) => ({ produit, motif: `${produit.stock_disponible} disponible(s)` }));
   }
 
   private toSuggestions(items: IaSuggestion[], produits: Produit[]): Suggestion[] {

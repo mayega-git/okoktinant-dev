@@ -20,7 +20,7 @@ import { PhotoPickComponent } from '../../shared/photo-pick.component';
           <div>
             <p class="kicker">Cuisine</p>
             <h1>Mes produits</h1>
-            <p class="muted">Prix, stocks et publication des plats du campus.</p>
+            <p class="muted">Prix, quantité d’okok disponible et publication.</p>
           </div>
           <a routerLink="/fournisseur/proposer" class="btn">Proposer</a>
         </div>
@@ -28,7 +28,7 @@ import { PhotoPickComponent } from '../../shared/photo-pick.component';
       <div class="grid-3" style="margin-bottom:16px">
         <article class="card kpi"><span class="kpi-label">Références</span><strong>{{ produits().length }}</strong></article>
         <article class="card kpi"><span class="kpi-label">Publiés</span><strong>{{ count('PUBLIE') }}</strong></article>
-        <article class="card kpi"><span class="kpi-label">Stock bas</span><strong>{{ bas() }}</strong></article>
+        <article class="card kpi"><span class="kpi-label">Quantité basse</span><strong>{{ bas() }}</strong></article>
       </div>
       @if (!produits().length) {
         <div class="card empty">Aucun produit. <a routerLink="/fournisseur/proposer">Proposer un plat</a></div>
@@ -43,12 +43,12 @@ import { PhotoPickComponent } from '../../shared/photo-pick.component';
                 <span class="chip" [class.warn]="p.stock_disponible <= p.stock_seuil_critique">{{ p.statut_publication | label }}</span>
               </div>
             </div>
-            <p class="tiny">{{ fcfa(p.prix_fcfa) }} · stock {{ p.stock_disponible }} · {{ p.poids_net_g }} g</p>
+            <p class="tiny">{{ fcfa(p.prix_fcfa) }} · {{ p.stock_disponible }} disponible(s) · {{ p.poids_net_g }} g</p>
             <p class="tiny">{{ p.composition }}</p>
             <app-photo-pick label="Photo du plat" [value]="p.image_url || ''" [fallback]="p.nom" (valueChange)="p.image_url = $event" />
             <div class="grid-2">
               <div class="field"><label>Prix</label><input type="number" [(ngModel)]="p.prix_fcfa" /></div>
-              <div class="field"><label>Stock</label><input type="number" [(ngModel)]="p.stock_disponible" /></div>
+              <div class="field"><label>Quantité d’okok disponible</label><input type="number" min="0" [(ngModel)]="p.stock_disponible" /></div>
             </div>
             <div class="row wrap">
               @if (confirming() === p.id_produit) {
@@ -102,7 +102,7 @@ export class FournisseurProductsPage {
       return;
     }
     if (!Number.isInteger(stock) || stock < 0) {
-      this.toast.error(`${p.nom} : le stock doit être un nombre entier positif ou nul.`);
+      this.toast.error(`${p.nom} : la quantité disponible doit être un nombre entier positif ou nul.`);
       return;
     }
     try {

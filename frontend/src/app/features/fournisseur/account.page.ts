@@ -9,6 +9,7 @@ import { AuthService } from '../../core/auth.service';
 import { fcfa } from '../../core/money';
 import { Avis, Commande, Produit } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
+import { commentaireVisible } from '../../core/offre';
 import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
@@ -79,7 +80,7 @@ import { LabelPipe } from '../../shared/label.pipe';
           <section class="card">
             <h2>Derniers avis</h2>
             @for (a of avis().slice(0, 3); track a.id_avis) {
-              <p style="margin:8px 0"><strong>{{ a.auteur }} · {{ a.note }}/5</strong><br /><span class="tiny">{{ a.commentaire }}</span></p>
+              <p style="margin:8px 0"><strong>{{ a.auteur }} · {{ a.note }}/5</strong>@if (commentaireVisible(a.commentaire)) {<br /><span class="tiny">{{ commentaireVisible(a.commentaire) }}</span>}</p>
             }
           </section>
         </div>
@@ -100,6 +101,7 @@ export class FournisseurAccountPage {
   readonly publies = signal(0);
   readonly bas = signal<Produit[]>([]);
   readonly fcfa = fcfa;
+  readonly commentaireVisible = commentaireVisible;
   readonly dishPhoto = dishPhoto;
 
   constructor() {

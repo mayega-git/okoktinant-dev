@@ -33,7 +33,7 @@ import { LogoComponent } from '../../shared/logo.component';
         [transition]="ease"
       >
         @if (etape() === 1) {
-          <form (ngSubmit)="demander()">
+          <form (ngSubmit)="demander()" novalidate>
             <p class="kicker">Étape 1 sur 2</p>
             <h2>Votre compte</h2>
             <div class="field">
@@ -44,7 +44,7 @@ import { LogoComponent } from '../../shared/logo.component';
             <div class="auth-links"><a routerLink="/connexion">Retour à la connexion</a></div>
           </form>
         } @else {
-          <form (ngSubmit)="confirmer()">
+          <form (ngSubmit)="confirmer()" novalidate>
             <p class="kicker">Étape 2 sur 2</p>
             <h2>Code et nouveau mot de passe</h2>
             <p class="tiny">Si un compte correspond, le code vient d’être envoyé par e-mail. Pensez aux courriers indésirables.</p>

@@ -4,6 +4,7 @@ import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { ToastService } from '../../core/toast.service';
 import { Avis, Produit } from '../../core/models';
+import { commentaireVisible } from '../../core/offre';
 import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
@@ -32,7 +33,9 @@ import { LabelPipe } from '../../shared/label.pipe';
                 <div>
                   <div class="between"><strong>{{ a.auteur_nom || a.auteur || 'Client' }}</strong><span>{{ a.note }}/5</span></div>
                   <p class="tiny">{{ a.produit_nom || nomOf(a.produit) }} · {{ a.statut_moderation | label }} · {{ a.date_publication.slice(0, 10) }}</p>
-                  <p>{{ a.commentaire }}</p>
+                  @if (commentaireVisible(a.commentaire)) {
+                    <p>{{ commentaireVisible(a.commentaire) }}</p>
+                  }
                 </div>
               </div>
             </article>
@@ -47,6 +50,7 @@ export class FournisseurReviewsPage {
   private readonly toast = inject(ToastService);
   readonly avis = signal<Avis[]>([]);
   readonly produits = signal<Produit[]>([]);
+  readonly commentaireVisible = commentaireVisible;
 
   moyenne(): string {
     if (!this.avis().length) return '—';

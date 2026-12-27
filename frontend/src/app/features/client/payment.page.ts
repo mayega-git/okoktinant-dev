@@ -2,6 +2,7 @@ import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
+import { pollWhileVisible } from '../../core/poll';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Commande, Paiement } from '../../core/models';
@@ -42,17 +43,17 @@ const POLL_WINDOW_MS = 3 * 60 * 1000;
           }
           @if (!paiement()) {
             <div class="field">
-              <label>Opérateur</label>
-              <select [(ngModel)]="operateur">
+              <label for="operateur">Opérateur</label>
+              <select id="operateur" [(ngModel)]="operateur">
                 <option value="MTN_MOMO">MTN MoMo</option>
                 <option value="ORANGE_MONEY">Orange Money</option>
                 @if (sandbox) {
-                  <option value="SANDBOX">Sandbox (test)</option>
+                  <option value="SANDBOX">Mode test</option>
                 }
                 <option value="ESPECES">Espèces à la remise</option>
               </select>
             </div>
-            <div class="field"><label>Téléphone payeur</label><input [(ngModel)]="tel" /></div>
+            <div class="field"><label for="tel-payeur">Téléphone payeur</label><input id="tel-payeur" [(ngModel)]="tel" inputmode="tel" autocomplete="tel" /></div>
             <button class="btn" type="button" [disabled]="busy() || expired()" (click)="pay()">Payer</button>
           } @else {
             <p>Statut : <strong>{{ paiement()!.statut_paiement | label }}</strong></p>
@@ -90,7 +91,7 @@ export class PaymentPage implements OnDestroy {
   readonly sandbox = !environment.production || environment.demoMode;
   operateur = 'MTN_MOMO';
   tel = sessionStorage.getItem('okok_last_tel') || '';
-  private poll?: ReturnType<typeof setInterval>;
+  private stopPoll?: () => void;
   private pollUntil = 0;
   private tick?: ReturnType<typeof setInterval>;
 
@@ -99,7 +100,7 @@ export class PaymentPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.poll) clearInterval(this.poll);
+    this.stopPoll?.();
     if (this.tick) clearInterval(this.tick);
   }
 
@@ -111,7 +112,7 @@ export class PaymentPage implements OnDestroy {
       return;
     }
     try {
-      const cmd = await this.api.commande(id, this.tel);
+      const cmd = await this.api.commande(id);
       this.commande.set(cmd);
       if (!this.tel) this.tel = cmd.tel_destinataire || cmd.tel_visiteur || '';
       if (cmd.statut_commande !== 'EN_ATTENTE_PAIEMENT') {
@@ -188,7 +189,7 @@ export class PaymentPage implements OnDestroy {
     this.stopPolling();
     this.pollUntil = Date.now() + POLL_WINDOW_MS;
     this.waiting.set(true);
-    this.poll = setInterval(() => {
+    this.stopPoll = pollWhileVisible(() => {
       if (Date.now() > this.pollUntil) {
         this.stopPolling();
         this.toast.show('Pas encore de confirmation de l’opérateur. Validez le débit, puis appuyez sur « Vérifier le paiement ».');
@@ -199,14 +200,14 @@ export class PaymentPage implements OnDestroy {
   }
 
   private stopPolling(): void {
-    if (this.poll) clearInterval(this.poll);
-    this.poll = undefined;
+    this.stopPoll?.();
+    this.stopPoll = undefined;
     this.waiting.set(false);
   }
 
   private async refreshPay(id: string): Promise<void> {
     try {
-      const paiement = await this.api.paiement(id, this.tel);
+      const paiement = await this.api.paiement(id, this.commande()?.id_commande || '');
       this.paiement.set(paiement);
       if (paiement.statut_paiement === 'PAYE') {
         this.stopPolling();

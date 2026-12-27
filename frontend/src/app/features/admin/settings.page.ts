@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiFacade } from '../../core/api.facade';
+import { labelJour } from '../../core/creneau';
 import { detailOf } from '../../core/errors';
 import { Creneau, Zone } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
@@ -66,9 +67,7 @@ export class AdminSettingsPage {
   }
 
   jour(c: Creneau): string {
-    if (c.jour_semaine === 3) return 'Jeudi';
-    if (c.jour_semaine === 1) return 'Mardi';
-    return 'Créneau';
+    return c.date_specifique || labelJour(c.jour_semaine) || 'Créneau';
   }
 
   constructor() {

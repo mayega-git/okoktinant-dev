@@ -23,7 +23,7 @@ import { LogoComponent } from '../shared/logo.component';
           Déconnexion
         </button>
       </header>
-      <router-outlet />
+      <div id="contenu"><router-outlet /></div>
       <nav class="bottom-nav">
         <a routerLink="/livreur/courses" routerLinkActive="active"><app-icon name="bike" /> Courses</a>
         <a routerLink="/livreur/course" routerLinkActive="active"><app-icon name="map" /> En cours</a>

@@ -21,8 +21,8 @@ import { LabelPipe } from '../../shared/label.pipe';
       </div>
       <div class="split-desk">
         <form class="card stack" (ngSubmit)="submit()">
-          <div class="field"><label>Code PIN client</label><input name="pin" [(ngModel)]="code" required /></div>
-          <div class="field"><label>Température à l’arrivée (°C)</label><input name="temp" type="number" [(ngModel)]="temp" required /></div>
+          <div class="field"><label for="pin">Code PIN client</label><input id="pin" name="pin" [(ngModel)]="code" required inputmode="numeric" maxlength="4" autocomplete="one-time-code" /></div>
+          <div class="field"><label for="temp">Température à l’arrivée (°C)</label><input id="temp" name="temp" type="number" [(ngModel)]="temp" required /></div>
           <label class="row"><input type="checkbox" [(ngModel)]="scelle" name="scelle" /> Scellé intact</label>
           @if (demo) { <p class="tiny">Démo : PIN 4821, température ≥ 60 °C.</p> }
           <button class="btn" type="submit" [disabled]="busy()">Confirmer la remise</button>

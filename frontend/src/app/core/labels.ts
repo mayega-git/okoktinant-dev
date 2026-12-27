@@ -48,8 +48,9 @@ const LABELS: Record<string, string> = {
   MOBILE_MONEY: 'Mobile money',
   SANDBOX: 'Sandbox',
 
-  PLAT_CUISINE: 'Plat cuisiné',
-  FEUILLES_CONDITIONNEES: 'Feuilles conditionnées',
+  PLAT_CUISINE: 'Okok',
+  FEUILLES_CONDITIONNEES: 'Okok',
+  OKOK: 'Okok',
 
   POURCENTAGE: 'Pourcentage',
   MONTANT: 'Montant fixe',

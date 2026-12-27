@@ -1,7 +1,8 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ApiFacade } from '../../core/api.facade';
+import { pollWhileVisible } from '../../core/poll';
 import { detailOf } from '../../core/errors';
 import { Livraison } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
@@ -36,7 +37,7 @@ import { LabelPipe } from '../../shared/label.pipe';
                 <strong>{{ c.reference_commande }}</strong>
                 <p class="tiny">{{ c.nom_zone || c.quartier }} · {{ c.adresse_livraison || c.adresse }}</p>
               </div>
-              <a routerLink="/livreur/courses" class="tiny">Accepter</a>
+              <button class="btn" type="button" [disabled]="busy()" (click)="accepter(c.id_livraison)">Accepter</button>
             </div>
           }
         </section>
@@ -68,18 +69,20 @@ import { LabelPipe } from '../../shared/label.pipe';
 export class ActiveCoursePage implements OnDestroy {
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
   readonly course = signal<Livraison | null>(null);
   readonly ouvertes = signal<Livraison[]>([]);
-  private gps?: ReturnType<typeof setInterval>;
+  readonly busy = signal(false);
+  private stopGps?: () => void;
   private gpsWarned = false;
 
   constructor() {
     void this.load();
-    this.gps = setInterval(() => void this.ping(), 30000);
+    this.stopGps = pollWhileVisible(() => void this.ping(), 30000);
   }
 
   ngOnDestroy(): void {
-    if (this.gps) clearInterval(this.gps);
+    this.stopGps?.();
   }
 
   private async load(): Promise<void> {
@@ -98,11 +101,45 @@ export class ActiveCoursePage implements OnDestroy {
     }
   }
 
+  async accepter(id: string): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.api.accepterCourse(id);
+      this.toast.success('Course acceptée.');
+      await this.load();
+      await this.router.navigateByUrl('/livreur/course');
+    } catch (err) {
+      this.toast.error(detailOf(err, 'La course n’a pas pu être acceptée.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   async start(): Promise<void> {
     const c = this.course();
     if (!c) return;
+    let lat: number;
+    let lon: number;
     try {
-      await this.api.demarrerCourse(c.id_livraison);
+      const pos = await this.position();
+      lat = pos.coords.latitude;
+      lon = pos.coords.longitude;
+    } catch (err) {
+      if (environment.demoMode) {
+        lat = 3.8667;
+        lon = 11.5167;
+      } else {
+        const denied = (err as GeolocationPositionError).code === 1;
+        this.toast.error(
+          denied
+            ? 'Position GPS refusée : autorisez la localisation pour démarrer la tournée.'
+            : 'Position GPS indisponible. Activez la localisation avant de démarrer.',
+        );
+        return;
+      }
+    }
+    try {
+      await this.api.demarrerCourse(c.id_livraison, lat, lon);
       this.toast.success('Tournée démarrée. Le client suit votre position.');
       await this.load();
       void this.ping();

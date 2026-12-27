@@ -15,19 +15,19 @@ import { LabelPipe } from '../../shared/label.pipe';
       <div class="page-head">
         <p class="kicker">Boutique</p>
         <h1>Catalogue</h1>
-        <p class="muted">Plats publiés, stocks et prix de vente.</p>
+        <p class="muted">Okok publié, quantité disponible et prix de vente.</p>
       </div>
       <div class="grid-3" style="margin-bottom:16px">
         <article class="card kpi"><span class="kpi-label">Produits</span><strong>{{ produits().length }}</strong></article>
         <article class="card kpi"><span class="kpi-label">Publiés</span><strong>{{ publies() }}</strong></article>
-        <article class="card kpi"><span class="kpi-label">Stock bas</span><strong>{{ bas() }}</strong></article>
+        <article class="card kpi"><span class="kpi-label">Quantité basse</span><strong>{{ bas() }}</strong></article>
       </div>
       @if (!produits().length) {
         <div class="card empty">Aucun produit en catalogue.</div>
       } @else {
       <div class="card">
         <table class="table">
-          <thead><tr><th>Produit</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Statut</th></tr></thead>
+          <thead><tr><th>Okok</th><th>Menu</th><th>Prix</th><th>Quantité</th><th>Statut</th></tr></thead>
           <tbody>
             @for (p of produits(); track p.id_produit) {
               <tr>

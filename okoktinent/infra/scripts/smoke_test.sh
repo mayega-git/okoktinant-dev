@@ -98,6 +98,6 @@ echo "[OK]    POST /api/v1/auth/login (RFC 7807 problem+json) -> HTTP 401"
 RAND_SUF=$(python3 -c 'import random; print(random.randint(100000,999999))')
 check_status POST "/api/v1/auth/register" 201 \
     "${HDR_KEY[@]}" -H "Content-Type: application/json" \
-    -d "{\"nom\":\"SmokeTest\",\"telephone\":\"+237699${RAND_SUF}\",\"motDePasse\":\"SmokeOkok123!\"}"
+    -d "{\"acceptePolitique\":true,\"nom\":\"SmokeTest\",\"telephone\":\"+237699${RAND_SUF}\",\"motDePasse\":\"SmokeOkok123!\"}"
 
 echo "=== Tous les smoke tests ont réussi ==="

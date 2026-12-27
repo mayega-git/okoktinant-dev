@@ -109,29 +109,9 @@ const supps = [
 export const demoMenus: Menu[] = [
   {
     id_menu: 'm-blanc',
-    nom: 'Okok au sucre blanc',
+    nom: 'Okok sucré',
     categorie: 'PLAT_CUISINE',
-    description: 'Okok sucré au sucre blanc, portion 250 g.',
-    image_url: '',
-    statut: 'ACTIF',
-    accompagnements: accomp,
-    supplements: supps,
-  },
-  {
-    id_menu: 'm-brun',
-    nom: 'Okok au sucre brun',
-    categorie: 'PLAT_CUISINE',
-    description: 'Okok au sucre brun, portion 250 g.',
-    image_url: '',
-    statut: 'ACTIF',
-    accompagnements: accomp,
-    supplements: supps,
-  },
-  {
-    id_menu: 'm-plantain',
-    nom: 'Okok au plantain mûr',
-    categorie: 'PLAT_CUISINE',
-    description: 'Okok au plantain mûr pilé, portion 250 g.',
+    description: 'Okok sucré, portion 250 g, avec bâton ou manioc.',
     image_url: '',
     statut: 'ACTIF',
     accompagnements: accomp,
@@ -139,32 +119,19 @@ export const demoMenus: Menu[] = [
   },
   {
     id_menu: 'm-naturel',
-    nom: 'Okok naturel',
+    nom: 'Okok salé',
     categorie: 'PLAT_CUISINE',
-    description: 'Okok non sucré, portion 250 g.',
+    description: 'Okok salé, sans sucre, portion 250 g, avec bâton ou manioc.',
     image_url: '',
     statut: 'ACTIF',
     accompagnements: accomp,
-    supplements: supps,
-  },
-  {
-    id_menu: 'm-feuilles',
-    nom: 'Feuilles d’okok conditionnées',
-    categorie: 'FEUILLES_CONDITIONNEES',
-    description: 'Feuilles lavées et conditionnées, prêtes à cuisiner.',
-    image_url: '',
-    statut: 'ACTIF',
-    accompagnements: [],
     supplements: [],
   },
 ];
 
 export const demoProduits: Produit[] = [
-  prod('p-blanc', 'm-blanc', 'Okok au sucre blanc', 'PLAT_CUISINE', '1500', 250, 18),
-  prod('p-brun', 'm-brun', 'Okok au sucre brun', 'PLAT_CUISINE', '1600', 250, 12),
-  prod('p-plantain', 'm-plantain', 'Okok plantain mûr', 'PLAT_CUISINE', '1700', 250, 9),
-  prod('p-naturel', 'm-naturel', 'Okok naturel', 'PLAT_CUISINE', '1400', 250, 4),
-  prod('p-feuilles', 'm-feuilles', 'Feuilles conditionnées 500 g', 'FEUILLES_CONDITIONNEES', '2000', 500, 22),
+  prod('p-blanc', 'm-blanc', 'Okok sucré', 'PLAT_CUISINE', '1500', 250, 18),
+  prod('p-naturel', 'm-naturel', 'Okok salé', 'PLAT_CUISINE', '1400', 250, 12),
 ];
 
 function prod(
@@ -235,7 +202,7 @@ export const demoPromos: Promotion[] = [
   },
   {
     id_offre: 'promo-2',
-    nom: 'Jeudi feuilles',
+    nom: 'Jeudi okok salé',
     type_reduction: 'POURCENTAGE',
     valeur: '10',
     date_debut: '2026-12-01T00:00:00Z',
@@ -265,7 +232,7 @@ export const demoCommandes: Commande[] = [
       {
         id_ligne_commande: 'lc-1',
         produit: 'p-blanc',
-        nom_produit_snapshot: 'Okok au sucre blanc',
+        nom_produit_snapshot: 'Okok sucré',
         prix_unitaire_snapshot: '1500',
         nom_accomp_snapshot: 'Bâton de manioc',
         quantite: 2,
@@ -298,8 +265,8 @@ export const demoCommandes: Commande[] = [
     lignes: [
       {
         id_ligne_commande: 'lc-2',
-        produit: 'p-brun',
-        nom_produit_snapshot: 'Okok au sucre brun',
+        produit: 'p-blanc',
+        nom_produit_snapshot: 'Okok sucré',
         prix_unitaire_snapshot: '1600',
         nom_accomp_snapshot: 'Manioc vapeur',
         quantite: 1,
@@ -328,8 +295,8 @@ export const demoCommandes: Commande[] = [
     lignes: [
       {
         id_ligne_commande: 'lc-3',
-        produit: 'p-plantain',
-        nom_produit_snapshot: 'Okok plantain mûr',
+        produit: 'p-naturel',
+        nom_produit_snapshot: 'Okok salé',
         prix_unitaire_snapshot: '1700',
         nom_accomp_snapshot: 'Bâton de manioc',
         quantite: 1,
@@ -358,8 +325,8 @@ export const demoCommandes: Commande[] = [
     lignes: [
       {
         id_ligne_commande: 'lc-4',
-        produit: 'p-feuilles',
-        nom_produit_snapshot: 'Feuilles conditionnées 500 g',
+        produit: 'p-naturel',
+        nom_produit_snapshot: 'Okok salé',
         prix_unitaire_snapshot: '2000',
         nom_accomp_snapshot: '',
         quantite: 1,
@@ -389,7 +356,7 @@ export const demoCommandes: Commande[] = [
       {
         id_ligne_commande: 'lc-5',
         produit: 'p-naturel',
-        nom_produit_snapshot: 'Okok naturel',
+        nom_produit_snapshot: 'Okok salé',
         prix_unitaire_snapshot: '1400',
         nom_accomp_snapshot: 'Manioc vapeur',
         quantite: 1,
@@ -419,7 +386,7 @@ export const demoCommandes: Commande[] = [
       {
         id_ligne_commande: 'lc-6',
         produit: 'p-blanc',
-        nom_produit_snapshot: 'Okok au sucre blanc',
+        nom_produit_snapshot: 'Okok sucré',
         prix_unitaire_snapshot: '1500',
         nom_accomp_snapshot: 'Bâton de manioc',
         quantite: 1,
@@ -552,20 +519,20 @@ export const demoAvis: Avis[] = [
   },
   {
     id_avis: 'av-3',
-    produit: 'p-brun',
+    produit: 'p-blanc',
     commande: 'cmd-2',
     note: 5,
-    commentaire: 'Sucre brun bien dosé, livré encore chaud.',
+    commentaire: 'Okok sucré bien dosé, livré encore chaud.',
     statut_moderation: 'APPROUVE',
     date_publication: '2026-12-18T13:20:00Z',
     auteur: 'Paul',
   },
   {
     id_avis: 'av-4',
-    produit: 'p-plantain',
+    produit: 'p-naturel',
     commande: 'cmd-3',
     note: 4,
-    commentaire: 'Plantain mûr, bonne portion.',
+    commentaire: 'Okok salé, bonne portion.',
     statut_moderation: 'EN_ATTENTE',
     date_publication: '2026-12-19T12:10:00Z',
     auteur: 'Aïcha',
@@ -578,7 +545,7 @@ export const demoNotifs: NotificationItem[] = [
     code_evenement: 'ALERTE_STOCK_BAS',
     canal: 'IN_APP',
     langue_utilisee: 'fr',
-    contenu_rendu: 'Stock bas : Okok naturel (4 portions).',
+    contenu_rendu: 'Quantité basse : Okok salé (4 portions).',
     statut_envoi: 'ENVOYEE',
     est_lue: false,
     date_creation: '2026-12-19T09:00:00Z',

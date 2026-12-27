@@ -1,21 +1,18 @@
 import { environment } from '../../environments/environment';
 
 export const DISH_PHOTOS = [
-  { src: '/photos/okok-mixe.jpg', label: 'Okok mixé' },
   { src: '/photos/okok-manioc.jpg', label: 'Okok et manioc' },
-  { src: '/photos/okok-naturel.jpg', label: 'Okok naturel' },
+  { src: '/photos/okok-mixe.jpg', label: 'Okok servi' },
   { src: '/photos/okok-feuilles.jpg', label: 'Feuilles d’okok' },
-  { src: '/photos/plantain.jpg', label: 'Plantain' },
   { src: '/photos/batons-manioc.jpg', label: 'Bâtons de manioc' },
 ] as const;
 
 export function dishKind(idOrName: string): string {
   const value = idOrName.toLowerCase();
   if (value.includes('feuille')) return 'feuilles';
-  if (value.includes('brun')) return 'brun';
-  if (value.includes('plantain')) return 'plantain';
-  if (value.includes('naturel')) return 'naturel';
-  return 'blanc';
+  if (value.includes('bâton') || value.includes('baton')) return 'baton';
+  if (value.includes('salé') || value.includes('sale') || value.includes('naturel')) return 'sale';
+  return 'sucre';
 }
 
 export function mediaSrc(imageUrl?: string): string {
@@ -32,14 +29,12 @@ export function dishPhoto(idOrName: string, imageUrl?: string): string {
   switch (dishKind(idOrName)) {
     case 'feuilles':
       return '/photos/okok-feuilles.jpg';
-    case 'brun':
-      return '/photos/okok-mixe.jpg';
-    case 'plantain':
-      return '/photos/plantain.jpg';
-    case 'naturel':
-      return '/photos/okok-naturel.jpg';
-    default:
+    case 'baton':
+      return '/photos/batons-manioc.jpg';
+    case 'sale':
       return '/photos/okok-manioc.jpg';
+    default:
+      return '/photos/okok-mixe.jpg';
   }
 }
 

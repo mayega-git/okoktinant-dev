@@ -1,6 +1,7 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiFacade } from '../../core/api.facade';
+import { pollWhileVisible } from '../../core/poll';
 import { detailOf } from '../../core/errors';
 import { labelOf } from '../../core/labels';
 import { fcfa } from '../../core/money';
@@ -94,7 +95,7 @@ export class AdminDeliveriesPage implements OnDestroy {
   readonly fcfa = fcfa;
   decisions: Record<string, string> = {};
   comments: Record<string, string> = {};
-  private timer?: ReturnType<typeof setInterval>;
+  private stopPoll?: () => void;
 
   count(statut: string): number {
     return this.items().filter((l) => l.statut_livraison === statut).length;
@@ -102,11 +103,11 @@ export class AdminDeliveriesPage implements OnDestroy {
 
   constructor() {
     void this.load();
-    this.timer = setInterval(() => void this.load(), 30000);
+    this.stopPoll = pollWhileVisible(() => void this.load(), 30000);
   }
 
   ngOnDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.stopPoll?.();
   }
 
   private async load(): Promise<void> {

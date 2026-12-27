@@ -11,6 +11,8 @@ const ROLE = 'okok_role';
 const CHANGE_MDP = 'okok_doit_changer_mdp';
 /** E-mail saisi à l'inscription, affiché sur la page OTP (sessionStorage, pas dans l'URL). */
 export const OTP_EMAIL_KEY = 'okok_otp_email';
+/** Téléphone de l’activation, hors URL (sessionStorage). */
+export const OTP_PHONE_KEY = 'okok_otp_phone';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

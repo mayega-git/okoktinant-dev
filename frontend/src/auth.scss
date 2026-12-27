@@ -31,7 +31,7 @@ body:has(.auth-page) { background: var(--paper); }
 .auth-page.otp .auth-visual {
   background:
     linear-gradient(180deg, rgba(0, 40, 32, 0.22), rgba(0, 40, 32, 0.78)),
-    url('/photos/okok-naturel.jpg') center 62% / cover;
+    url('/photos/okok-feuilles.jpg') center / cover;
 }
 
 .auth-visual h1 {

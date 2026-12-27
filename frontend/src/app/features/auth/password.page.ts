@@ -16,14 +16,14 @@ import { ToastService } from '../../core/toast.service';
         <p class="muted">Le nouveau mot de passe protège l’historique, les courses et le back-office.</p>
       </div>
       <div class="split-desk">
-        <form class="panel stack" (ngSubmit)="submit()">
-          <div class="field"><label>Ancien mot de passe</label><input name="old" type="password" [(ngModel)]="ancien" required /></div>
-          <div class="field"><label>Nouveau mot de passe</label><input name="new" type="password" [(ngModel)]="nouveau" required /></div>
+        <form class="panel stack" (ngSubmit)="submit()" novalidate>
+          <div class="field"><label for="old">Ancien mot de passe</label><input id="old" name="old" type="password" [(ngModel)]="ancien" required autocomplete="current-password" /></div>
+          <div class="field"><label for="new">Nouveau mot de passe</label><input id="new" name="new" type="password" [(ngModel)]="nouveau" required autocomplete="new-password" /></div>
           <button class="btn" type="submit" [disabled]="busy()">Enregistrer</button>
         </form>
         <section class="card">
           <h2>Conseils</h2>
-          <p class="muted">8 caractères minimum. Ne réutilisez pas le mot de passe démo hors de cette session.</p>
+          <p class="muted">8 caractères minimum. Choisissez un mot de passe que vous n’utilisez pas ailleurs.</p>
           <p class="tiny">Après enregistrement, vous revenez à votre espace.</p>
         </section>
       </div>

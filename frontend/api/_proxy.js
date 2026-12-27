@@ -1,7 +1,15 @@
 const https = require('node:https');
 const { URL } = require('node:url');
 
-const TARGET = process.env.API_ORIGIN || 'https://13.61.200.36';
+function apiOrigin() {
+  const raw = process.env.API_ORIGIN || 'https://okoktinent.duckdns.org';
+  const url = new URL(raw);
+  // Le certificat Let’s Encrypt est émis pour ce nom, pas pour l’adresse IP.
+  if (url.hostname === '13.61.200.36') url.hostname = 'okoktinent.duckdns.org';
+  return url.origin;
+}
+
+const TARGET = apiOrigin();
 const HOP_BY_HOP = new Set([
   'connection',
   'keep-alive',
@@ -47,7 +55,7 @@ function proxy(req, res, targetPath, search) {
       {
         method: req.method,
         headers,
-        rejectUnauthorized: false,
+        rejectUnauthorized: true,
       },
       (up) => {
         res.statusCode = up.statusCode || 502;
