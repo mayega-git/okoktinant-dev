@@ -755,7 +755,7 @@ Déploiement EB & \texttt{sudo tail -{}\allowbreak{}n 100 /\allowbreak{}var/\all
 Hooks & \texttt{sudo tail -{}\allowbreak{}n 100 /\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-{}\allowbreak{}hooks.\allowbreak{}log} \\
 \end{longtable}
 
-Les journaux des conteneurs restent sur l\textquotesingle instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l\textquotesingle instance : il n\textquotesingle est pas fixé dans les fichiers du dépôt, à contrôler avec \texttt{sudo docker inspect -{}\allowbreak{}f '\{\{.\allowbreak{}Host\allowbreak{}Config.\allowbreak{}Log\allowbreak{}Config\}\}' <conteneur>}. Nous n\textquotesingle avons encore ni centralisation ni interface de visualisation. On les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l\textquotesingle instance est remplacée.
+Les journaux des conteneurs restent sur l\textquotesingle instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l\textquotesingle instance : il n\textquotesingle est pas fixé dans les fichiers du dépôt, à contrôler avec \texttt{sudo docker inspect -{}\allowbreak{}f '\{\{.\allowbreak{}Host\allowbreak{}Config.\allowbreak{}Log\allowbreak{}Config\}\}' <conteneur>}. Ces fichiers disparaissent si l\textquotesingle instance est remplacée. Les lignes sont aussi envoyées à Loki et consultées avec Grafana (section 11.15) ; les commandes ci-dessus restent valables.
 
 Le journal d\textquotesingle accès Nginx ne contient pas de données personnelles. Son format, \texttt{sans\_\allowbreak{}donnees\_\allowbreak{}personnelles}, écrit l\textquotesingle adresse IP, l\textquotesingle heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l\textquotesingle agent utilisateur et l\textquotesingle identifiant de corrélation. Les rejets de limitation de débit sont au niveau \texttt{info}, qui n\textquotesingle est pas écrit dans le journal d\textquotesingle erreurs.
 
@@ -799,7 +799,7 @@ sudo journalctl -u okok-backup.service -n 50    # résultat ; un échec commence
 systemctl is-failed okok-backup.service         # "failed" si la dernière sauvegarde a échoué
 \end{okcode}
 
-La sauvegarde est chiffrée au repos dans S3 (\texttt{-{}\allowbreak{}-{}\allowbreak{}sse AES256}). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Aucune alerte automatique n\textquotesingle est encore en production (section 11.14) : contrôlez ces commandes, ou la date du dernier objet sous \texttt{backups/\allowbreak{}}, au moins une fois par semaine.
+La sauvegarde est chiffrée au repos dans S3 (\texttt{-{}\allowbreak{}-{}\allowbreak{}sse AES256}). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Quand les alertes sont actives (section 11.14), une sauvegarde de plus de 26 heures déclenche un message. Sinon, contrôlez ces commandes, ou la date du dernier objet sous \texttt{backups/\allowbreak{}}, au moins une fois par semaine.
 
 Testez la restauration après la mise en service, puis chaque mois :
 
@@ -969,11 +969,19 @@ Dépendances & Versions figées dans les \texttt{requirements.\allowbreak{}txt} 
 
 Sur GitHub, on ne modifie \texttt{master} et \texttt{develop} que par pull request, et ni la suppression ni le force push n\textquotesingle y sont permis. Aucun contrôle d\textquotesingle intégration continue n\textquotesingle est encore exigé pour fusionner : le workflow \texttt{backend-{}\allowbreak{}ci.\allowbreak{}yml} s\textquotesingle exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n\textquotesingle est pas décrit par un fichier du dépôt.
 
-\depsubsection{Alertes par e-mail (en cours) et perspectives}\label{alertes-par-e-mail-en-cours-et-perspectives}
+\depsubsection{Alertes par e-mail}\label{alertes-par-e-mail}
 
-Les alertes par e-mail sont en cours de développement (dossier \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}alerts/\allowbreak{}}). Elles ne sont pas en production, la surveillance reste donc manuelle.
+Le hook \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}03\_\allowbreak{}install\_\allowbreak{}alerts.\allowbreak{}sh} installe le minuteur \texttt{okok-{}\allowbreak{}alerts.\allowbreak{}timer}, qui lance \texttt{infra/\allowbreak{}alerts/\allowbreak{}alertes.\allowbreak{}py} toutes les 5 minutes sur l\textquotesingle hôte. L\textquotesingle envoi n\textquotesingle a lieu que si \texttt{ALERT\_\allowbreak{}EMAIL}, \texttt{EMAIL\_\allowbreak{}HOST\_\allowbreak{}USER} et \texttt{EMAIL\_\allowbreak{}HOST\_\allowbreak{}PASSWORD} sont renseignées ; \texttt{ALERT\_\allowbreak{}EMAIL} vide désactive les alertes.
 
-D\textquotesingle autres chantiers ne sont pas commencés. Les journaux restent à centraliser, avec un outil pour les consulter. Personne ne surveille le site depuis l\textquotesingle extérieur, le disque de l\textquotesingle instance n\textquotesingle est pas chiffré et GitHub n\textquotesingle exige aucun contrôle d\textquotesingle intégration continue avant la fusion.
+Le script contrôle l\textquotesingle état des conteneurs, la réponse du site et de l\textquotesingle API, le disque (seuil 85 \%), le certificat (moins de 20 jours) et l\textquotesingle âge de la dernière sauvegarde (plus de 26 heures). Un message part à l\textquotesingle apparition d\textquotesingle un problème, puis un rappel toutes les 24 heures, puis un message au retour à la normale.
+
+\begin{okcode}
+systemctl list-timers okok-alerts.timer
+journalctl -u okok-alerts.service -n 30
+sudo python3 /var/app/current/infra/alerts/alertes.py --test   # envoie un message d'essai
+\end{okcode}
+
+Si l\textquotesingle instance entière s\textquotesingle arrête, rien ne part. Il faudrait une surveillance externe, qui n\textquotesingle est pas en place, comme le chiffrement du disque et un contrôle d\textquotesingle intégration continue exigé avant fusion.
 
 \depsubsection{Liaison avec le module IA}\label{liaison-avec-le-module-ia}
 
@@ -992,6 +1000,47 @@ La boutique appelle un moteur d\textquotesingle IA externe, hébergé sur Render
 \end{longtable}
 
 Si le moteur est indisponible, les recommandations reviennent vides et la boutique continue de fonctionner.
+
+\depsubsection{Journaux avec Loki et Grafana}\label{journaux-avec-loki-et-grafana}
+
+\begin{okcode}
+instance applicative : conteneurs -> socket-proxy -> Alloy --HTTP 3100, IP privée--> serveur de supervision : Loki <- Grafana
+\end{okcode}
+
+Loki et Grafana tournent sur le serveur qui héberge Jenkins. Sur l\textquotesingle instance applicative, Alloy lit les journaux Docker à travers un relais en lecture seule. Le collecteur démarre après chaque déploiement si \texttt{LOKI\_\allowbreak{}URL} est définie, et son échec n\textquotesingle arrête pas le site. Loki garde 14 jours. La procédure complète est dans \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}logs/\allowbreak{}README.\allowbreak{}md}.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2884}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.7116}}}
+\rowcolor{okvert}
+\okth{Variable (console EB)} & \okth{Rôle} \\
+\endhead
+\endlastfoot
+\texttt{LOKI\_\allowbreak{}URL} & Adresse privée de Loki, \texttt{http:\allowbreak{}/\allowbreak{}/\allowbreak{}<IP\_\allowbreak{}PRIVEE\_\allowbreak{}SUPERVISION>:\allowbreak{}3100} ; absente : pas de collecte \\
+\texttt{GRAFANA\_\allowbreak{}DOMAIN} & Sous-domaine de Grafana ; demande \texttt{TLS\_\allowbreak{}MODE=\allowbreak{}certbot} \\
+\texttt{GRAFANA\_\allowbreak{}UPSTREAM} & \texttt{<IP\_\allowbreak{}PRIVEE\_\allowbreak{}SUPERVISION>:\allowbreak{}3000}, vers lequel Nginx relaie le sous-domaine \\
+\end{longtable}
+
+Grafana est accessible sur ce sous-domaine, avec son propre certificat, ou par un tunnel SSM ou SSH. Sa page de connexion est alors publique, il lui faut un mot de passe long. Loki n\textquotesingle a pas d\textquotesingle authentification : sa seule protection est l\textquotesingle adresse privée et le groupe de sécurité, qui ne doit jamais ouvrir le port 3100 à \texttt{0.\allowbreak{}0.\allowbreak{}0.\allowbreak{}0/\allowbreak{}0}. Alloy peut lire les variables d\textquotesingle environnement des conteneurs ; gardez les versions à jour. Aucune alerte ne porte sur le serveur de supervision.
+
+\depsubsection{Variables ajoutées}\label{variables-ajoutuxe9es}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3030}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1367}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.5602}}}
+\rowcolor{okvert}
+\okth{Variable (console EB)} & \okth{Défaut} & \okth{Rôle} \\
+\endhead
+\endlastfoot
+\texttt{ALERT\_\allowbreak{}EMAIL} & vide & Destinataire des alertes (section 11.14) \\
+\texttt{CONTACT\_\allowbreak{}DONNEES\_\allowbreak{}EMAIL} & vide & Contact affiché sur la page \texttt{/\allowbreak{}confidentialite} \\
+\texttt{FRONTEND\_\allowbreak{}BASE\_\allowbreak{}URL} & vide & Base du lien de suivi envoyé au client ; vide : pas de lien \\
+\texttt{QUANTITE\_\allowbreak{}MAX\_\allowbreak{}PAR\_\allowbreak{}ARTICLE} & 20 & Quantité maximale d\textquotesingle un article \\
+\texttt{PANIER\_\allowbreak{}LIGNES\_\allowbreak{}MAX} & 30 & Lignes maximales d\textquotesingle un panier \\
+\texttt{COMMANDES\_\allowbreak{}EN\_\allowbreak{}ATTENTE\_\allowbreak{}MAX} & 3 & Commandes impayées par téléphone ou compte \\
+\texttt{COMMANDES\_\allowbreak{}PAR\_\allowbreak{}IP\_\allowbreak{}MAX\_\allowbreak{}15MIN} & 10 & Commandes par adresse IP sur 15 minutes \\
+\end{longtable}
 
 
 \depsection{Incidents rencontrés et remèdes}\label{incidents-rencontruxe9s-et-remuxe8des}

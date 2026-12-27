@@ -616,7 +616,7 @@ Cette commande demande le plugin « Session Manager » de l'AWS CLI (installatio
 | Déploiement EB | `sudo tail -n 100 /var/log/eb-engine.log` |
 | Hooks | `sudo tail -n 100 /var/log/eb-hooks.log` |
 
-Les journaux des conteneurs restent sur l'instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l'instance : il n'est pas fixé dans les fichiers du dépôt, à contrôler avec `sudo docker inspect -f '{{.HostConfig.LogConfig}}' <conteneur>`. Nous n'avons encore ni centralisation ni interface de visualisation. On les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l'instance est remplacée.
+Les journaux des conteneurs restent sur l'instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l'instance : il n'est pas fixé dans les fichiers du dépôt, à contrôler avec `sudo docker inspect -f '{{.HostConfig.LogConfig}}' <conteneur>`. Ces fichiers disparaissent si l'instance est remplacée. Les lignes sont aussi envoyées à Loki et consultées avec Grafana (section 11.15) ; les commandes ci-dessus restent valables.
 
 Le journal d'accès Nginx ne contient pas de données personnelles. Son format, `sans_donnees_personnelles`, écrit l'adresse IP, l'heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l'agent utilisateur et l'identifiant de corrélation. Les rejets de limitation de débit sont au niveau `info`, qui n'est pas écrit dans le journal d'erreurs.
 
@@ -654,7 +654,7 @@ sudo journalctl -u okok-backup.service -n 50    # résultat ; un échec commence
 systemctl is-failed okok-backup.service         # "failed" si la dernière sauvegarde a échoué
 ```
 
-La sauvegarde est chiffrée au repos dans S3 (`--sse AES256`). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Aucune alerte automatique n'est encore en production (section 11.14) : contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
+La sauvegarde est chiffrée au repos dans S3 (`--sse AES256`). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Quand les alertes sont actives (section 11.14), une sauvegarde de plus de 26 heures déclenche un message. Sinon, contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
 
 Testez la restauration après la mise en service, puis chaque mois :
 
@@ -776,11 +776,19 @@ Relancer l'obtention sans attendre le minuteur : `sudo systemctl start okok-cert
 
 Sur GitHub, on ne modifie `master` et `develop` que par pull request, et ni la suppression ni le force push n'y sont permis. Aucun contrôle d'intégration continue n'est encore exigé pour fusionner : le workflow `backend-ci.yml` s'exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n'est pas décrit par un fichier du dépôt.
 
-### 11.14 Alertes par e-mail (en cours) et perspectives
+### 11.14 Alertes par e-mail
 
-Les alertes par e-mail sont en cours de développement (dossier `okoktinent/infra/alerts/`). Elles ne sont pas en production, la surveillance reste donc manuelle.
+Le hook `.platform/hooks/postdeploy/03_install_alerts.sh` installe le minuteur `okok-alerts.timer`, qui lance `infra/alerts/alertes.py` toutes les 5 minutes sur l'hôte. L'envoi n'a lieu que si `ALERT_EMAIL`, `EMAIL_HOST_USER` et `EMAIL_HOST_PASSWORD` sont renseignées ; `ALERT_EMAIL` vide désactive les alertes.
 
-D'autres chantiers ne sont pas commencés. Les journaux restent à centraliser, avec un outil pour les consulter. Personne ne surveille le site depuis l'extérieur, le disque de l'instance n'est pas chiffré et GitHub n'exige aucun contrôle d'intégration continue avant la fusion.
+Le script contrôle l'état des conteneurs, la réponse du site et de l'API, le disque (seuil 85 %), le certificat (moins de 20 jours) et l'âge de la dernière sauvegarde (plus de 26 heures). Un message part à l'apparition d'un problème, puis un rappel toutes les 24 heures, puis un message au retour à la normale.
+
+```bash
+systemctl list-timers okok-alerts.timer
+journalctl -u okok-alerts.service -n 30
+sudo python3 /var/app/current/infra/alerts/alertes.py --test   # envoie un message d'essai
+```
+
+Si l'instance entière s'arrête, rien ne part. Il faudrait une surveillance externe, qui n'est pas en place, comme le chiffrement du disque et un contrôle d'intégration continue exigé avant fusion.
 
 ### 11.15 Liaison avec le module IA
 
@@ -793,6 +801,34 @@ La boutique appelle un moteur d'IA externe, hébergé sur Render, et lui ouvre l
 | `IA_CATALOGUE_TOKEN` | Jeton exigé pour `GET /api/v1/ia/catalogue` ; vide : catalogue fermé |
 
 Si le moteur est indisponible, les recommandations reviennent vides et la boutique continue de fonctionner.
+
+### 11.16 Journaux avec Loki et Grafana
+
+```
+instance applicative : conteneurs -> socket-proxy -> Alloy --HTTP 3100, IP privée--> serveur de supervision : Loki <- Grafana
+```
+
+Loki et Grafana tournent sur le serveur qui héberge Jenkins. Sur l'instance applicative, Alloy lit les journaux Docker à travers un relais en lecture seule. Le collecteur démarre après chaque déploiement si `LOKI_URL` est définie, et son échec n'arrête pas le site. Loki garde 14 jours. La procédure complète est dans `okoktinent/infra/logs/README.md`.
+
+| Variable (console EB) | Rôle |
+|----------|------|
+| `LOKI_URL` | Adresse privée de Loki, `http://<IP_PRIVEE_SUPERVISION>:3100` ; absente : pas de collecte |
+| `GRAFANA_DOMAIN` | Sous-domaine de Grafana ; demande `TLS_MODE=certbot` |
+| `GRAFANA_UPSTREAM` | `<IP_PRIVEE_SUPERVISION>:3000`, vers lequel Nginx relaie le sous-domaine |
+
+Grafana est accessible sur ce sous-domaine, avec son propre certificat, ou par un tunnel SSM ou SSH. Sa page de connexion est alors publique, il lui faut un mot de passe long. Loki n'a pas d'authentification : sa seule protection est l'adresse privée et le groupe de sécurité, qui ne doit jamais ouvrir le port 3100 à `0.0.0.0/0`. Alloy peut lire les variables d'environnement des conteneurs ; gardez les versions à jour. Aucune alerte ne porte sur le serveur de supervision.
+
+### 11.17 Variables ajoutées
+
+| Variable (console EB) | Défaut | Rôle |
+|----------|--------|------|
+| `ALERT_EMAIL` | vide | Destinataire des alertes (section 11.14) |
+| `CONTACT_DONNEES_EMAIL` | vide | Contact affiché sur la page `/confidentialite` |
+| `FRONTEND_BASE_URL` | vide | Base du lien de suivi envoyé au client ; vide : pas de lien |
+| `QUANTITE_MAX_PAR_ARTICLE` | 20 | Quantité maximale d'un article |
+| `PANIER_LIGNES_MAX` | 30 | Lignes maximales d'un panier |
+| `COMMANDES_EN_ATTENTE_MAX` | 3 | Commandes impayées par téléphone ou compte |
+| `COMMANDES_PAR_IP_MAX_15MIN` | 10 | Commandes par adresse IP sur 15 minutes |
 
 ---
 
