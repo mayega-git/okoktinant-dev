@@ -38,7 +38,8 @@ def _docs() -> dict[str, dict[str, dict[str, Any]]]:
 
     OBJ = OpenApiTypes.OBJECT
     page = _q(_PAGE, _SIZE)
-    visitor = [_h("X-Visitor-Token", "Jeton du visiteur non connecte, pour retrouver son panier ou ses commandes.")]
+    visitor = [_h("X-Visitor-Token", "Jeton du visiteur non connecte, pour retrouver son panier.")]
+    suivi = [_h("X-Suivi-Token", "Jeton du lien de suivi (jeton_suivi, remis a la creation de la commande) : ouvre la commande a un visiteur non connecte.")]
     return {
         "MenusView": {
             "get": dict(tags=[_T_CAT], summary="Lister les menus", description="Retourne la liste paginee des menus du catalogue avec leurs accompagnements et supplements actifs. Accessible a tous. Par defaut seuls les menus actifs sont renvoyes.", parameters=page + _q(("categorie", "Filtrer par categorie (FEUILLES_CONDITIONNEES, PLAT_CUISINE, OKOK).", "string"), ("inclureInactifs", "Inclure les menus inactifs (true/false).", "bool")), responses={200: s.MenuSerializer(many=True)}),
@@ -78,16 +79,16 @@ def _docs() -> dict[str, dict[str, dict[str, Any]]]:
         },
         "CommandesView": {
             "get": dict(tags=[_T_CMD], summary="Lister les commandes", description="Liste paginee des commandes visibles : toutes pour un administrateur, celles contenant ses produits pour un fournisseur (telephone masque), les siennes pour un client.", parameters=page + _q(("statut", "Filtrer par statut de commande.", "string")), responses={200: s.CommandeSerializer(many=True)}),
-            "post": dict(tags=[_T_CMD], summary="Passer une commande", description="Cree une commande a partir du panier courant. L'en-tete Idempotency-Key est obligatoire : rejouer la meme cle ne cree pas de doublon. Le canal VENTE_DIRECTE est reserve aux fournisseurs et administrateurs.", parameters=visitor + [_h("Idempotency-Key", "Cle unique de la tentative de commande.", True)], request=s.CommandeCreateInSerializer, responses={201: s.CommandeSerializer}),
+            "post": dict(tags=[_T_CMD], summary="Passer une commande", description="Cree une commande a partir du panier courant. L'en-tete Idempotency-Key est obligatoire : rejouer la meme cle ne cree pas de doublon. La reponse contient jeton_suivi, le jeton du lien de suivi (a conserver : il n'est plus jamais renvoye). Le canal VENTE_DIRECTE est reserve aux fournisseurs et administrateurs.", parameters=visitor + [_h("Idempotency-Key", "Cle unique de la tentative de commande.", True)], request=s.CommandeCreateInSerializer, responses={201: s.CommandeCreeeSerializer}),
         },
         "CommandeDetailView": {
-            "get": dict(tags=[_T_CMD], summary="Consulter une commande", description="Retourne le detail d'une commande avec ses lignes et son historique de statuts, si l'appelant y a droit.", parameters=visitor, responses={200: s.CommandeSerializer}),
+            "get": dict(tags=[_T_CMD], summary="Consulter une commande", description="Retourne le detail d'une commande avec ses lignes et son historique de statuts, si l'appelant y a droit. Un visiteur non connecte envoie le jeton de son lien de suivi dans X-Suivi-Token.", parameters=suivi, responses={200: s.CommandeSerializer}),
         },
         "CommandeSuiviVisiteurView": {
-            "get": dict(tags=[_T_CMD], summary="Suivre une commande en tant que visiteur", description="Permet a un visiteur de retrouver sa commande a partir de sa reference et du telephone saisi a la commande.", parameters=_q(("reference", "Reference de la commande.", "string"), ("telephone", "Telephone utilise a la commande.", "string")), responses={200: s.CommandeSerializer}),
+            "get": dict(tags=[_T_CMD], summary="Suivre une commande en tant que visiteur", description="Lien secret de suivi : retourne la commande dont le jeton (jeton_suivi, 192 bits, remis a la creation et dans le message de confirmation) est envoye dans l'en-tete X-Suivi-Token. La reference seule, ou la reference et le telephone, ne suffisent pas.", parameters=suivi, responses={200: s.CommandeSerializer}),
         },
         "CommandeLivraisonView": {
-            "get": dict(tags=[_T_CMD], summary="Retrouver la livraison d'une commande", description="Retourne la livraison associee a la commande, ou un identifiant de livraison nul si elle n'est pas encore creee.", parameters=visitor, responses={200: OBJ}),
+            "get": dict(tags=[_T_CMD], summary="Retrouver la livraison d'une commande", description="Retourne la livraison associee a la commande, ou un identifiant de livraison nul si elle n'est pas encore creee. Un visiteur non connecte envoie X-Suivi-Token.", parameters=suivi, responses={200: OBJ}),
         },
         "CommandePaiementView": {
             "get": dict(tags=[_T_CMD], summary="Retrouver le paiement d'une commande", description="Retourne le paiement rattache a la commande. Reserve au client proprietaire, a l'administrateur et au livreur assigne a la livraison.", responses={200: OBJ}),

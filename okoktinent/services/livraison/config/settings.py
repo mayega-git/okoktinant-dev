@@ -25,8 +25,13 @@ SPECTACULAR_SETTINGS = build_spectacular_settings(
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "okok_common.middleware.CorrelationIdMiddleware",
+    "okok_common.audit.AuditEcrituresMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
+
+# R21 : journal d'audit des ecritures du personnel (et des appels internes listes ci-dessous).
+AUDIT_MODEL = "delivery.JournalAudit"
+AUDIT_INTERNES = []
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

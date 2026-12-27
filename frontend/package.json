@@ -8,7 +8,7 @@
     "prebuild": "node scripts/write-env.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "node --test scripts/creneau.test.mjs"
   },
   "prettier": {
     "printWidth": 100,

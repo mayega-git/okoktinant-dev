@@ -1,5 +1,6 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { ApiFacade } from '../../core/api.facade';
+import { pollWhileVisible } from '../../core/poll';
 import { detailOf } from '../../core/errors';
 import { Commande, SuiviLivraison } from '../../core/models';
 import { LabelPipe } from '../../shared/label.pipe';
@@ -69,15 +70,15 @@ export class FournisseurDeliveriesPage implements OnDestroy {
   readonly courses = signal<CourseFournisseur[]>([]);
   readonly markers = signal<MapPoint[]>([]);
   readonly error = signal('');
-  private timer?: ReturnType<typeof setInterval>;
+  private stopPoll?: () => void;
 
   constructor() {
     void this.load();
-    this.timer = setInterval(() => void this.load(), 30000);
+    this.stopPoll = pollWhileVisible(() => void this.load(), 30000);
   }
 
   ngOnDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.stopPoll?.();
   }
 
   enRoute(): number {

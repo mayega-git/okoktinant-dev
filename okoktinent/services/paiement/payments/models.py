@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from django.db import models
+from okok_common.audit import JournalAuditBase
 
 
 class Paiement(models.Model):
@@ -66,3 +67,10 @@ class EvenementOutbox(models.Model):
     class Meta:
         db_table = "evenement_outbox"
         ordering = ["date_creation"]
+
+
+class JournalAudit(JournalAuditBase):
+    """Journal d'audit en ajout seul (R21) : ecritures du personnel, avec auteur (voir okok_common.audit)."""
+
+    class Meta(JournalAuditBase.Meta):
+        db_table = "journal_audit"

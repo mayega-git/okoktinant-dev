@@ -20,7 +20,7 @@ CONFIRME = "/api/v1/auth/password-reset/confirm"
 class ReinitialisationTests(APITestCase):
     def setUp(self):
         self.tel, self.email = "+237690200001", "client.reinit@example.com"
-        self.client.post("/api/v1/auth/register", {"nom": "Ngo", "telephone": self.tel, "email": self.email, "motDePasse": MDP}, format="json")
+        self.client.post("/api/v1/auth/register", {"acceptePolitique": True, "nom": "Ngo", "telephone": self.tel, "email": self.email, "motDePasse": MDP}, format="json")
         otp = VerificationOtp.objects.get(telephone_cible=self.tel, motif="INSCRIPTION")
         otp.code_hache = _hash_otp("123456")
         otp.save(update_fields=["code_hache"])

@@ -20,7 +20,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     empty: 'Rien à afficher pour le moment.',
     loading: 'Chargement…',
     unavailable: 'Indisponible',
-    search: 'Rechercher un plat',
+    search: 'Rechercher un okok',
     homeLead: 'Feuilles conditionnées et okok cuisiné, préparés à Polytechnique et remis sur créneau.',
     seeMenu: 'Voir le menu',
     total: 'Total',

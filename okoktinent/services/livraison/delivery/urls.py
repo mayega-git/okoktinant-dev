@@ -1,4 +1,7 @@
 from django.urls import path
+from okok_common.audit_views import vue_journal_audit
+
+from .models import JournalAudit
 
 from .views import (
     CreneauDetailView,
@@ -36,6 +39,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("livraisons/audit", vue_journal_audit(JournalAudit, tag="Livraison - Administration", service="livraison").as_view(), name="journal-audit"),
     path("creneaux", CreneauxView.as_view(), name="creneaux"),
     path("creneaux/<uuid:id_creneau>", CreneauDetailView.as_view(), name="creneau-detail"),
     path("zones", ZonesView.as_view(), name="zones"),

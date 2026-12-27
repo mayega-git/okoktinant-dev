@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from django.db import models
+from okok_common.audit import JournalImmuableMixin
 
 
 class RoleActeur(models.Model):
@@ -42,6 +43,9 @@ class CompteUtilisateur(models.Model):
     expiration_provisoire = models.DateTimeField(null=True, blank=True)
     tentatives_echec_connexion = models.SmallIntegerField(default=0)
     bloque_jusqua = models.DateTimeField(null=True, blank=True)
+    # R47 : preuve du consentement donne a l'inscription (case non pre-cochee) et version du texte accepte.
+    date_consentement = models.DateTimeField(null=True, blank=True)
+    version_politique = models.CharField(max_length=20, blank=True, default="")
     date_inscription = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -87,7 +91,9 @@ class JetonRafraichissement(models.Model):
         db_table = "jeton_rafraichissement"
 
 
-class JournalActivite(models.Model):
+class JournalActivite(JournalImmuableMixin, models.Model):
+    """Journal en ajout seul (R21) : ni modification ni suppression par l'ORM."""
+
     id_journal = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     utilisateur = models.ForeignKey(
         CompteUtilisateur,

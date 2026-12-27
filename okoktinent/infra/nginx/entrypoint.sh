@@ -70,7 +70,7 @@ add_header X-Frame-Options "DENY" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header X-Correlation-ID \$correlation_id always;
 add_header Access-Control-Allow-Origin \$cors_origin always;
-add_header Access-Control-Allow-Headers "Authorization, Content-Type, X-App-Key, Idempotency-Key, X-Correlation-ID, X-Visitor-Token" always;
+add_header Access-Control-Allow-Headers "Authorization, Content-Type, X-App-Key, Idempotency-Key, X-Correlation-ID, X-Visitor-Token, X-Suivi-Token" always;
 add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
 add_header Access-Control-Expose-Headers "X-Correlation-ID" always;
 add_header Vary "Origin" always;
@@ -127,6 +127,65 @@ else
 include /etc/nginx/routes.conf;
 EOF
 fi
+
+# 7. Sous-domaine Grafana (facultatif) : relaie vers le serveur de supervision par son adresse privee.
+# Le bloc n'est ecrit que si le certificat du sous-domaine existe (voir infra/tls/certbot_tls.sh).
+rm -f /etc/nginx/snippets/grafana.conf
+if [ "$TLS_MODE" = "certbot" ] && [ -n "${GRAFANA_DOMAIN:-}" ] && [ -n "${GRAFANA_UPSTREAM:-}" ]; then
+    G_NAME=$(printf '%s' "$GRAFANA_DOMAIN" | tr 'A-Z' 'a-z')
+    G_CERT="$G_NAME"
+    [ "${TLS_STAGING:-false}" = "true" ] && G_CERT="$G_CERT-staging"
+    G_LIVE="${LE_DIR:-/etc/letsencrypt}/live/$G_CERT"
+    if ! printf '%s' "$G_NAME" | grep -Eq '^[a-z0-9.-]+$' || ! printf '%s' "$GRAFANA_UPSTREAM" | grep -Eq '^[0-9.]+:[0-9]+$'; then
+        echo "[nginx-entrypoint] GRAFANA_DOMAIN ou GRAFANA_UPSTREAM invalide (attendu : nom et IP:port) : sous-domaine ignore."
+    elif [ -s "$G_LIVE/fullchain.pem" ] && [ -s "$G_LIVE/privkey.pem" ]; then
+        cat > /etc/nginx/snippets/grafana.conf <<EOF
+map \$http_upgrade \$connection_upgrade { default upgrade; "" close; }
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name $G_NAME;
+    ssl_certificate     $G_LIVE/fullchain.pem;
+    ssl_certificate_key $G_LIVE/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_connect_timeout 5s;
+    location = /login {
+        limit_req zone=auth_limit burst=5 nodelay;
+        proxy_pass http://$GRAFANA_UPSTREAM;
+    }
+    location /api/live/ {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_set_header Host \$host;
+        proxy_pass http://$GRAFANA_UPSTREAM;
+    }
+    location / { proxy_pass http://$GRAFANA_UPSTREAM; }
+}
+EOF
+    else
+        echo "[nginx-entrypoint] Certificat absent pour $G_CERT : sous-domaine Grafana non publie."
+    fi
+fi
+
+# 8. Contact affiche par la page de confidentialite (variable Elastic Beanstalk, hors du depot).
+CONTACT="${CONTACT_DONNEES_EMAIL:-}"
+if [ -n "$CONTACT" ] && ! printf '%s' "$CONTACT" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'; then
+    echo "[nginx-entrypoint] CONTACT_DONNEES_EMAIL invalide : ignore."
+    CONTACT=""
+fi
+cat > /etc/nginx/snippets/legal.conf <<EOF
+location = /legal.json {
+    default_type application/json;
+    return 200 '{"contact":"$CONTACT"}';
+}
+EOF
 
 nginx -t
 # "entrypoint.sh reload" : appele apres l'obtention ou le renouvellement d'un certificat.

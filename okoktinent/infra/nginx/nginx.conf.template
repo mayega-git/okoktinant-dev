@@ -83,4 +83,8 @@ http {
 
         include /etc/nginx/snippets/http_mode.conf;
     }
+
+    # Sous-domaine Grafana, ecrit par entrypoint.sh (absent si non configure). Apres les serveurs principaux,
+    # qui restent ainsi ceux par defaut.
+    include /etc/nginx/snippets/grafana*.conf;
 }

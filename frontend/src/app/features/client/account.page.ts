@@ -1,8 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
+import { labelJour } from '../../core/creneau';
 import { ProfileFormComponent } from '../../shared/profile-form.component';
 import { detailOf } from '../../core/errors';
 import { ToastService } from '../../core/toast.service';
@@ -13,7 +15,7 @@ import { LabelPipe } from '../../shared/label.pipe';
 
 @Component({
   selector: 'app-account-page',
-  imports: [RouterLink, IconComponent, LabelPipe, ProfileFormComponent],
+  imports: [RouterLink, FormsModule, IconComponent, LabelPipe, ProfileFormComponent],
   template: `
     <main class="page account-page">
       <div class="page-head">
@@ -49,7 +51,7 @@ import { LabelPipe } from '../../shared/label.pipe';
         </div>
         }
         <div class="tiles">
-          <a class="tile" routerLink="/catalogue"><app-icon name="food" /><strong>Menu du jour</strong><span>5 plats et feuilles</span></a>
+          <a class="tile" routerLink="/catalogue"><app-icon name="food" /><strong>Carte de l’okok</strong><span>Sucré ou salé</span></a>
           <a class="tile" routerLink="/panier"><app-icon name="bag" /><strong>Panier</strong><span>Finaliser sans compte</span></a>
           <a class="tile" routerLink="/commandes"><app-icon name="list" /><strong>Dernière commande</strong><span>Suivi de session</span></a>
           <a class="tile" routerLink="/"><app-icon name="house" /><strong>Accueil</strong><span>Créneaux mardi et jeudi</span></a>
@@ -67,7 +69,7 @@ import { LabelPipe } from '../../shared/label.pipe';
           </section>
           <section class="card">
             <h2>Pourquoi un compte</h2>
-            <p class="muted">Le compte n’est pas obligatoire. Il sert à retrouver vos commandes, vos adresses Mvan / Melen / Ngoa-Ekelle, et à laisser un avis après la remise.</p>
+            <p class="muted">Le compte n’est pas obligatoire. Il sert à retrouver vos commandes, vos adresses de livraison, et à laisser un avis après la remise.</p>
             <div class="actions" style="margin-top:12px">
               <a routerLink="/catalogue" class="btn">Voir le menu</a>
             </div>
@@ -143,6 +145,27 @@ import { LabelPipe } from '../../shared/label.pipe';
       }
       @if (auth.profile()) {
         <app-profile-form />
+        <section class="card stack" style="margin-top:16px">
+          <h2>Mes données</h2>
+          <p class="muted">
+            Consentement donné le {{ auth.profile()?.date_consentement?.slice(0, 10) || '—' }}
+            (version {{ auth.profile()?.version_politique || '—' }}).
+            <a routerLink="/confidentialite">Politique de confidentialité</a>
+          </p>
+          <div class="actions">
+            <button class="btn-ghost" type="button" [disabled]="busyDonnees()" (click)="exporter()">Exporter mes données</button>
+          </div>
+          @if (auth.role() === 'CLIENT') {
+            <form class="stack" (ngSubmit)="supprimer()">
+              <p class="tiny">Supprimer le compte est définitif. Impossible tant qu’une commande est en cours.</p>
+              <div class="field">
+                <label for="mdp-suppr">Mot de passe</label>
+                <input id="mdp-suppr" name="mdpSuppr" type="password" [(ngModel)]="mdpSuppression" autocomplete="current-password" />
+              </div>
+              <button class="btn-ghost" type="submit" [disabled]="busyDonnees()">Supprimer mon compte</button>
+            </form>
+          }
+        </section>
       }
     </main>
   `,
@@ -159,6 +182,8 @@ export class AccountPage {
   readonly error = signal('');
   readonly fcfa = fcfa;
   readonly dishPhoto = dishPhoto;
+  readonly busyDonnees = signal(false);
+  mdpSuppression = '';
 
   constructor() {
     void this.reload();
@@ -190,7 +215,7 @@ export class AccountPage {
   creneauLabel(): string {
     const c = this.creneaux()[0];
     if (!c) return '—';
-    const jour = c.jour_semaine === 3 ? 'Jeu.' : 'Mar.';
+    const jour = labelJour(c.jour_semaine, true) || 'Créneau';
     return `${jour} ${c.heure_debut.slice(0, 5)}`;
   }
 
@@ -217,6 +242,43 @@ export class AccountPage {
       await this.load();
     } catch (err) {
       this.toast.error(detailOf(err, 'La notification n’a pas pu être marquée comme lue.'));
+    }
+  }
+
+  async exporter(): Promise<void> {
+    this.busyDonnees.set(true);
+    try {
+      const donnees = await this.api.exporterMesDonnees();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `okoktinent-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      this.toast.error(detailOf(err, 'L’export n’a pas pu être préparé.'));
+    } finally {
+      this.busyDonnees.set(false);
+    }
+  }
+
+  async supprimer(): Promise<void> {
+    if (!this.mdpSuppression) {
+      this.toast.error('Indiquez votre mot de passe pour confirmer la suppression.');
+      return;
+    }
+    if (!confirm('Supprimer définitivement votre compte ?')) return;
+    this.busyDonnees.set(true);
+    try {
+      await this.api.supprimerMonCompte(this.mdpSuppression);
+      this.auth.logoutLocal();
+      this.toast.success('Votre compte a été supprimé.');
+      await this.router.navigateByUrl('/');
+    } catch (err) {
+      this.toast.error(detailOf(err, 'La suppression n’a pas pu être faite.'));
+    } finally {
+      this.mdpSuppression = '';
+      this.busyDonnees.set(false);
     }
   }
 

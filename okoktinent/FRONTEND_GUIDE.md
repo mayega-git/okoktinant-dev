@@ -257,8 +257,9 @@ export interface SuiviLivraison {
 1. **Espace Public / Client (`/catalogue`, `/produit/:id`, `/panier`, `/checkout`, `/commandes`, `/suivi`, `/profil`)** :
    * Catalogue menus + produits (`GET /menus`, `/produits`, `/produits/{id}`, `/produits/{id}/avis`, `/promotions`).
    * Panier visiteur (`X-Visitor-Token`) ou client (`Authorization`) avec `PATCH /panier/lignes/{id}`.
-   * Checkout : sélection zone (`GET /zones`), créneau (`GET /creneaux?dateCible=...`), adresse & destinataire (`POST /commandes` + `Idempotency-Key`), puis paiement (`POST /paiements`) avec compte à rebours **15 minutes** et polling `GET /paiements/{id}?telephone=...` si visiteur.
-   * Suivi temps réel : `GET /commandes/{id}/livraison` ou `GET /livraisons/suivi?reference=...&telephone=...` toutes les **30 s**.
+   * Checkout : sélection zone (`GET /zones`), créneau (`GET /creneaux?dateCible=...`), adresse & destinataire (`POST /commandes` + `Idempotency-Key`), puis paiement (`POST /paiements`) avec compte à rebours **15 minutes** et polling `GET /paiements/{id}` (visiteur : en-tête `X-Suivi-Token`, voir plus bas).
+   * Suivi temps réel : `GET /commandes/{id}/livraison` toutes les **30 s**.
+   * Visiteur non connecté (R32) : conserver `jeton_suivi` de la réponse `POST /commandes` (localStorage, par commande) et l'envoyer dans l'en-tête `X-Suivi-Token` sur `GET /commandes/{id}`, `/commandes/{id}/livraison`, `/paiements/{id}` et `GET /commandes/suivi`. Le lien à partager est `/suivi/<id>#<jeton>` (fragment, jamais envoyé au serveur).
    * Dépôt d'avis (`POST /produits/{id}/avis`) uniquement sur commandes `LIVREE`.
 2. **Espace Fournisseur (`/fournisseur`, `/fournisseur/produits`, `/fournisseur/commandes`, `/fournisseur/avis`)** :
    * Tableau de bord (`GET /fournisseur/tableau-de-bord`).

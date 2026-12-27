@@ -3,7 +3,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
-import { Avis, AvisSummary, Menu, Produit, Supplement } from '../../core/models';
+import { Avis, AvisSummary, Menu, Produit, Supplement, QUANTITE_MAX_PAR_ARTICLE } from '../../core/models';
+import { indisponible, motifIndispo } from '../../core/creneau';
+import { commentaireVisible, estAccompagnementAutorise, estSupplementAutorise } from '../../core/offre';
 import { ToastService } from '../../core/toast.service';
 import { DishArtComponent } from '../../shared/dish-art.component';
 import { IconComponent } from '../../shared/icon.component';
@@ -13,7 +15,7 @@ import { IconComponent } from '../../shared/icon.component';
   imports: [RouterLink, IconComponent, DishArtComponent],
   template: `
     <main class="page product-page">
-      <a routerLink="/catalogue" class="row muted product-back"><app-icon name="back" /> Menu</a>
+      <a routerLink="/catalogue" class="row muted product-back"><app-icon name="back" /> Carte</a>
       @if (loading()) {
         <div class="skeleton" style="margin-top:16px"></div>
       } @else if (error()) {
@@ -30,25 +32,25 @@ import { IconComponent } from '../../shared/icon.component';
           </div>
 
           <div class="product-buy">
-            <p class="kicker">{{ produit()!.categorie === 'PLAT_CUISINE' ? 'Plat cuisiné' : 'Feuilles' }}</p>
+            <p class="kicker">Okok</p>
             <h1>{{ produit()!.nom }}</h1>
             <p class="muted product-lead">{{ menu()?.description || produit()!.composition }}</p>
             <div class="product-meta">
               <strong>{{ fcfa(produit()!.prix_fcfa) }}</strong>
               <span class="chip">{{ produit()!.poids_net_g }} g</span>
               <span class="chip" [class.warn]="soldOut()">
-                {{ soldOut() ? 'Épuisé' : 'Disponible' }}
+                {{ soldOut() ? motif() : produit()!.stock_disponible + ' disponible(s)' }}
               </span>
             </div>
-            <p class="tiny">Allergènes : {{ produit()!.allergenes || 'non renseignés' }} · stock {{ produit()!.stock_disponible }}</p>
+            <p class="tiny">Allergènes : {{ produit()!.allergenes || 'non renseignés' }}@if (!soldOut()) { · quantité disponible {{ produit()!.stock_disponible }} }</p>
             @if (soldOut()) {
-              <p class="chip warn">Ce plat est épuisé pour le moment. Il reste visible, sans ajout au panier.</p>
+              <p class="chip warn">{{ motif() === 'Indisponible' ? 'Cet okok n’est pas proposé à la commande pour le moment. Il reste visible, sans ajout au panier.' : 'Cet okok est épuisé pour le moment. Il reste visible, sans ajout au panier.' }}</p>
             }
 
             @if (accompagnements().length) {
               <section class="choice-block">
                 <h2>Accompagnement</h2>
-                <p class="tiny">Inclus avec le plat. Choisissez-en un.</p>
+                <p class="tiny">Bâton ou manioc, inclus avec l’okok. Choisissez-en un.</p>
                 <div class="choice-list">
                   @for (a of accompagnements(); track a.id_accompagnement) {
                     <button
@@ -133,12 +135,14 @@ import { IconComponent } from '../../shared/icon.component';
                 <p class="tiny">{{ summary().moyenne }}/5 · {{ summary().nombre_avis }} avis</p>
               }
               @if (!avis().length) {
-                <p class="muted">Aucun avis publié pour ce plat.</p>
+                <p class="muted">Aucun avis publié pour cet okok.</p>
               }
               @for (a of avis(); track a.id_avis) {
                 <article class="panel">
                   <div class="between"><strong>{{ a.auteur_nom || a.auteur || 'Client' }}</strong><span class="stars">{{ a.note }}/5</span></div>
-                  <p>{{ a.commentaire }}</p>
+                  @if (commentaireVisible(a.commentaire)) {
+                    <p>{{ commentaireVisible(a.commentaire) }}</p>
+                  }
                 </article>
               }
             </section>
@@ -164,6 +168,7 @@ export class ProductPage {
   readonly accomp = signal('');
   readonly suppQty = signal<Record<string, number>>({});
   readonly fcfa = fcfa;
+  readonly commentaireVisible = commentaireVisible;
 
   readonly platTotal = computed(() => Number(this.produit()?.prix_fcfa || 0) * this.qty());
   readonly extraLines = computed(() => {
@@ -183,15 +188,20 @@ export class ProductPage {
 
   soldOut(): boolean {
     const produit = this.produit();
-    return !produit || produit.statut_publication !== 'PUBLIE' || produit.stock_disponible <= 0;
+    return !produit || indisponible(produit.statut_publication, produit.stock_disponible);
+  }
+
+  motif(): string {
+    const produit = this.produit();
+    return produit ? motifIndispo(produit.statut_publication, produit.stock_disponible) : 'Indisponible';
   }
 
   accompagnements() {
-    return this.produit()?.accompagnements || this.menu()?.accompagnements || [];
+    return (this.produit()?.accompagnements || this.menu()?.accompagnements || []).filter((a) => estAccompagnementAutorise(a.nom));
   }
 
   supplements() {
-    return this.produit()?.supplements || this.menu()?.supplements || [];
+    return (this.produit()?.supplements || this.menu()?.supplements || []).filter((s) => estSupplementAutorise(s.nom));
   }
 
   constructor() {
@@ -201,16 +211,16 @@ export class ProductPage {
   bumpQty(delta: number): void {
     const stock = this.produit()?.stock_disponible ?? 1;
     if (delta > 0 && this.qty() >= stock) {
-      this.toast.show(stock > 1 ? `Il ne reste que ${stock} portions de ce plat.` : 'Il ne reste qu’une portion de ce plat.');
+      this.toast.show(stock > 1 ? `Il ne reste que ${stock} portions de cet okok.` : 'Il ne reste qu’une portion de cet okok.');
       return;
     }
-    this.qty.set(Math.max(1, Math.min(stock, this.qty() + delta)));
+    this.qty.set(Math.max(1, Math.min(stock, QUANTITE_MAX_PAR_ARTICLE, this.qty() + delta)));
   }
 
   bumpSupp(supplement: Supplement, delta: number): void {
     const current = this.suppQty()[supplement.id_supplement] || 0;
     if (delta > 0 && current >= supplement.qte_max_par_plat) {
-      this.toast.show(`${supplement.nom} : ${supplement.qte_max_par_plat} maximum par plat.`);
+      this.toast.show(`${supplement.nom} : ${supplement.qte_max_par_plat} maximum par portion.`);
       return;
     }
     const next = Math.max(0, Math.min(supplement.qte_max_par_plat, current + delta));
@@ -226,18 +236,16 @@ export class ProductPage {
       this.produit.set(produit);
       const menu = menus.data.find((m) => m.id_menu === produit.menu) ?? null;
       this.menu.set(menu);
-      const accomp = produit.accompagnements || menu?.accompagnements || [];
-      const supps = produit.supplements || menu?.supplements || [];
-      this.accomp.set(accomp[0]?.id_accompagnement || '');
-      this.suppQty.set(Object.fromEntries(supps.map((s) => [s.id_supplement, 0])));
+      this.accomp.set(this.accompagnements()[0]?.id_accompagnement || '');
+      this.suppQty.set(Object.fromEntries(this.supplements().map((s) => [s.id_supplement, 0])));
       this.avis.set(avis.data);
       this.summary.set(avis.summary);
     } catch (err) {
       this.produit.set(null);
       this.error.set(
         (err as { status?: number }).status === 404
-          ? 'Ce plat est introuvable : il a peut-être été retiré de la carte.'
-          : detailOf(err, 'Impossible de charger ce plat.'),
+          ? 'Cet okok est introuvable : il a peut-être été retiré de la carte.'
+          : detailOf(err, 'Impossible de charger cet okok.'),
       );
     } finally {
       this.loading.set(false);
@@ -248,7 +256,7 @@ export class ProductPage {
     const produit = this.produit();
     if (!produit) return;
     if (!this.canAdd()) {
-      this.toast.error(this.soldOut() ? 'Ce plat est épuisé pour le moment.' : `Quantité trop élevée : ${produit.stock_disponible} disponible(s).`);
+      this.toast.error(this.soldOut() ? (this.motif() === 'Indisponible' ? 'Cet okok n’est pas proposé à la commande pour le moment.' : 'Cet okok est épuisé pour le moment.') : `Quantité trop élevée : ${produit.stock_disponible} disponible(s).`);
       return;
     }
     this.busy.set(true);
@@ -265,7 +273,7 @@ export class ProductPage {
       this.toast.success(`${produit.nom} ajouté au panier.`);
       await this.router.navigateByUrl('/panier');
     } catch (err) {
-      this.toast.error(detailOf(err, 'Le plat n’a pas pu être ajouté au panier.'));
+      this.toast.error(detailOf(err, 'L’okok n’a pas pu être ajouté au panier.'));
     } finally {
       this.busy.set(false);
     }

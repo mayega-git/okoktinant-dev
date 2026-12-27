@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgmMotionDirective, type Transition } from '@scripttype/ng-motion';
 import { environment } from '../../../environments/environment';
-import { AuthService, OTP_EMAIL_KEY } from '../../core/auth.service';
+import { AuthService, OTP_EMAIL_KEY, OTP_PHONE_KEY } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { ToastService } from '../../core/toast.service';
 import { LogoComponent } from '../../shared/logo.component';
@@ -35,7 +35,7 @@ import { LogoComponent } from '../../shared/logo.component';
         [animate]="{ opacity: 1, y: 0 }"
         [transition]="ease"
       >
-        <form (ngSubmit)="submit()">
+        <form (ngSubmit)="submit()" novalidate>
           <p class="kicker">Vérification</p>
           <h2>Code à 6 chiffres</h2>
           <div class="field">
@@ -59,7 +59,7 @@ export class OtpPage {
   readonly busy = signal(false);
   readonly resending = signal(false);
   readonly ease: Transition = { duration: 0.46, ease: [0.22, 1, 0.36, 1] };
-  telephone = this.route.snapshot.queryParamMap.get('telephone') || '';
+  telephone = sessionStorage.getItem(OTP_PHONE_KEY) || this.route.snapshot.queryParamMap.get('telephone') || '';
   readonly email = sessionStorage.getItem(OTP_EMAIL_KEY) || '';
   code = '';
 
@@ -77,6 +77,7 @@ export class OtpPage {
     try {
       await this.auth.verifyOtp(this.telephone, code);
       sessionStorage.removeItem(OTP_EMAIL_KEY);
+      sessionStorage.removeItem(OTP_PHONE_KEY);
       this.toast.success('Compte activé. Vous pouvez vous connecter.');
       await this.router.navigateByUrl('/connexion');
     } catch (err) {

@@ -97,6 +97,7 @@ jobs:
           APP_KEY: __OKOK_APP_KEY__
           API_BASE: /api/v1
         run: |
+          npm test
           npm run build
           test -f dist/frontend/browser/index.html
           grep -rl '__OKOK_APP_KEY__' dist/frontend/browser --include='*.js' | grep -q .

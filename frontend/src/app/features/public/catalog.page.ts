@@ -6,6 +6,8 @@ import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { I18nService } from '../../core/i18n.service';
 import { fcfa } from '../../core/money';
+import { indisponible, motifIndispo } from '../../core/creneau';
+import { familleOkok } from '../../core/offre';
 import { Produit } from '../../core/models';
 import { DishArtComponent } from '../../shared/dish-art.component';
 import { IconComponent } from '../../shared/icon.component';
@@ -25,8 +27,8 @@ import { IconComponent } from '../../shared/icon.component';
         >
           <div>
             <p class="kicker">La carte</p>
-            <h1>Cinq plats, deux midis.</h1>
-            <p class="muted">Plats cuisinés et feuilles conditionnées, préparés à Polytechnique. Choisissez, ajoutez l’accompagnement, puis le créneau.</p>
+            <h1>Okok sucré ou salé.</h1>
+            <p class="muted">Deux menus préparés à Polytechnique. Choisissez le bâton ou le manioc, puis le créneau.</p>
           </div>
           <div class="carte-facts">
             <div class="carte-fact">
@@ -40,7 +42,7 @@ import { IconComponent } from '../../shared/icon.component';
               <span class="fact-ico"><app-icon name="map" [size]="16" /></span>
               <div>
                 <strong>Retrait ENSPY</strong>
-                <span>ou livraison Melen, Mvan, Ngoa-Ekelle</span>
+                <span>ou livraison dans les zones proposées à la commande</span>
               </div>
             </div>
             <div class="carte-fact">
@@ -60,14 +62,14 @@ import { IconComponent } from '../../shared/icon.component';
               id="q"
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
-              placeholder="Okok, feuilles…"
+              placeholder="Okok sucré, okok salé…"
               [attr.aria-label]="i18n.t('search')"
             />
           </label>
           <div class="carte-filters" role="tablist" aria-label="Filtrer la carte">
-            <button type="button" [class.on]="cat() === ''" (click)="setCat('')">Tous</button>
-            <button type="button" [class.on]="cat() === 'PLAT_CUISINE'" (click)="setCat('PLAT_CUISINE')">Plats</button>
-            <button type="button" [class.on]="cat() === 'FEUILLES_CONDITIONNEES'" (click)="setCat('FEUILLES_CONDITIONNEES')">Feuilles</button>
+            <button type="button" role="tab" [attr.aria-selected]="cat() === ''" [class.on]="cat() === ''" (click)="setCat('')">Tous</button>
+            <button type="button" role="tab" [attr.aria-selected]="cat() === 'sucre'" [class.on]="cat() === 'sucre'" (click)="setCat('sucre')">Okok sucré</button>
+            <button type="button" role="tab" [attr.aria-selected]="cat() === 'sale'" [class.on]="cat() === 'sale'" (click)="setCat('sale')">Okok salé</button>
           </div>
         </div>
 
@@ -79,14 +81,14 @@ import { IconComponent } from '../../shared/icon.component';
             <button class="btn" type="button" (click)="load()">Réessayer</button>
           </div>
         } @else if (!produits().length) {
-          <div class="empty">Aucun plat n’est en carte pour le moment.</div>
+          <div class="empty">Aucun okok n’est en carte pour le moment.</div>
         } @else if (!filtered().length) {
           <div class="empty">
             <p>Aucun résultat pour ce filtre.</p>
             <button class="btn-ghost" type="button" (click)="clearFilters()">Effacer la recherche</button>
           </div>
         } @else {
-          <p class="carte-count">{{ filtered().length }} {{ filtered().length > 1 ? 'plats' : 'plat' }} sur la carte</p>
+          <p class="carte-count">{{ filtered().length }} {{ filtered().length > 1 ? 'menus' : 'menu' }} sur la carte</p>
           <div class="carte-grid">
             @for (p of filtered(); track p.id_produit; let i = $index) {
               <a
@@ -103,13 +105,13 @@ import { IconComponent } from '../../shared/icon.component';
                 <app-dish-art [kind]="p.nom" [label]="p.nom" [imageUrl]="p.image_url || ''" />
                 <div class="carte-dish-shade"></div>
                 <div class="carte-dish-copy">
-                  <p class="tiny">{{ p.categorie === 'PLAT_CUISINE' ? 'Plat cuisiné' : 'Feuilles' }} · {{ p.poids_net_g }} g</p>
+                  <p class="tiny">Okok · {{ p.poids_net_g }} g · {{ soldOut(p) ? motifIndispo(p.statut_publication, p.stock_disponible) : p.stock_disponible + ' disponible(s)' }}</p>
                   <h2>{{ p.nom }}</h2>
                   <p class="carte-dish-note">{{ p.composition }}</p>
                   <div class="carte-dish-meta">
                     <strong>{{ fcfa(p.prix_fcfa) }}</strong>
                     @if (soldOut(p)) {
-                      <span class="sold-tag">Épuisé</span>
+                      <span class="sold-tag">{{ motifIndispo(p.statut_publication, p.stock_disponible) }}</span>
                     }
                   </div>
                 </div>
@@ -130,12 +132,17 @@ export class CatalogPage {
   readonly cat = signal('');
   readonly query = signal('');
   readonly fcfa = fcfa;
+  readonly motifIndispo = motifIndispo;
   readonly ease: Transition = { duration: 0.46, ease: [0.22, 1, 0.36, 1] };
   readonly hoverLift: TargetAndTransition = { y: -6 };
   readonly tapPress: TargetAndTransition = { scale: 0.985 };
   readonly filtered = computed(() => {
     const q = this.query().trim().toLowerCase();
-    return this.produits().filter((p) => !q || `${p.nom} ${p.composition}`.toLowerCase().includes(q));
+    const cat = this.cat();
+    return this.produits().filter((p) => {
+      if (cat && familleOkok(p.nom) !== cat) return false;
+      return !q || `${p.nom} ${p.composition}`.toLowerCase().includes(q);
+    });
   });
 
   constructor() {
@@ -143,17 +150,16 @@ export class CatalogPage {
   }
 
   soldOut(p: Produit): boolean {
-    return p.statut_publication !== 'PUBLIE' || p.stock_disponible <= 0;
+    return indisponible(p.statut_publication, p.stock_disponible);
   }
 
   setCat(cat: string): void {
     this.cat.set(cat);
-    void this.load();
   }
 
   clearFilters(): void {
     this.query.set('');
-    this.setCat('');
+    this.cat.set('');
   }
 
   tileIn(index: number): Transition {
@@ -164,7 +170,7 @@ export class CatalogPage {
     this.loading.set(true);
     this.error.set('');
     try {
-      const page = await this.api.produits(this.cat() || undefined);
+      const page = await this.api.produits();
       this.produits.set(page.data);
     } catch (err) {
       this.error.set(detailOf(err, 'Impossible de charger la carte.'));

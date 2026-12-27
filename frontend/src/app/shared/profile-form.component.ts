@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiFacade } from '../core/api.facade';
-import { AuthService } from '../core/auth.service';
+import { AuthService, OTP_PHONE_KEY } from '../core/auth.service';
 import { detailOf } from '../core/errors';
 import { normalizePhone } from '../core/phone';
 import { ToastService } from '../core/toast.service';
@@ -77,7 +77,8 @@ export class ProfileFormComponent {
       this.open.set(false);
       if (otpRequis) {
         this.toast.show('Saisissez le code envoyé pour confirmer le nouveau numéro.');
-        await this.router.navigate(['/otp'], { queryParams: { telephone } });
+        if (telephone) sessionStorage.setItem(OTP_PHONE_KEY, telephone);
+        await this.router.navigateByUrl('/otp');
         return;
       }
       this.toast.success('Informations enregistrées.');

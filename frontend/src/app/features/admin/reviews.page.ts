@@ -3,6 +3,7 @@ import { dishPhoto } from '../../core/dish';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
 import { Avis, Produit } from '../../core/models';
+import { commentaireVisible } from '../../core/offre';
 import { ToastService } from '../../core/toast.service';
 import { LabelPipe } from '../../shared/label.pipe';
 
@@ -29,7 +30,9 @@ import { LabelPipe } from '../../shared/label.pipe';
               <div>
                 <strong>{{ a.auteur_nom || a.auteur || 'Client' }} · {{ a.note }}/5</strong>
                 <p class="tiny">{{ a.produit_nom || nomOf(a.produit) }} · {{ a.statut_moderation | label }} · {{ a.date_publication.slice(0, 10) }}</p>
-                <p>{{ a.commentaire }}</p>
+                @if (commentaireVisible(a.commentaire)) {
+                  <p>{{ commentaireVisible(a.commentaire) }}</p>
+                }
               </div>
             </div>
             @if (confirming() === a.id_avis) {
@@ -54,6 +57,7 @@ export class AdminReviewsPage {
   readonly produits = signal<Produit[]>([]);
   readonly confirming = signal<string | null>(null);
   readonly busy = signal(false);
+  readonly commentaireVisible = commentaireVisible;
 
   moyenne(): string {
     if (!this.avis().length) return '—';

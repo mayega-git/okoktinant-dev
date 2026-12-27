@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgmMotionDirective, type Transition } from '@scripttype/ng-motion';
 import { environment } from '../../../environments/environment';
-import { AuthService } from '../../core/auth.service';
+import { AuthService, OTP_PHONE_KEY } from '../../core/auth.service';
 import { detailOf } from '../../core/errors';
 import { AuthTokens } from '../../core/models';
 import { cleanPhone, normalizePhone } from '../../core/phone';
@@ -35,7 +35,7 @@ import { LogoComponent } from '../../shared/logo.component';
         [animate]="{ opacity: 1, y: 0 }"
         [transition]="ease"
       >
-        <form (ngSubmit)="submit()">
+        <form (ngSubmit)="submit()" novalidate>
           <p class="kicker">Connexion</p>
           <h2>Téléphone et mot de passe</h2>
           <div class="field">
@@ -118,7 +118,8 @@ export class LoginPage {
         const telephone = normalizePhone(typed);
         await this.auth.resendOtp(telephone).catch(() => undefined);
         this.toast.show('Votre compte n’est pas encore activé. Saisissez le code reçu par e-mail.');
-        await this.router.navigate(['/otp'], { queryParams: { telephone } });
+        sessionStorage.setItem(OTP_PHONE_KEY, telephone);
+        await this.router.navigateByUrl('/otp');
         return;
       }
       this.toast.error(detailOf(err));

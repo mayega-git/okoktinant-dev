@@ -35,7 +35,7 @@ import { LabelPipe } from '../../shared/label.pipe';
                   <strong>{{ l.nom_produit_snapshot }} × {{ l.quantite }}</strong>
                   <p class="tiny">{{ l.nom_accomp_snapshot || 'Sans accompagnement' }}</p>
                   @if (cmd.statut_commande === 'LIVREE' && firstOfProduit(cmd, i)) {
-                    <a class="review-link" [routerLink]="['/avis', l.produit]" [queryParams]="{ commande: cmd.id_commande, nom: l.nom_produit_snapshot }">Noter ce plat</a>
+                    <a class="review-link" [routerLink]="['/avis', l.produit]" [queryParams]="{ commande: cmd.id_commande, nom: l.nom_produit_snapshot }">Noter cet okok</a>
                   }
                 </div>
                 <span>{{ fcfa(l.sous_total) }}</span>

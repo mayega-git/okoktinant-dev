@@ -55,7 +55,7 @@ export class ReviewPage {
   commentaire = '';
 
   async submit(): Promise<void> {
-    const note = Math.round(Number(this.note));
+    const note = Number(this.note);
     if (!Number.isInteger(note) || note < 1 || note > 5) {
       this.toast.error('Choisissez une note entière entre 1 et 5.');
       return;
@@ -63,7 +63,7 @@ export class ReviewPage {
     const commentaire = this.commentaire.trim().slice(0, COMMENT_MAX);
     const commande = this.route.snapshot.queryParamMap.get('commande') || '';
     if (!commande) {
-      this.toast.error('Ouvrez la notation depuis une commande livrée (Mes commandes, puis « Noter ce plat »).');
+      this.toast.error('Ouvrez la notation depuis une commande livrée (Mes commandes, puis « Noter cet okok »).');
       return;
     }
     this.busy.set(true);

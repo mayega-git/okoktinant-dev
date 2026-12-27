@@ -4,7 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { DemoApi } from '../demo/demo-api';
 import { AuthService } from './auth.service';
+import { CartService } from './cart.service';
 import { blobToDataUrl, compressDishPhoto } from './dish';
+import { jetonSuivi } from './suivi';
 import {
   AdminDashboard,
   Avis,
@@ -37,19 +39,40 @@ export class ApiFacade {
   private readonly http = inject(HttpClient);
   private readonly demo = inject(DemoApi);
   private readonly auth = inject(AuthService);
+  private readonly cart = inject(CartService);
   private readonly base = environment.apiBase;
+  private menusCache?: { key: string; at: number; page: Promise<CursorPage<Menu>> };
+  private produitsCache?: { key: string; at: number; page: Promise<CursorPage<Produit>> };
 
   menus(inclureInactifs = false): Promise<CursorPage<Menu>> {
+    const key = inclureInactifs ? 'all' : 'open';
+    if (this.menusCache && this.menusCache.key === key && Date.now() - this.menusCache.at < 60_000) {
+      return this.menusCache.page;
+    }
     const q = inclureInactifs ? '?inclureInactifs=true' : '';
-    return this.demoOr(() => this.demo.listMenus(inclureInactifs), () => this.get(`/menus${q}`));
+    const page = this.demoOr(() => this.demo.listMenus(inclureInactifs), () => this.collect<Menu>(`/menus${q}`));
+    this.menusCache = { key, at: Date.now(), page };
+    page.catch(() => {
+      if (this.menusCache?.page === page) this.menusCache = undefined;
+    });
+    return page;
   }
 
   produits(categorie?: string, mine = false): Promise<CursorPage<Produit>> {
+    const key = `${categorie || ''}|${mine ? '1' : '0'}`;
+    if (this.produitsCache && this.produitsCache.key === key && Date.now() - this.produitsCache.at < 30_000) {
+      return this.produitsCache.page;
+    }
     const params = new URLSearchParams();
     if (categorie) params.set('categorie', categorie);
     if (mine) params.set('mine', 'true');
     const q = params.toString() ? `?${params}` : '';
-    return this.demoOr(() => this.demo.listProduits(categorie, mine), () => this.get(`/produits${q}`));
+    const page = this.demoOr(() => this.demo.listProduits(categorie, mine), () => this.collect<Produit>(`/produits${q}`));
+    this.produitsCache = { key, at: Date.now(), page };
+    page.catch(() => {
+      if (this.produitsCache?.page === page) this.produitsCache = undefined;
+    });
+    return page;
   }
 
   produit(id: string): Promise<Produit> {
@@ -57,18 +80,27 @@ export class ApiFacade {
   }
 
   promotions(): Promise<CursorPage<Promotion>> {
-    return this.demoOr(() => this.demo.listPromos(), () => this.get('/promotions'));
+    return this.demoOr(() => this.demo.listPromos(), () => this.collect<Promotion>('/promotions'));
   }
 
   async panier(): Promise<Panier> {
-    if (environment.demoMode) return this.demo.getPanier();
+    if (environment.demoMode) {
+      const panier = this.demo.getPanier();
+      this.cart.setFromLines(panier.lignes);
+      return panier;
+    }
     const panier = await this.get<Panier>('/panier/lignes');
     if (panier.jeton_visiteur) localStorage.setItem('okok_visitor_token', panier.jeton_visiteur);
+    this.cart.setFromLines(panier.lignes);
     return panier;
   }
 
   async addPanier(body: { idProduit: string; quantite: number; idAccomp?: string; supplements?: Array<{ id_supplement: string; quantite: number }> }): Promise<Panier> {
-    if (environment.demoMode) return this.demo.addLigne(body.idProduit, body.quantite, body.idAccomp, body.supplements);
+    if (environment.demoMode) {
+      const panier = this.demo.addLigne(body.idProduit, body.quantite, body.idAccomp, body.supplements);
+      this.cart.setFromLines(panier.lignes);
+      return panier;
+    }
     const panier = await this.post<Panier>('/panier/lignes', {
       idProduit: body.idProduit,
       idAccomp: body.idAccomp,
@@ -76,29 +108,40 @@ export class ApiFacade {
       supplements: body.supplements ?? [],
     });
     if (panier.jeton_visiteur) localStorage.setItem('okok_visitor_token', panier.jeton_visiteur);
+    this.cart.setFromLines(panier.lignes);
     return panier;
   }
 
   async setQuantite(ligne: Panier['lignes'][number], quantite: number): Promise<Panier> {
-    if (environment.demoMode) return this.demo.setQuantite(ligne.id_ligne_panier, quantite);
+    if (environment.demoMode) {
+      const panier = this.demo.setQuantite(ligne.id_ligne_panier, quantite);
+      this.cart.setFromLines(panier.lignes);
+      return panier;
+    }
     if (quantite < 1) return this.removeLigne(ligne.id_ligne_panier);
-    return this.patch(`/panier/lignes/${ligne.id_ligne_panier}`, { quantite });
+    const panier = await this.patch<Panier>(`/panier/lignes/${ligne.id_ligne_panier}`, { quantite });
+    this.cart.setFromLines(panier.lignes);
+    return panier;
   }
 
   async removeLigne(id: string): Promise<Panier> {
-    if (environment.demoMode) return this.demo.removeLigne(id);
+    if (environment.demoMode) {
+      const panier = this.demo.removeLigne(id);
+      this.cart.setFromLines(panier.lignes);
+      return panier;
+    }
     await this.delete(`/panier/lignes/${id}`);
     return this.panier();
   }
 
   zones(inclureInactives = false): Promise<CursorPage<Zone>> {
     const q = inclureInactives ? '?inclureInactives=true' : '';
-    return this.demoOr(() => this.demo.listZones(inclureInactives), () => this.get(`/zones${q}`));
+    return this.demoOr(() => this.demo.listZones(inclureInactives), () => this.collect<Zone>(`/zones${q}`));
   }
 
   creneaux(inclureInactifs = false): Promise<CursorPage<Creneau>> {
     const q = inclureInactifs ? '?inclureInactifs=true' : '';
-    return this.demoOr(() => this.demo.listCreneaux(inclureInactifs), () => this.get(`/creneaux${q}`));
+    return this.demoOr(() => this.demo.listCreneaux(inclureInactifs), () => this.collect<Creneau>(`/creneaux${q}`));
   }
 
   sauverZone(id: string, body: Record<string, unknown>): Promise<Zone> {
@@ -112,24 +155,23 @@ export class ApiFacade {
   }
 
   commandes(): Promise<CursorPage<Commande>> {
-    return this.demoOr(() => this.demo.listCommandes(this.auth.role()), () => this.get('/commandes?limit=100'));
+    return this.demoOr(() => this.demo.listCommandes(this.auth.role()), () => this.collect<Commande>('/commandes'));
   }
 
-  commande(id: string, telephone?: string): Promise<Commande> {
-    const tel = telephone || sessionStorage.getItem('okok_last_tel') || '';
-    const q = !this.auth.accessToken() && tel ? `?telephone=${encodeURIComponent(tel)}` : '';
-    return this.demoOr(() => this.demo.getCommande(id, this.auth.accessToken() ? undefined : tel), () => this.get(`/commandes/${id}${q}`));
+  commande(id: string): Promise<Commande> {
+    return this.demoOr(() => this.demo.getCommande(id), () => this.get(`/commandes/${id}`, this.suiviHeaders(id)));
   }
 
-  suiviCommande(reference: string, telephone: string): Promise<Commande> {
-    const q = `?reference=${encodeURIComponent(reference)}&telephone=${encodeURIComponent(telephone)}`;
-    return this.demoOr(() => this.demo.suiviCommande(reference, telephone), () => this.get(`/commandes/suivi${q}`));
+  /** Suivi visiteur par lien secret : le jeton du lien ouvre la commande (R32). */
+  suiviCommande(jeton: string): Promise<Commande> {
+    return this.demoOr(
+      () => this.demo.suiviCommande(jeton),
+      () => this.get('/commandes/suivi', new HttpHeaders({ 'X-Suivi-Token': jeton })),
+    );
   }
 
-  livraisonCommande(id: string, telephone?: string): Promise<SuiviLivraison> {
-    const tel = telephone || sessionStorage.getItem('okok_last_tel') || '';
-    const q = !this.auth.accessToken() && tel ? `?telephone=${encodeURIComponent(tel)}` : '';
-    return this.demoOr(() => this.demo.livraisonCommande(id), () => this.get(`/commandes/${id}/livraison${q}`));
+  livraisonCommande(id: string): Promise<SuiviLivraison> {
+    return this.demoOr(() => this.demo.livraisonCommande(id), () => this.get(`/commandes/${id}/livraison`, this.suiviHeaders(id)));
   }
 
   paiementCommande(id: string): Promise<Paiement> {
@@ -149,10 +191,9 @@ export class ApiFacade {
     return this.post('/paiements', body, this.idemp());
   }
 
-  paiement(id: string, telephone?: string): Promise<Paiement> {
-    const tel = telephone || sessionStorage.getItem('okok_last_tel') || '';
-    const q = !this.auth.accessToken() && tel ? `?telephone=${encodeURIComponent(tel)}` : '';
-    return this.demoOr(() => this.demo.getPaiement(id), () => this.get(`/paiements/${id}${q}`));
+  /** idCommande : commande du paiement, pour qu'un visiteur présente le jeton de son lien de suivi. */
+  paiement(id: string, idCommande = ''): Promise<Paiement> {
+    return this.demoOr(() => this.demo.getPaiement(id), () => this.get(`/paiements/${id}`, this.suiviHeaders(idCommande)));
   }
 
   /** Paiements réels ou simulés (bandeau de démonstration). */
@@ -163,7 +204,7 @@ export class ApiFacade {
 
   paiements(statut?: string): Promise<CursorPage<Paiement>> {
     const q = statut ? `?statut=${encodeURIComponent(statut)}` : '';
-    return this.demoOr(() => this.demo.listPaiements(statut), () => this.get(`/paiements${q}`));
+    return this.demoOr(() => this.demo.listPaiements(statut), () => this.collect<Paiement>(`/paiements${q}`));
   }
 
   encaisserEspeces(id: string): Promise<Paiement> {
@@ -177,11 +218,11 @@ export class ApiFacade {
   }
 
   coursesDisponibles(): Promise<CursorPage<Livraison>> {
-    return this.demoOr(() => this.demo.disponibles(), () => this.get('/livraisons/disponibles'));
+    return this.demoOr(() => this.demo.disponibles(), () => this.collect<Livraison>('/livraisons/disponibles'));
   }
 
   livraisons(): Promise<CursorPage<Livraison>> {
-    return this.demoOr(() => this.demo.toutesLivraisons(), () => this.get('/livraisons?limit=100'));
+    return this.demoOr(() => this.demo.toutesLivraisons(), () => this.collect<Livraison>('/livraisons'));
   }
 
   async courseActive(): Promise<Livraison | null> {
@@ -193,7 +234,7 @@ export class ApiFacade {
 
   async historiqueCourses(): Promise<Livraison[]> {
     if (environment.demoMode) return this.demo.historiqueLivraisons();
-    const page = await this.get<CursorPage<Livraison>>('/livraisons/historique');
+    const page = await this.collect<Livraison>('/livraisons/historique');
     return page.data;
   }
 
@@ -202,7 +243,7 @@ export class ApiFacade {
     if (date) params.set('date', date);
     if (creneau) params.set('creneau', creneau);
     const q = params.toString() ? `?${params}` : '';
-    return this.demoOr(() => this.demo.tournee(date), () => this.get(`/livraisons/tournee${q}`));
+    return this.demoOr(() => this.demo.tournee(date), () => this.collect<Livraison>(`/livraisons/tournee${q}`));
   }
 
   livreurMe(): Promise<LivreurMe> {
@@ -215,7 +256,7 @@ export class ApiFacade {
   }
 
   incidents(): Promise<CursorPage<Incident>> {
-    return this.demoOr(() => this.demo.listIncidents(), () => this.get('/incidents'));
+    return this.demoOr(() => this.demo.listIncidents(), () => this.collect<Incident>('/incidents'));
   }
 
   deciderIncident(id: string, decisionAdmin: string, commentaireAdmin = ''): Promise<Incident> {
@@ -231,12 +272,12 @@ export class ApiFacade {
     return liv;
   }
 
-  async demarrerCourse(id: string): Promise<void> {
+  async demarrerCourse(id: string, latitude: number, longitude: number): Promise<void> {
     if (environment.demoMode) {
       this.demo.startLivraison(id);
       return;
     }
-    await this.envoyerPosition(id, 3.866667, 11.516667);
+    await this.envoyerPosition(id, latitude, longitude);
   }
 
   async envoyerPosition(id: string, latitude: number, longitude: number): Promise<void> {
@@ -261,22 +302,18 @@ export class ApiFacade {
     return this.demoOr(() => this.demo.suivi(id), () => this.get(`/livraisons/${id}/suivi`));
   }
 
-  suiviReference(reference: string, telephone: string): Promise<SuiviLivraison> {
-    const q = `?reference=${encodeURIComponent(reference)}&telephone=${encodeURIComponent(telephone)}`;
-    return this.demoOr(() => this.demo.suiviReference(reference, telephone), () => this.get(`/livraisons/suivi${q}`));
-  }
-
   async avis(produitId?: string): Promise<Avis[]> {
     if (environment.demoMode) return this.demo.listAvis(produitId);
     const q = produitId ? `?produit=${encodeURIComponent(produitId)}` : '';
-    const page = await this.get<CursorPage<Avis>>(`/avis${q}`);
+    const page = await this.collect<Avis>(`/avis${q}`);
     return page.data;
   }
 
   async avisProduit(id: string): Promise<{ data: Avis[]; summary: AvisSummary }> {
     if (environment.demoMode) return this.demo.avisProduit(id);
-    const page = await this.get<CursorPage<Avis> & { summary: AvisSummary }>(`/produits/${id}/avis`);
-    return { data: page.data, summary: page.summary };
+    const first = await this.get<CursorPage<Avis> & { summary: AvisSummary }>(`/produits/${id}/avis?limit=100`);
+    const rest = first.pagination?.has_more ? await this.collect<Avis>(`/produits/${id}/avis`, first) : first;
+    return { data: rest.data, summary: first.summary };
   }
 
   deposerAvis(produitId: string, idCommande: string, note: number, commentaire: string): Promise<unknown> {
@@ -293,7 +330,7 @@ export class ApiFacade {
   }
 
   notifications(): Promise<CursorPage<NotificationItem>> {
-    return this.demoOr(() => this.demo.listNotifs(), () => this.get('/notifications'));
+    return this.demoOr(() => this.demo.listNotifs(), () => this.collect<NotificationItem>('/notifications'));
   }
 
   lireNotification(id: string): Promise<unknown> {
@@ -305,6 +342,7 @@ export class ApiFacade {
   }
 
   sauverProduit(payload: Record<string, unknown>, id?: string): Promise<Produit> {
+    this.produitsCache = undefined;
     if (environment.demoMode) return Promise.resolve(this.demo.saveProduit(payload as never));
     const body = this.produitBody(payload);
     if (id) return this.patch(`/produits/${id}`, body);
@@ -332,6 +370,7 @@ export class ApiFacade {
   }
 
   retirerProduit(id: string): Promise<unknown> {
+    this.produitsCache = undefined;
     if (environment.demoMode) {
       this.demo.deleteProduit(id);
       return Promise.resolve({ ok: true });
@@ -346,7 +385,7 @@ export class ApiFacade {
     if (q) params.set('q', q);
     if (statut) params.set('statut', statut);
     const qs = params.toString() ? `?${params}` : '';
-    return this.get(`/users${qs}`);
+    return this.collect<UserProfile>(`/users${qs}`);
   }
 
   staff(role?: string): Promise<CursorPage<UserProfile>> {
@@ -364,16 +403,19 @@ export class ApiFacade {
   }
 
   creerMenu(body: Record<string, unknown>): Promise<Menu> {
+    this.menusCache = undefined;
     if (environment.demoMode) return Promise.resolve(this.demo.createMenu(String(body['nom']), String(body['categorie']), String(body['description'] || ''), String(body['imageUrl'] || '')));
     return this.post('/menus', body);
   }
 
   sauverMenu(id: string, body: Record<string, unknown>): Promise<Menu> {
+    this.menusCache = undefined;
     if (environment.demoMode) return Promise.resolve(this.demo.updateMenu(id, body));
     return this.patch(`/menus/${id}`, body);
   }
 
   retirerMenu(id: string): Promise<unknown> {
+    this.menusCache = undefined;
     if (environment.demoMode) {
       this.demo.deleteMenu(id);
       return Promise.resolve({ ok: true });
@@ -408,6 +450,17 @@ export class ApiFacade {
     if (environment.demoMode) return false;
     const r = await this.patch<{ statut?: string }>('/users/me', body);
     return r?.statut === 'EN_ATTENTE_OTP';
+  }
+
+  /** Copie JSON des données personnelles gardées par le service d'authentification. */
+  exporterMesDonnees(): Promise<Record<string, unknown>> {
+    if (environment.demoMode) return Promise.resolve({ profil: this.auth.profile(), journal: [], date_export: new Date().toISOString() });
+    return this.get('/users/me/export');
+  }
+
+  supprimerMonCompte(motDePasse: string, motif = ''): Promise<{ ok: boolean }> {
+    if (environment.demoMode) return Promise.resolve({ ok: true });
+    return firstValueFrom(this.http.request<{ ok: boolean }>('DELETE', `${this.base}/users/me`, { body: { motDePasse, motif } }));
   }
 
   nouveauCodeRemise(id: string): Promise<{ codeRemise: string }> {
@@ -452,8 +505,29 @@ export class ApiFacade {
     return new HttpHeaders({ 'Idempotency-Key': crypto.randomUUID() });
   }
 
-  private get<T>(path: string): Promise<T> {
-    return firstValueFrom(this.http.get<T>(`${this.base}${path}`));
+  private async collect<T>(path: string, seed?: CursorPage<T>): Promise<CursorPage<T>> {
+    const data: T[] = seed ? [...seed.data] : [];
+    let cursor = seed?.pagination?.has_more ? seed.pagination.next_cursor : seed ? null : '';
+    let guard = 0;
+    while (cursor !== null && guard < 20) {
+      const sep = path.includes('?') ? '&' : '?';
+      const cursorQ = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+      const page = await this.get<CursorPage<T>>(`${path}${sep}limit=100${cursorQ}`);
+      data.push(...(page.data || []));
+      cursor = page.pagination?.has_more && page.pagination.next_cursor ? page.pagination.next_cursor : null;
+      guard += 1;
+    }
+    return { data, pagination: { next_cursor: null, has_more: false } };
+  }
+
+  /** En-tête X-Suivi-Token pour un visiteur non connecté qui détient le lien de suivi de la commande. */
+  private suiviHeaders(idCommande: string): HttpHeaders | undefined {
+    const jeton = !this.auth.accessToken() && idCommande ? jetonSuivi(idCommande) : '';
+    return jeton ? new HttpHeaders({ 'X-Suivi-Token': jeton }) : undefined;
+  }
+
+  private get<T>(path: string, headers?: HttpHeaders): Promise<T> {
+    return firstValueFrom(this.http.get<T>(`${this.base}${path}`, { headers }));
   }
   private post<T>(path: string, body: unknown, headers?: HttpHeaders): Promise<T> {
     return firstValueFrom(this.http.post<T>(`${this.base}${path}`, body, { headers }));

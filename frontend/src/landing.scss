@@ -620,7 +620,7 @@
 }
 
 @media (max-width: 640px) {
-  .landing { padding-bottom: 12px; }
+  .landing { padding-bottom: 96px; }
   .landing-head-inner, .hero-inner, .band-inner { width: min(100% - 28px, 1180px); }
   .section-head { flex-direction: column; align-items: start; gap: 10px; }
   .hero { padding: 16px 0 72px; }

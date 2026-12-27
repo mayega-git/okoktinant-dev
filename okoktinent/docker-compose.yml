@@ -129,6 +129,11 @@ services:
       dockerfile: services/boutique/Dockerfile
     restart: unless-stopped
     environment:
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-}
+      QUANTITE_MAX_PAR_ARTICLE: ${QUANTITE_MAX_PAR_ARTICLE:-20}
+      PANIER_LIGNES_MAX: ${PANIER_LIGNES_MAX:-30}
+      COMMANDES_EN_ATTENTE_MAX: ${COMMANDES_EN_ATTENTE_MAX:-3}
+      COMMANDES_PAR_IP_MAX_15MIN: ${COMMANDES_PAR_IP_MAX_15MIN:-10}
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY_BOUTIQUE:-dev_secret_boutique_key_change_in_prod_32ch}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN_BOUTIQUE:-}
@@ -322,6 +327,9 @@ services:
       TLS_MODE: ${TLS_MODE:-selfsigned}
       TLS_DOMAIN: ${TLS_DOMAIN:-}
       TLS_STAGING: ${TLS_STAGING:-false}
+      CONTACT_DONNEES_EMAIL: ${CONTACT_DONNEES_EMAIL:-}
+      GRAFANA_DOMAIN: ${GRAFANA_DOMAIN:-}
+      GRAFANA_UPSTREAM: ${GRAFANA_UPSTREAM:-}
       APP_KEY_REQUIRED_ON_LOGIN: ${APP_KEY_REQUIRED_ON_LOGIN:-true}
     ports:
       - "${NGINX_HOST_PORT:-8080}:80"

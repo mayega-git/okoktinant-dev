@@ -1,0 +1,34 @@
+// Lit les journaux des conteneurs du projet applicatif et les envoie a Loki.
+discovery.docker "app" {
+  host             = "tcp://socket-proxy:2375"
+  refresh_interval = "15s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("PROJET_CIBLE")]
+  }
+}
+
+discovery.relabel "app" {
+  targets = discovery.docker.app.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "app" {
+  host       = "tcp://socket-proxy:2375"
+  targets    = discovery.relabel.app.output
+  forward_to = [loki.write.serveur.receiver]
+}
+
+loki.write "serveur" {
+  endpoint {
+    url = sys.env("LOKI_URL") + "/loki/api/v1/push"
+  }
+  external_labels = {
+    application = "okoktinent",
+  }
+}

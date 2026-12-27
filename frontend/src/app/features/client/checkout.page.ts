@@ -1,17 +1,19 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiFacade } from '../../core/api.facade';
 import { AuthService } from '../../core/auth.service';
+import { labelCreneau } from '../../core/creneau';
 import { detailOf } from '../../core/errors';
 import { fcfa } from '../../core/money';
 import { Creneau, Menu, Panier, Zone } from '../../core/models';
 import { PHONE_HINT, isValidPhone, normalizePhone } from '../../core/phone';
 import { ToastService } from '../../core/toast.service';
+import { memoriserSuivi } from '../../core/suivi';
 
 @Component({
   selector: 'app-checkout-page',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <main class="page">
       <div class="page-head">
@@ -19,24 +21,32 @@ import { ToastService } from '../../core/toast.service';
         <h1>Finaliser</h1>
         <p class="muted">Créneau, zone, adresse et coordonnées avant le paiement.</p>
       </div>
-      @if (error()) {
+      @if (loading()) {
+        <div class="skeleton" aria-busy="true" aria-live="polite"></div>
+        <p class="muted">Préparation de la commande…</p>
+      } @else if (error()) {
         <div class="empty">
           <p>{{ error() }}</p>
           <button class="btn" type="button" (click)="load()">Réessayer</button>
         </div>
+      } @else if (!panier()?.lignes?.length) {
+        <div class="empty">
+          <p>Votre panier est vide. Ajoutez un okok avant de finaliser.</p>
+          <a routerLink="/catalogue" class="btn">Voir la carte</a>
+        </div>
       } @else {
       <div class="checkout-layout">
-        <form class="stack form-narrow" (ngSubmit)="submit()">
+        <form class="stack form-narrow" (ngSubmit)="submit()" novalidate>
           <div class="field">
-            <label>Mode de remise</label>
-            <select name="mode" [(ngModel)]="mode">
+            <label for="mode">Mode de remise</label>
+            <select id="mode" name="mode" [(ngModel)]="mode">
               <option value="LIVRAISON">Livraison</option>
               <option value="RETRAIT">Retrait au campus</option>
             </select>
           </div>
           <div class="field">
-            <label>Créneau</label>
-            <select name="creneau" [(ngModel)]="idCreneau" required>
+            <label for="creneau">Créneau</label>
+            <select id="creneau" name="creneau" [(ngModel)]="idCreneau" required [attr.aria-invalid]="fieldError() === 'creneau'">
               @for (c of creneaux(); track c.id_creneau) {
                 <option [value]="c.id_creneau">{{ labelCreneau(c) }} · {{ c.places_restantes }} places</option>
               }
@@ -44,21 +54,37 @@ import { ToastService } from '../../core/toast.service';
           </div>
           @if (mode === 'LIVRAISON') {
             <div class="field">
-              <label>Zone</label>
-              <select name="zone" [(ngModel)]="idZone">
+              <label for="zone">Zone</label>
+              <select id="zone" name="zone" [(ngModel)]="idZone" [attr.aria-invalid]="fieldError() === 'zone'">
                 @for (z of zones(); track z.id_zone) {
                   <option [value]="z.id_zone">{{ z.nom_zone }} · {{ z.tarif_fcfa }} FCFA</option>
                 }
               </select>
             </div>
-            <div class="field"><label>Adresse de livraison</label><input name="adresse" [(ngModel)]="adresse" required /></div>
-            <div class="field"><label>Repère</label><input name="repere" [(ngModel)]="repere" placeholder="Portail, bâtiment, étage…" /></div>
+            <div class="field">
+              <label for="adresse">Adresse de livraison</label>
+              <input id="adresse" name="adresse" [(ngModel)]="adresse" required [attr.aria-invalid]="fieldError() === 'adresse'" />
+            </div>
+            <div class="field">
+              <label for="repere">Repère</label>
+              <input id="repere" name="repere" [(ngModel)]="repere" placeholder="Portail, bâtiment, étage…" />
+            </div>
           }
-          <div class="field"><label>Nom du destinataire</label><input name="nom" [(ngModel)]="nom" required /></div>
-          <div class="field"><label>Téléphone</label><input name="tel" [(ngModel)]="tel" required /></div>
+          <div class="field">
+            <label for="nom">Nom du destinataire</label>
+            <input id="nom" name="nom" [(ngModel)]="nom" required [attr.aria-invalid]="fieldError() === 'nom'" />
+          </div>
+          <div class="field">
+            <label for="tel">Téléphone</label>
+            <input id="tel" name="tel" [(ngModel)]="tel" required inputmode="tel" autocomplete="tel" [attr.aria-invalid]="fieldError() === 'tel'" />
+          </div>
           @if (!creneaux().length) {
             <p class="chip warn">Aucun créneau ouvert pour le moment.</p>
           }
+          @if (formError()) {
+            <p class="chip bad" role="alert">{{ formError() }}</p>
+          }
+          <p class="tiny">Nom, téléphone et adresse servent uniquement à préparer et livrer cette commande. <a routerLink="/confidentialite">En savoir plus</a></p>
           <button class="btn" type="submit" [disabled]="busy() || !idCreneau">Confirmer la commande</button>
         </form>
         <aside class="card stack">
@@ -90,8 +116,12 @@ export class CheckoutPage {
   readonly panier = signal<Panier | null>(null);
   readonly menus = signal<Menu[]>([]);
   readonly busy = signal(false);
+  readonly loading = signal(true);
   readonly error = signal('');
+  readonly formError = signal('');
+  readonly fieldError = signal('');
   readonly fcfa = fcfa;
+  readonly labelCreneau = labelCreneau;
   readonly Number = Number;
   mode: 'LIVRAISON' | 'RETRAIT' = 'LIVRAISON';
   idCreneau = '';
@@ -121,7 +151,7 @@ export class CheckoutPage {
   }
 
   frais(): number {
-    if (this.mode !== 'LIVRAISON') return 0;
+    if (this.mode !== 'LIVRAISON' || !this.panier()?.lignes?.length) return 0;
     return Number(this.zones().find((z) => z.id_zone === this.idZone)?.tarif_fcfa || 0);
   }
 
@@ -129,13 +159,8 @@ export class CheckoutPage {
     return this.sousTotal() + this.frais();
   }
 
-  labelCreneau(c: Creneau): string {
-    const jours = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
-    const jour = c.date_specifique || (c.jour_semaine != null ? jours[c.jour_semaine] : '');
-    return `${jour} ${c.heure_debut.slice(0, 5)}–${c.heure_fin.slice(0, 5)}`;
-  }
-
   async load(): Promise<void> {
+    this.loading.set(true);
     this.error.set('');
     try {
       const [zones, creneaux, panier, menus] = await Promise.all([this.api.zones(), this.api.creneaux(), this.api.panier(), this.api.menus()]);
@@ -151,27 +176,33 @@ export class CheckoutPage {
       this.panier.set(null);
       this.menus.set([]);
       this.error.set(detailOf(err, 'Impossible de préparer la commande.'));
+    } finally {
+      this.loading.set(false);
     }
   }
 
-  private invalid(): string | null {
-    if (!this.panier()?.lignes?.length) return 'Votre panier est vide. Ajoutez un plat avant de commander.';
-    if (!this.idCreneau) return 'Choisissez un créneau.';
+  private invalid(): { field: string; message: string } | null {
+    if (!this.panier()?.lignes?.length) return { field: '', message: 'Votre panier est vide. Ajoutez un plat avant de commander.' };
+    if (!this.idCreneau) return { field: 'creneau', message: 'Choisissez un créneau.' };
     if (this.mode === 'LIVRAISON') {
-      if (!this.idZone) return 'Choisissez une zone de livraison.';
-      if (!this.adresse.trim()) return 'Indiquez l’adresse de livraison.';
+      if (!this.idZone) return { field: 'zone', message: 'Choisissez une zone de livraison.' };
+      if (!this.adresse.trim()) return { field: 'adresse', message: 'Indiquez l’adresse de livraison.' };
     }
-    if (!this.nom.trim()) return 'Indiquez le nom de la personne qui reçoit la commande.';
-    if (!isValidPhone(normalizePhone(this.tel))) return PHONE_HINT;
+    if (!this.nom.trim()) return { field: 'nom', message: 'Indiquez le nom de la personne qui reçoit la commande.' };
+    if (!isValidPhone(normalizePhone(this.tel))) return { field: 'tel', message: PHONE_HINT };
     return null;
   }
 
   async submit(): Promise<void> {
     const problem = this.invalid();
     if (problem) {
-      this.toast.error(problem);
+      this.fieldError.set(problem.field);
+      this.formError.set(problem.message);
+      this.toast.error(problem.message);
       return;
     }
+    this.fieldError.set('');
+    this.formError.set('');
     const tel = normalizePhone(this.tel);
     this.busy.set(true);
     try {
@@ -190,6 +221,7 @@ export class CheckoutPage {
       sessionStorage.setItem('okok_last_commande', commande.id_commande);
       sessionStorage.setItem('okok_last_tel', tel);
       sessionStorage.setItem('okok_last_ref', commande.reference);
+      memoriserSuivi(commande.id_commande, commande.reference, commande.jeton_suivi);
       this.toast.success(`Commande ${commande.reference} enregistrée. Il reste à la payer.`);
       await this.router.navigate(['/paiement', commande.id_commande]);
     } catch (err) {

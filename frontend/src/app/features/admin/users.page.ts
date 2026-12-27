@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiFacade } from '../../core/api.facade';
 import { detailOf } from '../../core/errors';
@@ -26,10 +26,10 @@ import { LabelPipe } from '../../shared/label.pipe';
       </div>
       <div class="card stack" style="margin-bottom:16px">
         <div class="grid-3">
-          <div class="field"><label>Recherche</label><input [(ngModel)]="q" (ngModelChange)="load()" /></div>
+          <div class="field"><label for="q-users">Recherche</label><input id="q-users" [(ngModel)]="q" (ngModelChange)="scheduleLoad()" /></div>
           <div class="field">
-            <label>Rôle</label>
-            <select [(ngModel)]="filtreRole" (ngModelChange)="load()">
+            <label for="role-users">Rôle</label>
+            <select id="role-users" [(ngModel)]="filtreRole" (ngModelChange)="load()">
               <option value="">Tous</option>
               <option value="CLIENT">Client</option>
               <option value="LIVREUR">Livreur</option>
@@ -38,8 +38,8 @@ import { LabelPipe } from '../../shared/label.pipe';
             </select>
           </div>
           <div class="field">
-            <label>Statut</label>
-            <select [(ngModel)]="filtreStatut" (ngModelChange)="load()">
+            <label for="statut-users">Statut</label>
+            <select id="statut-users" [(ngModel)]="filtreStatut" (ngModelChange)="load()">
               <option value="">Tous</option>
               <option value="ACTIF">Actif</option>
               <option value="SUSPENDU">Suspendu</option>
@@ -48,14 +48,14 @@ import { LabelPipe } from '../../shared/label.pipe';
           </div>
         </div>
       </div>
-      <form class="card stack" (ngSubmit)="create()">
+      <form class="card stack" (ngSubmit)="create()" novalidate>
         <h2>Créer un compte staff</h2>
         <div class="grid-3">
-          <div class="field"><label>Nom</label><input name="nom" [(ngModel)]="nom" required /></div>
-          <div class="field"><label>Téléphone</label><input name="tel" [(ngModel)]="telephone" required /></div>
+          <div class="field"><label for="staff-nom">Nom</label><input id="staff-nom" name="nom" [(ngModel)]="nom" required /></div>
+          <div class="field"><label for="staff-tel">Téléphone</label><input id="staff-tel" name="tel" [(ngModel)]="telephone" required /></div>
           <div class="field">
-            <label>Rôle</label>
-            <select name="role" [(ngModel)]="role">
+            <label for="staff-role">Rôle</label>
+            <select id="staff-role" name="role" [(ngModel)]="role">
               <option value="LIVREUR">Livreur</option>
               <option value="FOURNISSEUR">Fournisseur</option>
             </select>
@@ -95,13 +95,14 @@ import { LabelPipe } from '../../shared/label.pipe';
     </main>
   `,
 })
-export class AdminUsersPage {
+export class AdminUsersPage implements OnDestroy {
   private readonly api = inject(ApiFacade);
   private readonly toast = inject(ToastService);
   readonly users = signal<UserProfile[]>([]);
   readonly busy = signal(false);
   readonly confirming = signal<string | null>(null);
   private loadFailed = false;
+  private searchTimer?: ReturnType<typeof setTimeout>;
   nom = '';
   telephone = '';
   role: UserRole = 'LIVREUR';
@@ -119,6 +120,15 @@ export class AdminUsersPage {
 
   constructor() {
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  scheduleLoad(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.load(), 300);
   }
 
   async load(): Promise<void> {
