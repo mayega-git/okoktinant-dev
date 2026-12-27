@@ -1,7 +1,7 @@
 % Fichier genere par charte/md2tex.py a partir de cahier_developpement.md : modifier le .md, pas ce fichier.
 
 \depavantpropos
-Ce document accompagne {dossier\_architecture\_infra.pdf} et le {cahier de déploiement}. Il décrit le code présent dans le dépôt.
+Nous décrivons ici le code tel qu\textquotesingle il est dans le dépôt. La conception est dans {dossier\_architecture\_infra.pdf}, la mise en production dans le {cahier de déploiement}.
 
 \depsection{Périmètre implémenté}\label{puxe9rimuxe8tre-impluxe9mentuxe9}
 
@@ -27,13 +27,7 @@ Le moteur d\textquotesingle IA est développé par une autre équipe et héberg�
 
 \depsection{Tâches de fond}\label{tuxe2ches-de-fond}
 
-\begin{itemize}
-\tightlist
-\item
-  \texttt{boutique-{}\allowbreak{}scheduler} (toutes les 30 s) : expire les commandes non payées après 15 minutes (libère stock et créneau), rejoue les appels entre services échoués (table \texttt{evenement\_\allowbreak{}outbox}) et envoie les événements à l\textquotesingle IA.
-\item
-  \texttt{notif-{}\allowbreak{}worker} : lit le flux d\textquotesingle événements Redis.
-\end{itemize}
+Deux conteneurs travaillent hors des requêtes HTTP. Toutes les 30 secondes, \texttt{boutique-{}\allowbreak{}scheduler} expire les commandes restées impayées depuis 15 minutes, ce qui libère le stock et le créneau. Il rejoue aussi les appels entre services qui ont échoué (table \texttt{evenement\_\allowbreak{}outbox}) et envoie à l\textquotesingle IA les événements en attente. De son côté, \texttt{notif-{}\allowbreak{}worker} lit le flux d\textquotesingle événements Redis.
 
 \depsection{Intégration du module IA}\label{intuxe9gration-du-module-ia}
 
@@ -50,25 +44,13 @@ Le moteur d\textquotesingle IA est développé par une autre équipe et héberg�
 \texttt{GET /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}catalogue} & L\textquotesingle IA vers Boutique & Sans donnée personnelle, jeton \texttt{IA\_\allowbreak{}CATALOGUE\_\allowbreak{}TOKEN} \\
 \end{longtable}
 
-Le frontend n\textquotesingle appelle que la première route, depuis l\textquotesingle assistant. Aucun appel à \texttt{okok-{}\allowbreak{}rag} n\textquotesingle existe dans le code. La base n\textquotesingle est pas exposée : les vues \texttt{ia\_\allowbreak{}readonly} existent mais ce moteur ne les utilise pas.
+Côté navigateur, seul l\textquotesingle assistant appelle l\textquotesingle IA, par la première route. Nous n\textquotesingle avons trouvé aucun appel à \texttt{okok-{}\allowbreak{}rag} dans le code. La base reste fermée de l\textquotesingle extérieur, et le moteur ne se sert pas des vues \texttt{ia\_\allowbreak{}readonly} que nous avons créées.
 
 \depsection{Sécurité applicative}\label{suxe9curituxe9-applicative}
 
-\begin{itemize}
-\tightlist
-\item
-  Jetons internes distincts par service, vérifiés par empreinte SHA-256.
-\item
-  Limitation des tentatives de connexion, de saisie de code et de réinitialisation, avec blocage progressif (15 minutes à 24 heures).
-\item
-  Mot de passe oublié par code à usage unique (15 minutes, stocké haché).
-\item
-  Images validées puis réécrites avec Pillow (4 Mo et 25 mégapixels au plus), copiées sur S3 et restaurées à la demande.
-\item
-  Content-Security-Policy, journal d\textquotesingle accès Nginx sans données personnelles.
-\item
-  Versions de dépendances figées : Django 5.2.20, Django REST Framework 3.18.3, Pillow 13.0.0.
-\end{itemize}
+Chaque service a son propre jeton interne, que le destinataire vérifie par empreinte SHA-256. Les essais répétés de connexion, de code ou de réinitialisation finissent par bloquer le compte visé, de 15 minutes à 24 heures selon les récidives. Un mot de passe oublié se réinitialise avec un code à usage unique, valable 15 minutes et stocké haché.
+
+Les images envoyées sont contrôlées (4 Mo et 25 mégapixels au plus), réécrites avec Pillow, copiées sur S3 puis restaurées à la demande si le disque les a perdues. Nginx pose une Content-Security-Policy et écrit un journal d\textquotesingle accès sans données personnelles. Les dépendances sont figées, entre autres Django 5.2.20, Django REST Framework 3.18.3 et Pillow 13.0.0.
 
 \depsection{Exécution et tests en local}\label{exuxe9cution-et-tests-en-local}
 
@@ -87,7 +69,7 @@ L\textquotesingle intégration continue (\texttt{.\allowbreak{}github/\allowbrea
 
 \depsection{Contribution et livraison}\label{contribution-et-livraison}
 
-Les branches \texttt{master} et \texttt{develop} sont protégées (pull request obligatoire, ni suppression ni force push). Aucun contrôle d\textquotesingle intégration continue n\textquotesingle est encore exigé pour fusionner. Jenkins déploie depuis \texttt{master} ; la procédure est dans le cahier de déploiement.
+On passe par une pull request pour toute modification de \texttt{master} ou \texttt{develop} ; la suppression et le force push y sont interdits. GitHub n\textquotesingle exige pas encore que l\textquotesingle intégration continue passe avant la fusion : regardez son résultat vous-même. Jenkins déploie depuis \texttt{master}, comme l\textquotesingle explique le cahier de déploiement.
 
 \depsection{Limites connues et suites}\label{limites-connues-et-suites}
 
