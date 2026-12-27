@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: okoktinent
+    folder: OkokTinent
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

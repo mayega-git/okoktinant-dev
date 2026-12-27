@@ -1,0 +1,62 @@
+# Collecteur de journaux de l'instance applicative. Projet Compose SEPARE de l'application : il est
+# lance apres le deploiement par demarrer_collecteur.sh, et un echec n'affecte pas le site.
+name: okok-logs
+
+services:
+  # Seul conteneur qui voit le socket Docker : lecture seule, liste blanche d'URL.
+  socket-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    command:
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=alloy"
+      - "-allowHEAD=(/v1\\.[0-9]+)?/_ping"
+      - "-allowGET=(/v1\\.[0-9]+)?/(_ping|version|networks|containers/json|containers/[a-zA-Z0-9_.-]+/(json|logs))"
+    user: "65534:65534"
+    group_add: ["${DOCKER_GID:-0}"]
+    volumes:
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    networks: [socket]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 32m
+    memswap_limit: 32m
+    cpus: 0.25
+    restart: unless-stopped
+    logging: &logging
+      driver: local
+      options: { max-size: "5m", max-file: "2" }
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    # Utilisateur non root fourni par l'image, proprietaire de /var/lib/alloy.
+    user: "473:473"
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      LOKI_URL: ${LOKI_URL:-}
+      PROJET_CIBLE: ${PROJET_CIBLE:-current}
+      GOMEMLIMIT: 140MiB
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+    networks: [socket, sortie]
+    depends_on: [socket-proxy]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    memswap_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  socket:
+    internal: true
+  sortie:
+
+volumes:
+  alloy_data:

@@ -1,0 +1,58 @@
+# Pile de journaux : Loki (stockage) + Grafana (interface). A lancer sur le serveur de supervision,
+# pas sur l'instance applicative. Variables (fichier .env non versionne) : voir ../README.md.
+name: okok-journaux
+
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/config.yml"]
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 768m
+    cpus: 1.0
+    environment:
+      GOMEMLIMIT: 400MiB
+    ports:
+      # Adresse IP privee uniquement : jamais 0.0.0.0 (Loki n'a pas d'authentification).
+      - "${LOKI_BIND_IP:?definir LOKI_BIND_IP dans .env}:3100:3100"
+    volumes:
+      - ./loki.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: &logging
+      driver: local
+      options: { max-size: "10m", max-file: "3" }
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 512m
+    cpus: 1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?definir GRAFANA_ADMIN_PASSWORD dans .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
+      GF_SECURITY_COOKIE_SECURE: ${GRAFANA_COOKIE_SECURE:-false}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    ports:
+      # Boucle locale uniquement : acces par tunnel (SSM ou SSH).
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+      # Adresse privee : relais du sous-domaine par Nginx (regle reseau limitee a l'instance applicative).
+      - "${LOKI_BIND_IP}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [loki]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logging
+
+volumes:
+  loki_data:
+  grafana_data:

@@ -322,6 +322,8 @@ services:
       TLS_MODE: ${TLS_MODE:-selfsigned}
       TLS_DOMAIN: ${TLS_DOMAIN:-}
       TLS_STAGING: ${TLS_STAGING:-false}
+      GRAFANA_DOMAIN: ${GRAFANA_DOMAIN:-}
+      GRAFANA_UPSTREAM: ${GRAFANA_UPSTREAM:-}
       APP_KEY_REQUIRED_ON_LOGIN: ${APP_KEY_REQUIRED_ON_LOGIN:-true}
     ports:
       - "${NGINX_HOST_PORT:-8080}:80"

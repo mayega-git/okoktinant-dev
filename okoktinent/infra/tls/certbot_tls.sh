@@ -101,6 +101,25 @@ timeout 300 docker run --rm \
     "$CERTBOT_IMAGE" "${args[@]}" || status=$?
 [ "$status" = 0 ] || log "ECHEC certbot (code $status) pour $DOMAIN. Nouvel essai au prochain passage du minuteur." >&2
 
+# Certificat separe pour le sous-domaine Grafana : son echec ne touche pas le certificat principal.
+if [ -n "${GRAFANA_DOMAIN:-}" ]; then
+    g_name=$(printf '%s' "$GRAFANA_DOMAIN" | tr 'A-Z' 'a-z')
+    g_args=()
+    for a in "${args[@]}"; do
+        case "$a" in
+            "$DOMAIN") g_args+=("$g_name") ;;
+            "$CERT_NAME") g_args+=("$g_name${CERT_NAME#"$DOMAIN"}") ;;
+            *) g_args+=("$a") ;;
+        esac
+    done
+    timeout 300 docker run --rm \
+        -v "$CERTBOT_DIR/conf:/etc/letsencrypt" \
+        -v "$CERTBOT_DIR/lib:/var/lib/letsencrypt" \
+        -v "$CERTBOT_DIR/log:/var/log/letsencrypt" \
+        -v "$CERTBOT_DIR/www:/var/www/certbot" \
+        "$CERTBOT_IMAGE" "${g_args[@]}" || log "ECHEC certbot pour $g_name (site principal non affecte)." >&2
+fi
+
 # Rechargement meme apres un echec : un certificat deja present doit rester utilise.
 $DC exec -T nginx sh /etc/nginx/entrypoint.sh reload \
     || { log "ECHEC du rechargement de Nginx." >&2; exit 1; }

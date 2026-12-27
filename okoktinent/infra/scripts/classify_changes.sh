@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: classify_changes.sh <base-commit> <head-commit>
 # Affiche UNE ligne de mots separes par des espaces :
-#  - none     : seulement documentation / Jenkinsfile / Makefile / scripts de test -> rien a deployer
+#  - none     : seulement documentation / Jenkinsfile / Makefile / scripts de test / pile de supervision -> rien a deployer
 #  - full     : infra, shared, compose, hooks EB ou fichier inconnu modifies -> deploiement Elastic Beanstalk complet
 #  - <nom>... : microservices dont le dossier services/<nom>/ a change -> deploiement cible
 #  - frontend : le dossier frontend/ a change -> construction et publication de l'application Angular seule
@@ -26,6 +26,8 @@ while IFS= read -r f; do
         *) full=1 ;;
       esac ;;
     okoktinent/Jenkinsfile|okoktinent/Makefile|okoktinent/README.md|okoktinent/FRONTEND_GUIDE.md|okoktinent/infra/scripts/*) ;;
+    # Pile de supervision : installee a la main sur un autre serveur, rien a deployer sur EB.
+    okoktinent/infra/logs/README.md|okoktinent/infra/logs/serveur/*) ;;
     okoktinent/*) full=1 ;;
     frontend/*) frontend=1 ;;
     *) ;;
