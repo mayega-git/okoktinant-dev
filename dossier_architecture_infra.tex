@@ -20,7 +20,7 @@
 \newcommand{\xref}[1]{\texttt{\textasciitilde #1}}
 
 \begin{document}
-\okcouverture{Architecture et développement}{Dossier d'architecture et d'infrastructure}{OkokTinent : packages, modèle de données, diagrammes par endpoint, déploiement}{Dossier d'architecture · v4.3 · 27 décembre 2026}
+\okcouverture{Architecture et développement}{Dossier d'architecture et d'infrastructure}{Comment OkokTinent est construit, et où il tourne}{Dossier d'architecture · v4.3 · 27 décembre 2026}
 
 \begin{okfiche}
 Type de document & Dossier d'architecture d'infrastructure, cartographie de packages, MLD relationnel (Merise / Crow's Foot) et conception par endpoint \\
@@ -39,13 +39,13 @@ Nom du fichier & \texttt{\oknomfichier} \\
 
 \chapter*{Évolutions du dossier}
 \begin{itemize}
-    \item \textbf{Version 4.3 (27 décembre 2026) :} le site et l'API sont servis en HTTPS (Let's Encrypt) par la même instance, avec un CORS limité au domaine ; la base est sauvegardée chaque nuit sur S3 ; les jetons internes sont propres à chaque service ; les écarts connus (\S 2.6) sont revus.
-        \item \textbf{Module IA externe (remplace la décision « lecture seule BD » de la v4.0) :} Boutique appelle le moteur IA en HTTPS (recommandations et événements) et lui expose le catalogue ; le frontend n'appelle que le backend (chapitre~\ref{chap:ia}).
-        \item \textbf{1 endpoint = 1 diagramme de s\'equence + 1 diagramme d'activit\'e :} couverture \textbf{1-pour-1} des \textbf{86 endpoints REST publics} des 5 microservices c\oe ur + \textbf{1 flux asynchrone Redis/Celery} + \textbf{1 échange avec le moteur IA}, soit \textbf{61 s\'equences + 61 activit\'es = 122 diagrammes comportementaux}.
-        \item \textbf{Communications entre packages inter-modules (\S 3.4 et Ch. 4--9) :} cartographie globale (\texttt{02\_\allowbreak{}communication\_\allowbreak{}packages.\allowbreak{}png}), matrice compl\`ete \texttt{Module::Package $\rightarrow$ Module::Package} et diagrammes \texttt{*\_\allowbreak{}01\_\allowbreak{}packages.\allowbreak{}png} enrichis des collaborateurs externes.
-        \item \textbf{Continuit\'e \texttt{v3.1} conserv\'ee :} catalogue HTTP/RFC 7807 (\S 1.3), MLD Crow's Foot + \'ecriture relationnelle Merise, \texttt{reservation\_\allowbreak{}creneau}, reprise \texttt{evenement\_\allowbreak{}outbox}, unicit\'e composite \texttt{avis}, \texttt{canal\_vente} et z\'ero SQL dans les diagrammes.
-        \item \textbf{Cahier de d\'eveloppement backend (Ch. 11) :} impl\'ementation livr\'ee dans \texttt{okoktinent/} (biblioth\`eque partag\'ee \texttt{okok\_common}, 5 services DRF, \texttt{docker-compose.\allowbreak{}yml}, \texttt{nginx.conf}, \texttt{init.sql} + \texttt{create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}, suites de tests locales). Le frontend Angular et le d\'eploiement, hors de cette livraison initiale, sont d\'esormais en place.
-        \item \textbf{Mise \`a jour v4.2 (21 d\'ecembre 2026) :} les diagrammes de s\'equence et d'activit\'e des \textbf{86 endpoints publics} (Auth 20, Boutique 32, Paiement 7, Livraison 23, Notification 4) ont \'et\'e red\'ecrits depuis le code en production, avec leurs sources PlantUML versionn\'ees (\texttt{plantuml/}) ; cl\'e d'application \texttt{X-App-Key}, HTTPS et CORS sont d\'ecrits en \S 2.5 ; le chapitre 9 d\'ecrit pas \`a pas le d\'eploiement AWS et la cha\^ine Jenkins ; les \'ecarts connus entre la conception et le code sont list\'es en \S 2.6.
+    \item Version 4.3 (27 décembre 2026). La même instance sert désormais le site et l'API en HTTPS (Let's Encrypt), avec un CORS limité au domaine. La base part chaque nuit sur S3 et chaque service a son jeton interne. Nous avons aussi revu les écarts connus (\S 2.6).
+    \item Module IA : la décision « lecture seule BD » de la v4.0 ne tient plus. Boutique appelle un moteur externe en HTTPS pour les recommandations et les événements, et lui laisse lire le catalogue. Le frontend, lui, ne parle qu'au backend (chapitre~\ref{chap:ia}).
+    \item Chaque endpoint REST public des 5 microservices c\oe ur (86 au total) a son diagramme de s\'equence et son diagramme d'activit\'e. Avec le flux asynchrone Redis/Celery et l'\'echange avec le moteur IA, cela fait 61 s\'equences et 61 activit\'es, soit 122 diagrammes.
+    \item Les communications entre packages sont en \S 3.4 et aux chapitres 4 à 9 : une cartographie globale (\texttt{02\_\allowbreak{}communication\_\allowbreak{}packages.\allowbreak{}png}), une matrice \texttt{Module::Package $\rightarrow$ Module::Package} et des diagrammes \texttt{*\_\allowbreak{}01\_\allowbreak{}packages.\allowbreak{}png} où figurent les collaborateurs externes.
+        \item Nous avons gard\'e de la v3.1 le catalogue HTTP/RFC 7807 (\S 1.3), le MLD Crow's Foot + \'ecriture relationnelle Merise, \texttt{reservation\_\allowbreak{}creneau}, reprise \texttt{evenement\_\allowbreak{}outbox}, unicit\'e composite \texttt{avis}, \texttt{canal\_vente} et z\'ero SQL dans les diagrammes.
+        \item Cahier de d\'eveloppement backend : l'impl\'ementation est dans \texttt{okoktinent/} (biblioth\`eque partag\'ee \texttt{okok\_common}, 5 services DRF, \texttt{docker-compose.\allowbreak{}yml}, \texttt{nginx.conf}, \texttt{init.sql} + \texttt{create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}, suites de tests locales). Le frontend Angular et le d\'eploiement, hors de cette livraison initiale, sont d\'esormais en place.
+        \item Version 4.2 (21 d\'ecembre 2026) : les diagrammes de s\'equence et d'activit\'e des 86 endpoints publics (Auth 20, Boutique 32, Paiement 7, Livraison 23, Notification 4) ont \'et\'e red\'ecrits depuis le code en production, avec leurs sources PlantUML versionn\'ees (\texttt{plantuml/}). La cl\'e d'application \texttt{X-App-Key}, HTTPS et CORS sont d\'ecrits en \S 2.5, le chapitre 9 d\'ecrit pas \`a pas le d\'eploiement AWS et la cha\^ine Jenkins. Les \'ecarts connus entre la conception et le code sont list\'es en \S 2.6.
 \end{itemize}
 
 \oksommaire
@@ -59,7 +59,7 @@ Nom du fichier & \texttt{\oknomfichier} \\
 
 \section{Positionnement et objectif du document}
 
-Ce dossier constitue la r\'ef\'erence d'architecture et de conception du syst\`eme \textbf{OkokTinent} avant la phase de d\'eveloppement. Il d\'ecline les exigences du cahier des charges (\texttt{cdc.pdf}) et du dossier d'analyse (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}) autour de \textbf{cinq microservices actifs} (\texttt{Auth}, \texttt{Boutique}, \texttt{Paiement}, \texttt{Livraison}, \texttt{Notification}) ainsi qu'un \textbf{Module IA} externe, développé par une autre équipe et hébergé hors de notre instance, que le backend appelle en HTTPS.
+Nous avons \'ecrit ce dossier avant de d\'evelopper OkokTinent, \`a partir du cahier des charges (\texttt{cdc.pdf}) et du dossier d'analyse (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}), et nous le tenons \`a jour depuis. Il s'organise autour de cinq microservices (\texttt{Auth}, \texttt{Boutique}, \texttt{Paiement}, \texttt{Livraison}, \texttt{Notification}). Le module IA est d\'evelopp\'e par une autre \'equipe et h\'eberg\'e hors de notre instance ; le backend l'appelle en HTTPS.
 
 \section{Justification \'el\'ement par \'el\'ement de la pile retenue}
 
@@ -95,7 +95,7 @@ Ce dossier constitue la r\'ef\'erence d'architecture et de conception du syst\`e
 
 \section{Catalogue normatif des types de retour et liaison aux sc\'enarios alternatifs}
 
-Afin que chaque message retour figurant dans les 61 diagrammes de s\'equence (\texttt{Reponse200}, \texttt{Reponse201}, \texttt{Reponse202}, \texttt{Reponse401}, \texttt{Reponse403}, \texttt{Reponse409}, \texttt{Reponse422}, etc.) ait une s\'emantique uniforme, toutes les APIs suivent les conventions ci-dessous :
+Les 61 diagrammes de s\'equence utilisent les m\^emes messages de retour (\texttt{Reponse200}, \texttt{Reponse201}, \texttt{Reponse202}, \texttt{Reponse401}, \texttt{Reponse403}, \texttt{Reponse409}, \texttt{Reponse422}, etc.). Toutes les APIs suivent donc les conventions ci-dessous.
 
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
     \item \textbf{Format d'erreur standard (RFC 7807 --- \texttt{application/\allowbreak{}problem+json}) :} chaque erreur renvoie \texttt{type}, \texttt{title}, \texttt{status}, \texttt{detail} (FR/EN selon \texttt{Accept-Language}), \texttt{instance}, \texttt{correlation\_\allowbreak{}id} et, si validation de champ, \texttt{errors[{field, code, message}]}.
@@ -165,12 +165,12 @@ La figure~\ref{fig:infra} pr\'esente la topologie Docker : \textbf{5 microservic
 \subsection{Justification des d\'ecisions de s\'ecurit\'e (\texttt{OWASP ASVS Niveau 1})}
 
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Exposition unique via Nginx (\texttt{edge\_net}) :} seuls les ports \texttt{80/443} sont publics. Aucun conteneur applicatif, PostgreSQL ni Redis n'expose de port sur Internet.
-    \item \textbf{Blocage explicite de \texttt{/internal/*} :} Nginx rejette syst\'ematiquement (\texttt{403}/\texttt{404}) toute requ\^ete externe ciblant \texttt{/internal/*}. Les appels inter-services sont authentifi\'es sur \texttt{backend\_net} par un jeton propre \`a chaque service appelant.
-    \item \textbf{TLS 1.3 et \textit{Rate Limiting} :} chiffrement des identifiants/jetons en transit et limitation de d\'ebit sur \texttt{/auth/*}, \texttt{/\allowbreak{}livraisons/\allowbreak{}\{id\}/\allowbreak{}suivi} et la saisie du code PIN (\texttt{UC-26}, max 5 essais).
-    \item \textbf{Cloisonnement \texttt{data\_net} et r\^oles SQL exclusifs :} chaque microservice acc\`ede uniquement \`a son propre sch\'ema. Aucun service compromis ne peut lire les hachages \texttt{Argon2id} (\texttt{schema\_auth}) ni alt\'erer le grand livre (\texttt{schema\_\allowbreak{}paiement}).
-    \item \textbf{R\^ole \texttt{ia\_readonly} :} il est cr\'e\'e avec un droit de lecture sur 4 vues anonymis\'ees et aucun droit d'\'ecriture, mais le moteur IA externe ne s'en sert pas : PostgreSQL n'est publi\'e que sur \texttt{127.0.0.1} et n'est pas joignable depuis l'ext\'erieur.
-    \item \textbf{JWT RS256, d\'egradation Redis (\texttt{ADR-003}) et webhooks HMAC :} \textit{fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur consultations si Redis tombe ; anti-rejeu webhook par signature HMAC + fen\^etre 5\,min + \texttt{id\_\allowbreak{}evenement\_\allowbreak{}operateur UNIQUE}.
+    \item Exposition unique via Nginx (\texttt{edge\_net}) : seuls les ports \texttt{80/443} sont publics. Aucun conteneur applicatif, PostgreSQL ni Redis n'expose de port sur Internet.
+    \item Blocage explicite de \texttt{/internal/*} : Nginx rejette syst\'ematiquement (\texttt{403}/\texttt{404}) toute requ\^ete externe ciblant \texttt{/internal/*}. Les appels inter-services sont authentifi\'es sur \texttt{backend\_net} par un jeton propre \`a chaque service appelant.
+    \item TLS 1.3 et \textit{Rate Limiting} : chiffrement des identifiants/jetons en transit et limitation de d\'ebit sur \texttt{/auth/*}, \texttt{/\allowbreak{}livraisons/\allowbreak{}\{id\}/\allowbreak{}suivi} et la saisie du code PIN (\texttt{UC-26}, max 5 essais).
+    \item Cloisonnement \texttt{data\_net} et r\^oles SQL exclusifs : chaque microservice acc\`ede uniquement \`a son propre sch\'ema. Aucun service compromis ne peut lire les hachages \texttt{Argon2id} (\texttt{schema\_auth}) ni alt\'erer le grand livre (\texttt{schema\_\allowbreak{}paiement}).
+    \item R\^ole \texttt{ia\_readonly} : il est cr\'e\'e avec un droit de lecture sur 4 vues anonymis\'ees et aucun droit d'\'ecriture, mais le moteur IA externe ne s'en sert pas : PostgreSQL n'est publi\'e que sur \texttt{127.0.0.1} et n'est pas joignable depuis l'ext\'erieur.
+    \item JWT RS256, d\'egradation Redis (\texttt{ADR-003}) et webhooks HMAC : \textit{fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur consultations si Redis tombe ; anti-rejeu webhook par signature HMAC + fen\^etre 5\,min + \texttt{id\_\allowbreak{}evenement\_\allowbreak{}operateur UNIQUE}.
 \end{enumerate}
 
 \subsection{R\'eseaux internes priv\'es, protocoles et ports de communication}
@@ -241,10 +241,10 @@ M\'edias, logs, rollback & --- / 400\,Mo & 7,0--9,0\,Go & Photos produits, rotat
 \section{Sauvegardes, reprise d'activit\'e (RPO / RTO) et politique Redis}
 
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Objectifs de fiabilit\'e :} disponibilit\'e cible \textbf{99,5\,\%} sur les cr\'eneaux pilotes ; \textbf{RPO $\le 15$\,min} en cr\'eneau / \textbf{24\,h} hors cr\'eneau ; \textbf{RTO $\le 30$\,min} via red\'eploiement Docker sur VM de secours.
-    \item \textbf{Sauvegardes test\'ees :} exports \texttt{pg\_dump} par sch\'ema chiffr\'es et copi\'es hors h\^ote avant et apr\`es chaque cr\'eneau ; au moins \textbf{un test complet de restauration} valid\'e avant la recette du 5 janvier 2027 (\texttt{cdc.pdf} \S 10.2).
-    \item \textbf{\'Etat r\'eel au 27 d\'ecembre 2026 :} une sauvegarde de la base chaque nuit vers S3 (et non par cr\'eneau) ; restauration test\'ee avec succ\`es le 27/12/2026 (81 tables). L'objectif de RPO en cr\'eneau n'est donc pas atteint.
-    \item \textbf{Protection Redis :} persistance \texttt{AOF} active et s\'eparation logique entre le \textit{broker} Celery (\texttt{noeviction}, z\'ero perte SMS/Outbox) et le \textit{cache} GPS/r\'evocation JWT (\texttt{allkeys-lru}).
+    \item Objectifs de fiabilit\'e : disponibilit\'e cible 99,5\,\% sur les cr\'eneaux pilotes ; RPO $\le 15$\,min en cr\'eneau / 24\,h hors cr\'eneau ; RTO $\le 30$\,min via red\'eploiement Docker sur VM de secours.
+    \item Sauvegardes test\'ees : exports \texttt{pg\_dump} par sch\'ema chiffr\'es et copi\'es hors h\^ote avant et apr\`es chaque cr\'eneau ; au moins un test complet de restauration valid\'e avant la recette du 5 janvier 2027 (\texttt{cdc.pdf} \S 10.2).
+    \item Au 27 d\'ecembre 2026, la r\'ealit\'e est plus modeste : une seule sauvegarde par nuit vers S3, et non par cr\'eneau. La restauration a r\'eussi le 27/12/2026 (81 tables). Le RPO vis\'e en cr\'eneau n'est donc pas atteint.
+    \item Protection Redis : persistance \texttt{AOF} active et s\'eparation logique entre le \textit{broker} Celery (\texttt{noeviction}, z\'ero perte SMS/Outbox) et le \textit{cache} GPS/r\'evocation JWT (\texttt{allkeys-lru}).
 \end{itemize}
 
 % ==============================================================================
@@ -256,11 +256,11 @@ Toute requ\^ete vers \texttt{/api/v1/*} doit porter l'en-t\^ete \texttt{X-App-Ke
 
 Nginx termine le protocole HTTPS sur le port 443. En production, le domaine \texttt{okoktinent.\allowbreak{}duckdns.\allowbreak{}org} porte un certificat Let's Encrypt (\texttt{TLS\_\allowbreak{}MODE=certbot}, script \texttt{infra/\allowbreak{}tls/\allowbreak{}certbot\_\allowbreak{}tls.\allowbreak{}sh}), renouvelé par un minuteur systemd ; le certificat auto-signé ne sert qu'au premier démarrage d'une installation neuve ou si l'obtention du certificat échoue. La politique CORS est limitée à ce domaine.
 
-Sont également en place : des jetons internes propres à chaque service, la limitation des tentatives de connexion, de code et de réinitialisation, le mot de passe oublié par code à usage unique, la réécriture des images avec Pillow et leur copie sur S3 (restauration à la demande), un en-tête \texttt{Content-Security-Policy}, un journal d'accès Nginx sans données personnelles et des dépendances figées (Django 5.2).
+Chaque service a par ailleurs son propre jeton interne, et les essais répétés de connexion, de code ou de réinitialisation sont bloqués. On réinitialise un mot de passe oublié avec un code à usage unique. Les images sont réécrites avec Pillow puis copiées sur S3, d'où elles sont restaurées à la demande. S'y ajoutent un en-tête \texttt{Content-Security-Policy}, un journal d'accès Nginx sans données personnelles et des dépendances figées (Django 5.2).
 
 \section{\'Ecarts connus entre la conception et le code d\'eploy\'e}
 
-Le tableau suivant liste, sans les masquer, les comportements d\'ecrits comme cibles dans ce dossier mais non complets dans le code au 27 d\'ecembre 2026. Les diagrammes par endpoint repr\'esentent le comportement r\'eel et portent une note lorsqu'ils s'\'ecartent de la conception.
+Certains comportements d\'ecrits comme cibles dans ce dossier ne sont pas complets dans le code au 27 d\'ecembre 2026. Les voici. Les diagrammes par endpoint montrent le comportement r\'eel, avec une note quand il s'\'ecarte de la conception.
 
 \begin{longtable}{>{\raggedright\arraybackslash}p{4.63cm}>{\raggedright\arraybackslash}p{10.58cm}}
 
@@ -355,7 +355,7 @@ Chaque mod\`ele de donn\'ees des chapitres 4 \`a 8 est un \textbf{MLD relationne
 
 \section{Cartographie globale des communications entre packages inter-modules}
 
-La figure~\ref{fig:comm-pkg} et le tableau ci-dessous identifient explicitement \textbf{quel package de chaque module communique avec quel package des autres modules}, ainsi que le protocole et le contrat \'echang\'e.
+La figure~\ref{fig:comm-pkg} et le tableau ci-dessous disent quel package de chaque module parle \`a quel package des autres, avec le protocole et le contrat \'echang\'e.
 
 \afterpage{%
 \begin{landscape}
@@ -1789,7 +1789,7 @@ Ce chapitre reprend le cahier de déploiement (\texttt{cahier\_\allowbreak{}depl
 
 \section{Périmètre réel au 27 décembre 2026}
 
-Le moteur IA est développé par l'équipe IA et hébergé à part (Render, adresse réglée par \texttt{OKOK\_IA\_BASE\_URL}). OkokTinent échange avec lui en HTTPS ; la base de données n'est pas exposée.
+L'équipe IA développe le moteur et l'héberge à part (Render, adresse réglée par \texttt{OKOK\_IA\_BASE\_URL}). OkokTinent échange avec lui en HTTPS ; la base de données n'est pas exposée.
 
 \begin{table}[H]
 \centering
@@ -1802,7 +1802,7 @@ Le moteur IA est développé par l'équipe IA et hébergé à part (Render, adre
 \caption{Échanges entre OkokTinent et le moteur IA}
 \end{table}
 
-Le frontend n'appelle que \texttt{POST /api/v1/ia/recommendations} du backend, depuis l'assistant (\texttt{assistant.component.ts}). Aucun appel à l'assistant conversationnel \texttt{okok-rag} n'existe dans le code : \texttt{INTEGRATION\_IA.md} le présente comme un branchement entre la cellule IA et le frontend, qui n'est pas réalisé ; la politique \texttt{connect-src 'self'} de l'application bloquerait d'ailleurs un appel direct du navigateur.
+Côté navigateur, seul l'assistant (\texttt{assistant.component.ts}) sollicite l'IA, par \texttt{POST /api/v1/ia/recommendations} sur notre backend. Nous n'avons trouvé aucun appel à l'assistant conversationnel \texttt{okok-rag} dans le code. \texttt{INTEGRATION\_IA.md} le présente comme un branchement entre la cellule IA et le frontend, qui n'est pas réalisé ; la politique \texttt{connect-src 'self'} de l'application bloquerait d'ailleurs un appel direct du navigateur.
 
 Aucun identifiant de client n'est transmis. Pour un client connecté, et si \texttt{AI\_SERVICE\_TOKEN} est défini, ses habitudes d'achat sont jointes à la demande sans identifiant ; la réponse n'est alors pas mise en cache. Ces deux routes publiques ne sont pas comptées dans les 86 endpoints des chapitres précédents.
 
