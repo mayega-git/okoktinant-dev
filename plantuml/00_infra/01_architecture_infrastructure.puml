@@ -10,7 +10,7 @@ skinparam linetype polyline
 skinparam nodesep 25
 skinparam ranksep 45
 
-title Architecture d'Infrastructure Cible — OkokTinent v4.0\n(Docker · Nginx :80/:443 · Angular · 5 DRF :8000 · Redis :6379 · PostgreSQL :5432 · Module IA en lecture seule BD)
+title Architecture d'Infrastructure Cible — OkokTinent v4.3\n(Docker · Nginx :80/:443 · Angular · 5 DRF :8000 · Redis :6379 · PostgreSQL :5432 · moteur IA externe appelé en HTTPS)
 
 actor "Utilisateurs\n(Visiteur, Client, Fournisseur,\nLivreur, Admin, Superviseur)" as Users
 
@@ -50,12 +50,10 @@ package "Hôte Docker — Serveur Pilote (VPS / VM ENSPY)" #FAFAFA {
         }
     }
 
-    package "Accès Externe Contrôlé (hors routage HTTP)" #EDE7F6 {
-        component "Module IA [Équipe dédiée]\nServices NON consommés en v1\nAccès BD en lecture seule uniquement" as IA
-    }
 }
 
 cloud "Systèmes Externes (:443 HTTPS)" #F3E5F5 {
+    component "Moteur IA externe (Render)\néquipe IA" as IA
     component "Passerelle SMS" as ExtSMS
     component "MTN MoMo / Orange Money\n(ou Sandbox)" as ExtMoMo
     component "Cartographie\n(OSM / Leaflet)" as ExtMaps
@@ -83,7 +81,8 @@ Livraison --> SLivraison : TCP (:5432)
 
 SBoutique ..> SVuesIA : Vues anonymisées
 SLivraison ..> SVuesIA : Vues anonymisées
-IA --> SVuesIA : TCP (:5432) Lecture seule\n(ia_readonly · zéro PII)
+Boutique --> IA : HTTPS (:443)\nrecommandations, événements
+IA --> Nginx : HTTPS (:443)\nGET /api/v1/ia/catalogue
 
 Auth ..> Redis : RESP (:6379)
 Redis ..> Notif : RESP (:6379)

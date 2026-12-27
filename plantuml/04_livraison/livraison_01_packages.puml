@@ -53,9 +53,6 @@ package "Collaborateurs externes" #F5F5F5 {
     package "microservice.notification" #FFEBEE {
         [consommationEvenements] as ExtNotif
     }
-    package "module.ia (RO)" #EDE7F6 {
-        [accesBaseLectureSeule] as ExtIA
-    }
 }
 
 [ServiceZonesLivraison] --> [CalculateurFraisZone]
@@ -76,6 +73,5 @@ ExtBtqCmd <--> [ServiceCreneauxHoraires] : HTTP /internal/creneaux/*
 [ServiceRemiseControleChaud] --> ExtBtqCmd : HTTP /internal/commandes/{id}/\n(verify-pin, status)
 [ServiceIncidentsLivraison] --> ExtPayRemb : HTTP /internal/paiements/refund
 [ProducteurEvenementsLivraison] ..> ExtNotif : Redis RESP (Outbox)
-ExtIA ..> [ServiceCreneauxHoraires] : Vue PostgreSQL RO\n(sans PII, port :5432)
 
 @enduml

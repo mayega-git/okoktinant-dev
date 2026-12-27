@@ -305,7 +305,7 @@ Il s'exécute après le démarrage des conteneurs :
 2. Il réaligne les mots de passe des rôles `svc_auth`, `svc_boutique`, `svc_paiement`, `svc_livraison`, `svc_notification` et `ia_readonly` sur ceux du `.env` (le disque de la base survit aux redéploiements et pourrait avoir d'anciens mots de passe).
 3. Il applique les migrations de chaque service.
 4. Il crée le compte administrateur et la clé d'application de départ (`seed_admin`, `seed_bootstrap_app_key`).
-5. Il crée les vues de lecture seule pour le module d'IA (`infra/postgres/create_ia_views.sql`).
+5. Il crée les vues de lecture seule `ia_readonly` (`infra/postgres/create_ia_views.sql`), que le moteur d'IA externe n'utilise pas (section 11.15).
 
 ---
 
@@ -786,6 +786,18 @@ Perspectives, non réalisées à ce jour :
 * surveillance externe de la disponibilité du site ;
 * chiffrement du disque de l'instance ;
 * contrôle d'intégration continue exigé avant fusion.
+
+### 11.15 Liaison avec le module IA
+
+La boutique appelle un moteur d'IA externe, hébergé sur Render, et lui ouvre la lecture du catalogue. La base n'est pas exposée.
+
+| Variable | Rôle |
+|----------|------|
+| `OKOK_IA_BASE_URL` | Adresse du moteur (une valeur par défaut est dans `docker-compose.yml`) |
+| `AI_SERVICE_TOKEN` | Jeton envoyé à l'IA ; vide : pas d'envoi d'événements ni d'historique |
+| `IA_CATALOGUE_TOKEN` | Jeton exigé pour `GET /api/v1/ia/catalogue` ; vide : catalogue fermé |
+
+Si le moteur est indisponible, les recommandations reviennent vides et la boutique continue de fonctionner.
 
 ---
 

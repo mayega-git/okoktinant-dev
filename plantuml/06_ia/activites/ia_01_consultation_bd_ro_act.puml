@@ -5,19 +5,25 @@ skinparam defaultFontName SansSerif
 skinparam defaultFontSize 10
 skinparam shadowing false
 
-title Activité — Accès lecture seule PostgreSQL (rôle ia_readonly · Sans PII)
+title Activité : demande de recommandations
 
 start
-:Ouvrir connexion PostgreSQL :5432 avec le rôle ia_readonly;
-if (Requête cible une vue RO autorisée ?) then (non)
-  :Refuser immédiatement (aucun droit sur auth/paiement/notif ni en écriture);
+:Recevoir POST /api/v1/ia/recommendations;
+:Ne garder que les champs du contrat;
+if (Client connecté et AI_SERVICE_TOKEN ?) then (oui)
+  :Joindre l'historique d'achat sans identifiant;
+endif
+if (Sans historique et réponse en cache ?) then (oui)
+  :Renvoyer la réponse en cache;
   stop
 endif
-:Lire catalogue, ventes agrégées, avis et créneaux/zones sans PII;
-:Traiter les données côté équipe IA (indépendant de OkokTinent);
-note right
-  Aucun retour ni appel REST vers
-  OkokTinent dans la version actuelle.
-end note
+:Appeler le moteur IA externe (délai 1,5 s);
+if (HTTP 200 ?) then (oui)
+  :Écarter les produits inconnus ou non publiés;
+  :Mettre en cache 120 s si non personnalisée;
+  :Renvoyer les suggestions;
+else (non)
+  :Renvoyer une liste vide (stratégie defaut);
+endif
 stop
 @enduml

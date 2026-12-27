@@ -56,8 +56,8 @@ package "Collaborateurs externes" #F5F5F5 {
     package "microservice.notification" #FFEBEE {
         [consommationEvenements] as ExtNotif
     }
-    package "module.ia (RO)" #EDE7F6 {
-        [accesBaseLectureSeule] as ExtIA
+    package "moteur IA externe (Render)" #EDE7F6 {
+        [API okok-ia] as ExtIA
     }
 }
 
@@ -87,6 +87,7 @@ ExtPayHook --> [GestionnaireStatutsPin] : HTTP /internal/commandes/{id}/\npaymen
 [OrchestrateurCommande] --> ExtPayRemb : HTTP /internal/paiements/refund
 [ProducteurEvenementsBoutique] ..> ExtNotif : Redis RESP (Outbox)
 [GestionnaireStocksSeuils] ..> ExtNotif : Redis RESP (alerte stock)
-ExtIA ..> [ServiceProduits] : Vues PostgreSQL RO\n(sans PII, port :5432)
+[OrchestrateurCommande] ..> ExtIA : HTTPS événements (Outbox)\net recommandations
+ExtIA ..> [ServiceProduits] : HTTPS GET /api/v1/ia/catalogue
 
 @enduml

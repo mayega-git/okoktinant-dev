@@ -15,7 +15,7 @@ Ce document accompagne {dossier\_architecture\_infra.pdf} et le {cahier de dépl
 \endlastfoot
 Socle partagé & \texttt{okoktinent/\allowbreak{}shared/\allowbreak{}okok\_\allowbreak{}common/\allowbreak{}} & Erreurs RFC 7807, authentification JWT RS256, RBAC, pagination par curseur, appels internes, stockage des images, journaux sans données personnelles \\
 Auth & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}auth/\allowbreak{}} & Comptes, OTP, sessions, rôles, clés d\textquotesingle application, mot de passe oublié, journal d\textquotesingle audit \\
-Boutique & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}boutique/\allowbreak{}} & Catalogue, menus, panier, commandes, avis, tableaux de bord, envoi d\textquotesingle événements au module IA \\
+Boutique & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}boutique/\allowbreak{}} & Catalogue, menus, panier, commandes, avis, tableaux de bord, intégration avec le module IA (voir la section 3) \\
 Paiement & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}paiement/\allowbreak{}} & Paiements, webhooks signés HMAC, adaptateurs MTN MoMo, Orange Money et bac à sable (simulés) \\
 Livraison & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}livraison/\allowbreak{}} & Zones, créneaux, courses, chaîne du chaud \\
 Notification & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}notification/\allowbreak{}} & Consommation des événements (Celery), e-mail par SMTP, SMS en mode console \\
@@ -23,7 +23,7 @@ Frontend & \texttt{frontend/\allowbreak{}} & Application Angular 21, publiée pa
 Infrastructure & \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}platform/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}ebextensions/\allowbreak{}} & Passerelle Nginx, PostgreSQL, TLS, sauvegardes, hooks Elastic Beanstalk \\
 \end{longtable}
 
-Le module d\textquotesingle IA est développé par une autre équipe ; le dépôt fournit les vues PostgreSQL en lecture seule (rôle \texttt{ia\_\allowbreak{}readonly}) et le contrat d\textquotesingle intégration (\texttt{okoktinent/\allowbreak{}INTEGRATION\_\allowbreak{}IA.\allowbreak{}md}).
+Le moteur d\textquotesingle IA est développé par une autre équipe et hébergé à part (Render) ; le contrat est décrit dans \texttt{okoktinent/\allowbreak{}INTEGRATION\_\allowbreak{}IA.\allowbreak{}md}.
 
 \depsection{Tâches de fond}\label{tuxe2ches-de-fond}
 
@@ -34,6 +34,23 @@ Le module d\textquotesingle IA est développé par une autre équipe ; le dépô
 \item
   \texttt{notif-{}\allowbreak{}worker} : lit le flux d\textquotesingle événements Redis.
 \end{itemize}
+
+\depsection{Intégration du module IA}\label{intuxe9gration-du-module-ia}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2496}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2907}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4597}}}
+\rowcolor{okvert}
+\okth{Échange} & \okth{Sens} & \okth{Comportement} \\
+\endhead
+\endlastfoot
+\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}recommendations} & Frontend vers Boutique, puis vers l\textquotesingle IA & Délai 1,5 s, cache 120 s, liste vide si l\textquotesingle IA est lente ou en panne \\
+\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}evenements} & Boutique vers l\textquotesingle IA & Par lots via \texttt{evenement\_\allowbreak{}outbox} et \texttt{boutique-{}\allowbreak{}scheduler}, si \texttt{AI\_\allowbreak{}SERVICE\_\allowbreak{}TOKEN} est défini \\
+\texttt{GET /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}catalogue} & L\textquotesingle IA vers Boutique & Sans donnée personnelle, jeton \texttt{IA\_\allowbreak{}CATALOGUE\_\allowbreak{}TOKEN} \\
+\end{longtable}
+
+Le frontend n\textquotesingle appelle que la première route, depuis l\textquotesingle assistant. Aucun appel à \texttt{okok-{}\allowbreak{}rag} n\textquotesingle existe dans le code. La base n\textquotesingle est pas exposée : les vues \texttt{ia\_\allowbreak{}readonly} existent mais ce moteur ne les utilise pas.
 
 \depsection{Sécurité applicative}\label{suxe9curituxe9-applicative}
 

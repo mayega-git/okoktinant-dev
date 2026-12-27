@@ -9,7 +9,7 @@ skinparam linetype polyline
 skinparam nodesep 20
 skinparam ranksep 35
 
-title Cartographie Globale des Communications entre Packages Inter-Modules — OkokTinent v4.0
+title Cartographie Globale des Communications entre Packages Inter-Modules — OkokTinent v4.3
 
 package "microservice.auth" #E8F5E9 {
     [auditSecurite\n(ProducteurEvenementsRedis)] as P_AuthAudit
@@ -40,8 +40,12 @@ package "vues_postgresql_ro (data_net)" #E8EAF6 {
     [vue_ia_creneaux_zones] as V_Liv
 }
 
-package "module.ia [Équipe dédiée — Lecture seule]" #EDE7F6 {
-    [accesBaseLectureSeule\n(LecteurVuesAnonymisees)] as P_IA
+package "moteur IA externe (Render)" #EDE7F6 {
+    [API okok-ia\n(recommandations, événements)] as P_IA
+}
+
+package "boutique.integrationIA" #E3F2FD {
+    [shop/ia.py et\nboutique-scheduler] as P_BtqIA
 }
 
 ' Flux HTTP /internal/*
@@ -58,11 +62,13 @@ P_BtqCmd ..> P_NotifCons : Redis RESP (Outbox)\n(commande, annulation)
 P_PayJrnl ..> P_NotifCons : Redis RESP (Outbox)\n(paiement, remboursement)
 P_LivInc ..> P_NotifCons : Redis RESP (Outbox)\n(course, incident, remise)
 
-' Flux lecture seule IA via vues SQL
+' Vues SQL disponibles, non utilisees par le moteur externe
 P_BtqStock ..> V_Btq : expose vue sans PII
 P_BtqCmd ..> V_Btq : expose vue agrégée
 P_LivCren ..> V_Liv : expose vue sans PII
-P_IA --> V_Btq : PostgreSQL :5432\n(ia_readonly · RO)
-P_IA --> V_Liv : PostgreSQL :5432\n(ia_readonly · RO)
+' Flux HTTPS avec le moteur IA externe
+P_BtqIA --> P_IA : HTTPS POST /recommendations
+P_BtqIA --> P_IA : HTTPS POST /evenements (outbox)
+P_IA --> P_BtqIA : HTTPS GET /api/v1/ia/catalogue
 
 @enduml

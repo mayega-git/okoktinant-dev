@@ -346,7 +346,7 @@ Il s\textquotesingle exécute après le démarrage des conteneurs :
 \item
   Il crée le compte administrateur et la clé d\textquotesingle application de départ (\texttt{seed\_\allowbreak{}admin}, \texttt{seed\_\allowbreak{}bootstrap\_\allowbreak{}app\_\allowbreak{}key}).
 \item
-  Il crée les vues de lecture seule pour le module d\textquotesingle IA (\texttt{infra/\allowbreak{}postgres/\allowbreak{}create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}).
+  Il crée les vues de lecture seule \texttt{ia\_\allowbreak{}readonly} (\texttt{infra/\allowbreak{}postgres/\allowbreak{}create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}), que le moteur d\textquotesingle IA externe n\textquotesingle utilise pas (section 11.15).
 \end{enumerate}
 
 
@@ -986,6 +986,24 @@ Perspectives, non réalisées à ce jour :
 \item
   contrôle d\textquotesingle intégration continue exigé avant fusion.
 \end{itemize}
+
+\depsubsection{Liaison avec le module IA}\label{liaison-avec-le-module-ia}
+
+La boutique appelle un moteur d\textquotesingle IA externe, hébergé sur Render, et lui ouvre la lecture du catalogue. La base n\textquotesingle est pas exposée.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2674}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.7326}}}
+\rowcolor{okvert}
+\okth{Variable} & \okth{Rôle} \\
+\endhead
+\endlastfoot
+\texttt{OKOK\_\allowbreak{}IA\_\allowbreak{}BASE\_\allowbreak{}URL} & Adresse du moteur (une valeur par défaut est dans \texttt{docker-{}\allowbreak{}compose.\allowbreak{}yml}) \\
+\texttt{AI\_\allowbreak{}SERVICE\_\allowbreak{}TOKEN} & Jeton envoyé à l\textquotesingle IA ; vide : pas d\textquotesingle envoi d\textquotesingle événements ni d\textquotesingle historique \\
+\texttt{IA\_\allowbreak{}CATALOGUE\_\allowbreak{}TOKEN} & Jeton exigé pour \texttt{GET /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}catalogue} ; vide : catalogue fermé \\
+\end{longtable}
+
+Si le moteur est indisponible, les recommandations reviennent vides et la boutique continue de fonctionner.
 
 
 \depsection{Incidents rencontrés et remèdes}\label{incidents-rencontruxe9s-et-remuxe8des}

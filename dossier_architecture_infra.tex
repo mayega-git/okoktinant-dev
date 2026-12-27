@@ -32,16 +32,16 @@ Sources PlantUML & Dossier \texttt{plantuml/}, compilé dans \texttt{diagrams/} 
 Nom du fichier & \texttt{\oknomfichier} \\
 \end{okfiche}
 \begin{okversions}
-4.0 & non datée & Module IA en lecture seule, un diagramme de séquence et un d'activité par endpoint. \\
+4.0 & non datée & Module IA prévu en lecture seule de la base, un diagramme de séquence et un d'activité par endpoint. \\
 4.2 & 21/12/2026 & Diagrammes redécrits depuis le code, accès applicatif, déploiement AWS et Jenkins. \\
-4.3 & 27/12/2026 & Charte du cahier des charges ; domaine et HTTPS, sauvegardes, journaux, sécurité, écarts et cahier de développement actualisés. \\
+4.3 & 27/12/2026 & Charte du cahier des charges ; domaine et HTTPS, sauvegardes, journaux, sécurité, écarts et cahier de développement actualisés ; intégration réelle du module IA (moteur externe appelé par Boutique). \\
 \end{okversions}
 
 \chapter*{Évolutions du dossier}
 \begin{itemize}
     \item \textbf{Version 4.3 (27 décembre 2026) :} le site et l'API sont servis en HTTPS (Let's Encrypt) par la même instance, avec un CORS limité au domaine ; la base est sauvegardée chaque nuit sur S3 ; les jetons internes sont propres à chaque service ; les écarts connus (\S 2.6) sont revus.
-        \item \textbf{Module IA en lecture seule BD uniquement :} OkokTinent \textbf{ne consomme aucun service du Module IA} dans la version actuelle (aucun routage Nginx ni appel HTTP/Redis vers l'IA). Le module IA acc\`ede exclusivement \`a \textbf{4 vues PostgreSQL en lecture seule sans PII} via le r\^ole SQL \texttt{ia\_readonly} sur \texttt{data\_\allowbreak{}net :5432}.
-        \item \textbf{1 endpoint = 1 diagramme de s\'equence + 1 diagramme d'activit\'e :} couverture \textbf{1-pour-1} des \textbf{86 endpoints REST publics} des 5 microservices c\oe ur + \textbf{1 flux asynchrone Redis/Celery} + \textbf{1 flux lecture seule IA}, soit \textbf{61 s\'equences + 61 activit\'es = 122 diagrammes comportementaux}.
+        \item \textbf{Module IA externe (remplace la décision « lecture seule BD » de la v4.0) :} Boutique appelle le moteur IA en HTTPS (recommandations et événements) et lui expose le catalogue ; le frontend n'appelle que le backend (chapitre~\ref{chap:ia}).
+        \item \textbf{1 endpoint = 1 diagramme de s\'equence + 1 diagramme d'activit\'e :} couverture \textbf{1-pour-1} des \textbf{86 endpoints REST publics} des 5 microservices c\oe ur + \textbf{1 flux asynchrone Redis/Celery} + \textbf{1 échange avec le moteur IA}, soit \textbf{61 s\'equences + 61 activit\'es = 122 diagrammes comportementaux}.
         \item \textbf{Communications entre packages inter-modules (\S 3.4 et Ch. 4--9) :} cartographie globale (\texttt{02\_\allowbreak{}communication\_\allowbreak{}packages.\allowbreak{}png}), matrice compl\`ete \texttt{Module::Package $\rightarrow$ Module::Package} et diagrammes \texttt{*\_\allowbreak{}01\_\allowbreak{}packages.\allowbreak{}png} enrichis des collaborateurs externes.
         \item \textbf{Continuit\'e \texttt{v3.1} conserv\'ee :} catalogue HTTP/RFC 7807 (\S 1.3), MLD Crow's Foot + \'ecriture relationnelle Merise, \texttt{reservation\_\allowbreak{}creneau}, reprise \texttt{evenement\_\allowbreak{}outbox}, unicit\'e composite \texttt{avis}, \texttt{canal\_vente} et z\'ero SQL dans les diagrammes.
         \item \textbf{Cahier de d\'eveloppement backend (Ch. 11) :} impl\'ementation livr\'ee dans \texttt{okoktinent/} (biblioth\`eque partag\'ee \texttt{okok\_common}, 5 services DRF, \texttt{docker-compose.\allowbreak{}yml}, \texttt{nginx.conf}, \texttt{init.sql} + \texttt{create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}, suites de tests locales). Le frontend Angular et le d\'eploiement, hors de cette livraison initiale, sont d\'esormais en place.
@@ -59,7 +59,7 @@ Nom du fichier & \texttt{\oknomfichier} \\
 
 \section{Positionnement et objectif du document}
 
-Ce dossier constitue la r\'ef\'erence d'architecture et de conception du syst\`eme \textbf{OkokTinent} avant la phase de d\'eveloppement. Il d\'ecline les exigences du cahier des charges (\texttt{cdc.pdf}) et du dossier d'analyse (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}) autour de \textbf{cinq microservices actifs} (\texttt{Auth}, \texttt{Boutique}, \texttt{Paiement}, \texttt{Livraison}, \texttt{Notification}) ainsi qu'un \textbf{Module IA} externe disposant \textbf{uniquement d'un acc\`es PostgreSQL en lecture seule sans PII} (ses services propres ne sont pas encore consomm\'es par OkokTinent).
+Ce dossier constitue la r\'ef\'erence d'architecture et de conception du syst\`eme \textbf{OkokTinent} avant la phase de d\'eveloppement. Il d\'ecline les exigences du cahier des charges (\texttt{cdc.pdf}) et du dossier d'analyse (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}) autour de \textbf{cinq microservices actifs} (\texttt{Auth}, \texttt{Boutique}, \texttt{Paiement}, \texttt{Livraison}, \texttt{Notification}) ainsi qu'un \textbf{Module IA} externe, développé par une autre équipe et hébergé hors de notre instance, que le backend appelle en HTTPS.
 
 \section{Justification \'el\'ement par \'el\'ement de la pile retenue}
 
@@ -82,11 +82,11 @@ Ce dossier constitue la r\'ef\'erence d'architecture et de conception du syst\`e
 
 \textbf{PostgreSQL 16 unique (5 sch\'emas + vues RO)} & Valid\'e & R\'eduction d'environ 75\,\% de la RAM base de donn\'ees tout en conservant une isolation stricte par sch\'emas SQL, r\^oles exclusifs (z\'ero FK inter-sch\'emas) et 4 vues en lecture seule d\'edi\'ees au r\^ole \texttt{ia\_readonly}. \\
 
-\textbf{Redis 7} & Justifi\'e & Courtier asynchrone (SMS, Outbox), liste noire JWT courte (15\,min) et cache \'eph\'em\`ere GPS (30\,s). Aucun cache IA requis en v1. \\
+\textbf{Redis 7} & Justifi\'e & Courtier asynchrone (SMS, Outbox), liste noire JWT courte (15\,min) et cache \'eph\'em\`ere GPS (30\,s). Cache des recommandations IA (120\,s). \\
 
 \textbf{Django REST Framework} & Justifi\'e & Socle unique ma\^itrisable en 40\,h/\'etudiant, migrations versionn\'ees, s\'ecurit\'e \texttt{OWASP ASVS L1} et documentation OpenAPI. \\
 
-\textbf{Module IA (Lecture seule BD)} & \'Equipe d\'edi\'ee & \textbf{Services IA non consomm\'es en v1.} Acc\`es exclusivement en lecture seule sur 4 vues PostgreSQL anonymis\'ees (\texttt{ia\_readonly}, port \texttt{5432}). Exposition API diff\'er\'ee. \\
+\textbf{Module IA (moteur externe)} & \'Equipe d\'edi\'ee & Moteur h\'eberg\'e sur Render, appel\'e en HTTPS par Boutique ; il lit le catalogue par \texttt{GET /api/v1/ia/catalogue}. Il n'acc\`ede pas \`a la base. \\
 
 \hiderowcolors
 \caption{Justification \'el\'ement par \'el\'ement de la pile technique retenue (v4.0)}\\
@@ -147,14 +147,14 @@ Afin que chaque message retour figurant dans les 61 diagrammes de s\'equence (\t
 
 \section{Sch\'ema d'architecture d'infrastructure cible (v4.0)}
 
-La figure~\ref{fig:infra} pr\'esente la topologie Docker r\'evis\'ee : \textbf{5 microservices actifs} sur \texttt{backend\_net}, Redis 7 et PostgreSQL 16 sur \texttt{data\_net}, et le \textbf{Module IA} isol\'e hors routage HTTP avec un acc\`es strict en lecture seule via le r\^ole SQL \texttt{ia\_readonly} sur les vues sans PII.
+La figure~\ref{fig:infra} pr\'esente la topologie Docker : \textbf{5 microservices actifs} sur \texttt{backend\_net}, Redis 7 et PostgreSQL 16 sur \texttt{data\_net}, et le \textbf{moteur IA externe} (Render), avec lequel Boutique \'echange en HTTPS.
 
 \afterpage{%
 \begin{landscape}
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{diagrams/01_architecture_infrastructure.png}
-    \caption{Architecture d'infrastructure cible v4.0 --- 5 microservices DRF actifs, Redis, PostgreSQL et Module IA en lecture seule BD}
+    \caption{Architecture d'infrastructure v4.3 --- 5 microservices DRF, Redis, PostgreSQL et moteur IA externe appel\'e en HTTPS}
     \label{fig:infra}
 \end{figure}
 \end{landscape}
@@ -169,7 +169,7 @@ La figure~\ref{fig:infra} pr\'esente la topologie Docker r\'evis\'ee : \textbf{5
     \item \textbf{Blocage explicite de \texttt{/internal/*} :} Nginx rejette syst\'ematiquement (\texttt{403}/\texttt{404}) toute requ\^ete externe ciblant \texttt{/internal/*}. Les appels inter-services sont authentifi\'es sur \texttt{backend\_net} par un jeton propre \`a chaque service appelant.
     \item \textbf{TLS 1.3 et \textit{Rate Limiting} :} chiffrement des identifiants/jetons en transit et limitation de d\'ebit sur \texttt{/auth/*}, \texttt{/\allowbreak{}livraisons/\allowbreak{}\{id\}/\allowbreak{}suivi} et la saisie du code PIN (\texttt{UC-26}, max 5 essais).
     \item \textbf{Cloisonnement \texttt{data\_net} et r\^oles SQL exclusifs :} chaque microservice acc\`ede uniquement \`a son propre sch\'ema. Aucun service compromis ne peut lire les hachages \texttt{Argon2id} (\texttt{schema\_auth}) ni alt\'erer le grand livre (\texttt{schema\_\allowbreak{}paiement}).
-    \item \textbf{P\'erim\`etre minimal du r\^ole \texttt{ia\_readonly} (nouveau v4.0) :} le Module IA n'a \textbf{aucun droit d'\'ecriture ni de DDL}, \textbf{aucun acc\`es} \`a \texttt{schema\_auth}, \texttt{schema\_\allowbreak{}paiement} ou \texttt{schema\_\allowbreak{}notification}, et lit uniquement \textbf{4 vues PostgreSQL anonymis\'ees} (noms, t\'el\'ephones, emails, adresses, OTP et PIN exclus). Ses connexions sont plafonn\'ees (max.~5 connexions) avec \textit{statement timeout} court pour pr\'eserver les performances transactionnelles.
+    \item \textbf{R\^ole \texttt{ia\_readonly} :} il est cr\'e\'e avec un droit de lecture sur 4 vues anonymis\'ees et aucun droit d'\'ecriture, mais le moteur IA externe ne s'en sert pas : PostgreSQL n'est publi\'e que sur \texttt{127.0.0.1} et n'est pas joignable depuis l'ext\'erieur.
     \item \textbf{JWT RS256, d\'egradation Redis (\texttt{ADR-003}) et webhooks HMAC :} \textit{fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur consultations si Redis tombe ; anti-rejeu webhook par signature HMAC + fen\^etre 5\,min + \texttt{id\_\allowbreak{}evenement\_\allowbreak{}operateur UNIQUE}.
 \end{enumerate}
 
@@ -192,20 +192,21 @@ Inter-services & \texttt{Boutique}, \texttt{Livraison}, \texttt{Paiement} & \tex
 
 5 microservices & PostgreSQL 16 & \texttt{data\_net} & PostgreSQL Wire v3 / TCP & 5432 & R\^ole SQL exclusif / sch\'ema \\
 
-\textbf{Module IA (externe)} & \textbf{PostgreSQL 16 (Vues RO)} & \textbf{Acc\`es contr\^ol\'e $\rightarrow$ \texttt{data\_net}} & \textbf{PostgreSQL Wire v3 / TLS} & \textbf{5432} & \textbf{\texttt{ia\_readonly}, z\'ero PII, RO strict} \\
+\textbf{Boutique} & \textbf{Moteur IA (Render)} & \texttt{backend\_net} $\rightarrow$ Internet & HTTPS REST / JSON & 443 & Jeton \texttt{AI\_SERVICE\_TOKEN} (\'ev\'enements, historique) \\
+\textbf{Moteur IA (Render)} & \textbf{Nginx Gateway} & Public $\rightarrow$ \texttt{edge\_net} & HTTPS REST / JSON & 443 & \texttt{X-App-Key} et \texttt{IA\_CATALOGUE\_TOKEN} \\
 
 5 microservices & Redis 7 & \texttt{data\_net} & RESP2 / RESP3 sur TCP & 6379 & Auth \texttt{requirepass} \\
 
 Services sortants & MoMo/OM, SMS, Cartographie & \texttt{backend\_net} $\rightarrow$ WAN & HTTPS (TLS 1.2/1.3) & 443 & Cl\'es API, HMAC + anti-rejeu \\
 
 \hiderowcolors
-\caption{R\'eseaux priv\'es, protocoles et ports de communication (v4.0 --- aucun flux HTTP vers IA)}\\
+\caption{R\'eseaux, protocoles et ports de communication (v4.3)}\\
 \end{longtable}
 \okrows
 
 \section{Dimensionnement mat\'eriel prouv\'e (\textit{Bottom-Up}, hors h\'ebergement IA)}
 
-Le Module IA n'\'etant plus h\'eberg\'e ni appel\'e en HTTP dans notre pile pilote actuelle, son empreinte applicative (LLM / inf\'erence) est sortie de notre budget serveur. Seule une marge de 5 connexions en lecture seule PostgreSQL est comptabilis\'ee.
+Le moteur IA est h\'eberg\'e hors de l'instance : son empreinte (mod\`ele, inf\'erence) n'entre pas dans le budget du serveur, qui ne porte que le relais HTTP et son cache.
 
 \begin{longtable}{>{\raggedright\arraybackslash}p{3.44cm}>{\raggedright\arraybackslash}p{2.23cm}>{\raggedright\arraybackslash}p{2.79cm}>{\raggedright\arraybackslash}p{5.96cm}}
 
@@ -345,7 +346,7 @@ Chaque mod\`ele de donn\'ees des chapitres 4 \`a 8 est un \textbf{MLD relationne
 
 {\footnotesize\texttt{schema\_\allowbreak{}livraison}.\newline\texttt{zone\_\allowbreak{}livraison}} & {\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{commande}} & {\footnotesize\xref{id\_zone\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (NULL si retrait) \\
 
-{\footnotesize\texttt{schema\_\allowbreak{}boutique},\newline\texttt{schema\_\allowbreak{}livraison}} & {\footnotesize\textbf{Vues RO} (\texttt{ia\_readonly})} & {\footnotesize\xref{id\_produit\_ref}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}} & Vues SQL lecture seule & \textbf{Sans PII}, z\'ero \'ecriture (v4.0) \\
+{\footnotesize\texttt{schema\_\allowbreak{}boutique},\newline\texttt{schema\_\allowbreak{}livraison}} & {\footnotesize\textbf{Vues RO} (\texttt{ia\_readonly})} & {\footnotesize\xref{id\_produit\_ref}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}} & Vues SQL lecture seule & \textbf{Sans PII} ; non utilis\'ees par le moteur externe \\
 
 \hiderowcolors
 \caption{Matrice des migrations de cl\'es logiques et vues expos\'ees (v4.0)}\\
@@ -396,7 +397,7 @@ La figure~\ref{fig:comm-pkg} et le tableau ci-dessous identifient explicitement 
 
 {\footnotesize\texttt{livraison::}\newline\texttt{gestionIncidents\allowbreak ChaineChaud}} & {\footnotesize\texttt{notification::\allowbreak{}}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Prise en charge, remise, incident, annulation course \\
 
-{\footnotesize\textbf{\texttt{ia::}\newline\texttt{accesBaseLectureSeule}}} & {\footnotesize\textbf{Vues RO}\newline(\texttt{boutique}, \texttt{livraison})} & {\footnotesize\textbf{PostgreSQL \texttt{:5432}}\newline(\texttt{ia\_readonly})} & \textbf{Lecture seule sans PII : catalogue, ventes agr\'eg\'ees, avis, cr\'eneaux/zones} \\
+{\footnotesize\textbf{\texttt{boutique::}\newline\texttt{shop/ia.py}}} & {\footnotesize\textbf{Moteur IA externe}} & {\footnotesize\textbf{HTTPS}} & \textbf{Recommandations (synchrone), \'ev\'enements (outbox), catalogue lu par l'IA} \\
 
 \hiderowcolors
 \caption{Matrice exacte des communications inter-modules au niveau package (v4.0)}\\
@@ -735,7 +736,7 @@ POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{i
     \item \texttt{paiement::\allowbreak webhooksSecurises} $\rightarrow$ \texttt{gestionCommandes} (\texttt{/\allowbreak{}payment-confirmed}) ;
     \item \texttt{gestionCommandes} $\rightarrow$ \texttt{paiement::\allowbreak gestionRemboursements} (\texttt{/refund}) ;
     \item \texttt{gestionCommandes} \& \texttt{gestionProduitsStocks} $\rightarrow$ \texttt{notification::\allowbreak consommationEvenements} (Redis) ;
-    \item \texttt{ia::\allowbreak accesBaseLectureSeule} lit les vues RO sans PII.
+    \item \texttt{shop/\allowbreak ia.py} échange en HTTPS avec le moteur IA externe (chapitre~\ref{chap:ia}).
 \end{itemize}}
 
 \section{Mod\`ele Logique de Donn\'ees (MLD --- \texttt{schema\_boutique})}
@@ -1350,7 +1351,6 @@ POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak 
     \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{boutique::\allowbreak gestionCommandes} (\texttt{/verify-pin}, \texttt{/status}) ;
     \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{paiement::\allowbreak gestionRemboursements} (\texttt{/\allowbreak{}internal/\allowbreak{}paiements/\allowbreak{}refund}) ;
     \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{notification::\allowbreak consommationEvenements} (Redis) ;
-    \item \texttt{ia::\allowbreak accesBaseLectureSeule} lit \texttt{vue\_\allowbreak{}ia\_\allowbreak{}creneaux\_\allowbreak{}zones}.
 \end{itemize}}
 
 \section{Mod\`ele Logique de Donn\'ees (MLD --- \texttt{schema\_livraison})}
@@ -1785,23 +1785,38 @@ Ce chapitre reprend le cahier de déploiement (\texttt{cahier\_\allowbreak{}depl
 
 \input{deploiement}
 
-\chapter{Module IA (Acc\`es lecture seule PostgreSQL uniquement)}
+\chapter{Module IA : intégration avec le moteur externe}\label{chap:ia}
 
-\section{P\'erim\`etre retenu en version actuelle (\texttt{v4.0})}
+\section{Périmètre réel au 27 décembre 2026}
 
-\begin{warnbox}{D\'ecision d'architecture valid\'ee : services IA non consomm\'es}
-Dans la version actuelle d'OkokTinent, \textbf{le Module IA (\'equipe d\'edi\'ee) dispose uniquement d'un acc\`es en lecture seule \`a notre base de donn\'ees PostgreSQL} sur un p\'erim\`etre strictement anonymis\'e (\textbf{z\'ero PII}). \textbf{Aucun appel HTTP ni message Redis} n'est \'emis vers le Module IA par Angular, Nginx ou les 5 microservices c\oe ur. Les APIs de recommandation, d'assistant ou de pr\'evision sont \textbf{diff\'er\'ees hors p\'erim\`etre v1}.
-\end{warnbox}
+Le moteur IA est développé par l'équipe IA et hébergé à part (Render, adresse réglée par \texttt{OKOK\_IA\_BASE\_URL}). OkokTinent échange avec lui en HTTPS ; la base de données n'est pas exposée.
 
-\section{Diagramme de packages et collaboration lecture seule}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{p{4.6cm}p{4.2cm}X}
+\rowcolor{okvert} \okth{Échange} & \okth{Sens} & \okth{Comportement} \\
+\texttt{POST /api/\allowbreak v1/ia/\allowbreak recommendations} & Frontend vers Boutique, puis Boutique vers l'IA & Délai 1,5\,s, cache 120\,s ; en cas de panne ou de lenteur, réponse 200 avec une liste vide. Seuls les produits existants et publiés sont renvoyés. \\
+\texttt{POST /api/\allowbreak v1/ia/\allowbreak evenements} & Boutique vers l'IA & Par lots, depuis la table \texttt{evenement\_outbox}, par \texttt{boutique-scheduler}. Actif seulement si \texttt{AI\_SERVICE\_TOKEN} est défini. Types : vente payée, annulation, incident, avis publié, avis modéré. \\
+\texttt{GET /api/\allowbreak v1/ia/\allowbreak catalogue} & L'IA vers Boutique & Résumé du catalogue sans donnée personnelle, protégé par \texttt{IA\_CATALOGUE\_TOKEN} (fermé si le jeton est vide). \\
+\end{tabularx}
+\caption{Échanges entre OkokTinent et le moteur IA}
+\end{table}
+
+Le frontend n'appelle que \texttt{POST /api/v1/ia/recommendations} du backend, depuis l'assistant (\texttt{assistant.component.ts}). Aucun appel à l'assistant conversationnel \texttt{okok-rag} n'existe dans le code : \texttt{INTEGRATION\_IA.md} le présente comme un branchement entre la cellule IA et le frontend, qui n'est pas réalisé ; la politique \texttt{connect-src 'self'} de l'application bloquerait d'ailleurs un appel direct du navigateur.
+
+Aucun identifiant de client n'est transmis. Pour un client connecté, et si \texttt{AI\_SERVICE\_TOKEN} est défini, ses habitudes d'achat sont jointes à la demande sans identifiant ; la réponse n'est alors pas mise en cache. Ces deux routes publiques ne sont pas comptées dans les 86 endpoints des chapitres précédents.
+
+\section{Diagramme de packages de l'intégration}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\textwidth,height=0.45\textheight,keepaspectratio]{diagrams/ia_01_packages.png}
-    \caption{Packages du Module IA --- seul \texttt{accesBaseLectureSeule} est actif en v1}
+    \includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{diagrams/ia_01_packages.png}
+    \caption{Packages impliqués dans l'intégration du module IA}
 \end{figure}
 
-\section{Vues PostgreSQL en lecture seule expos\'ees (r\^ole \texttt{ia\_readonly}, sans PII)}
+\section{Vues PostgreSQL en lecture seule (rôle \texttt{ia\_readonly}, sans PII)}
+
+Ces vues existent (\texttt{infra/postgres/create\_ia\_views.sql}), mais le moteur externe ne les utilise pas.
 
 \begin{figure}[H]
     \centering
@@ -1826,27 +1841,22 @@ Dans la version actuelle d'OkokTinent, \textbf{le Module IA (\'equipe d\'edi\'ee
 {\footnotesize\texttt{schema\_auth}, \texttt{schema\_\allowbreak{}paiement}, \texttt{schema\_\allowbreak{}notification}} & Donn\'ees sensibles / PII & \textbf{\footnotesize INTERDIT} & Aucun acc\`es : mots de passe, OTP, JWT, transactions, t\'el\'ephones, adresses et PIN strictement isol\'es. \\
 
 \end{tabularx}
-\caption{Contrat d'acc\`es en lecture seule du r\^ole PostgreSQL \texttt{ia\_readonly} (z\'ero \'ecriture, z\'ero PII)}
+\caption{Droits en lecture seule du r\^ole PostgreSQL \texttt{ia\_readonly} (z\'ero \'ecriture, z\'ero PII)}
 \end{table}
 
-\section{Diagrammes de s\'equence et d'activit\'e (consultation BD lecture seule)}
+\section{Diagrammes de séquence et d'activité}
 
-\subsubsection*{Acc\`es BD ia\_readonly (port :5432) --- Consultation des vues anonymis\'ees RO}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_seq.png}
-    \caption{S\'equence --- \texttt{Acc\`es BD ia\_readonly (port :5432)}}
+    \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_seq.png}
+    \caption{Séquence --- échanges avec le moteur IA externe}
 \end{figure}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.74\textwidth,height=0.34\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_act.png}
-    \caption{Activit\'e --- \texttt{Acc\`es BD ia\_readonly (port :5432)}}
+    \includegraphics[width=0.85\textwidth,height=0.6\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_act.png}
+    \caption{Activité --- demande de recommandations}
 \end{figure}
 \clearpage
-
-\section{\'Evolutions futures diff\'er\'ees (hors p\'erim\`etre actuel)}
-
-Lorsque l'\'equipe IA aura stabilis\'e et valid\'e son service, une r\'evision ult\'erieure pourra r\'eactiver l'int\'egration HTTP (\texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}recommendations}, \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}assistant}, \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}forecasts}, \texttt{/\allowbreak{}internal/\allowbreak{}catalogue/\allowbreak{}resume}, timeout 1,5\,s et repli local). Aucun de ces endpoints n'est expos\'e dans la version \texttt{v4.0}.
 
 % ==============================================================================
 % CHAPITRE 10 : SYNTHÈSE DES ADRs, COMPTAGE DES DIAGRAMMES ET SOURCES PLANTUML
@@ -1868,9 +1878,9 @@ Lorsque l'\'equipe IA aura stabilis\'e et valid\'e son service, une r\'evision u
 \textbf{ADR-002} & Fusion \texttt{Catalogue + Commande} $\rightarrow$ \texttt{Boutique} & Accept\'e & Transactions ACID locales sur panier/commande/stock et un conteneur \'economis\'e. \\
 \textbf{ADR-003} & JWT RS256 + d\'egradation Redis & Accept\'e & \textit{Fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur lectures si Redis tombe. \\
 \textbf{ADR-004} & Coh\'erence inter-services (Outbox, TTL 15\,min) & Accept\'e & Compensation cr\'eneau (\texttt{reservation\_\allowbreak{}creneau}) et reprise exponentielle \texttt{evenement\_\allowbreak{}outbox}. \\
-\textbf{ADR-005} & \textbf{Module IA en lecture seule BD uniquement (v4.0)} & \textbf{R\'evis\'e} & \textbf{Aucun service IA consomm\'e en v1 ;} acc\`es strict via \texttt{ia\_readonly} sur 4 vues sans PII (\texttt{:5432}). APIs IA report\'ees. \\
+\textbf{ADR-005} & \textbf{Module IA : moteur externe appel\'e en HTTPS} & \textbf{R\'evis\'e} & \textbf{Remplace « lecture seule BD » (v4.0) :} Boutique relaie les recommandations et envoie les \'ev\'enements, l'IA lit le catalogue par API ; aucune donn\'ee nominative, repli si l'IA est indisponible. \\
 \hiderowcolors
-\caption{Synth\`ese des 5 Architecture Decision Records (ADRs) d'OkokTinent v4.0}\\
+\caption{Synth\`ese des 5 Architecture Decision Records (ADRs) d'OkokTinent}\\
 \end{longtable}
 \okrows
 
@@ -1888,10 +1898,10 @@ Lorsque l'\'equipe IA aura stabilis\'e et valid\'e son service, une r\'evision u
 \texttt{03\_paiement/} & 1 & 1 & 7 & 7 & \textbf{16} (6 REST + 1 interne) \\
 \texttt{04\_\allowbreak{}livraison/\allowbreak{}} & 1 & 1 & 15 & 15 & \textbf{32} (12 REST + 3 internes) \\
 \texttt{05\_\allowbreak{}notification/\allowbreak{}} & 1 & 1 & 5 & 5 & \textbf{12} (4 REST + 1 flux Redis/Celery) \\
-\texttt{06\_ia/} & 1 & 1 & 1 & 1 & \textbf{4} (acc\`es BD lecture seule RO) \\
+\texttt{06\_ia/} & 1 & 1 & 1 & 1 & \textbf{4} (\'echanges avec le moteur IA) \\
 \rowcolor{NoteBg} \textbf{TOTAL} & \textbf{9} & \textbf{6} & \textbf{61} & \textbf{61} & \textbf{137 \texttt{.puml} $\leftrightarrow$ 137 \texttt{.png}} \\
 \end{tabularx}
-\caption{Parit\'e exhaustive des diagrammes PlantUML compil\'es via \texttt{compile\_all.sh}}
+\caption{Parit\'e exhaustive des diagrammes PlantUML (\texttt{plantuml/}) et de leurs images (\texttt{diagrams/})}
 \end{table}
 
 % ==============================================================================
@@ -1905,7 +1915,7 @@ La version à jour et complète de ce chapitre est le cahier de développement (
 
 \begin{itemize}
     \item \textbf{Inclus :} la bibliothèque \texttt{shared/\allowbreak{}okok\_\allowbreak{}common}, les cinq microservices Django/DRF, la passerelle Nginx, PostgreSQL 16, deux instances Redis, le frontend Angular (\texttt{frontend/}), les scripts TLS et de sauvegarde, le déploiement Elastic Beanstalk et la chaîne Jenkins.
-    \item \textbf{Hors de ce dépôt :} le module IA, qui accède aux données par le rôle en lecture seule \texttt{ia\_readonly}.
+    \item \textbf{Hors de ce dépôt :} le moteur IA externe, que Boutique appelle en HTTPS (chapitre~\ref{chap:ia}).
 \end{itemize}
 
 \section{Cartographie technique des modules impl\'ement\'es}
