@@ -1,7 +1,7 @@
 % Fichier genere par charte/md2tex.py a partir de docs/DEPLOIEMENT.md : modifier le .md, pas ce fichier.
 
 \depavantpropos
-Ce document explique, étape par étape, comment la plateforme OkokTinent a été déployée sur Amazon Web Services (AWS) et comment la livrer en continu avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l\textquotesingle ensemble sans outil d\textquotesingle intelligence artificielle.
+Voici comment nous avons déployé OkokTinent sur Amazon Web Services (AWS) et comment nous livrons chaque changement avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l\textquotesingle ensemble sans outil d\textquotesingle intelligence artificielle.
 
 Il ne contient aucun secret. Toutes les valeurs propres à un compte (numéro de compte, adresses IP, identifiants de ressources, mots de passe, clés) sont écrites entre chevrons, par exemple \texttt{<ID\_\allowbreak{}COMPTE\_\allowbreak{}AWS>}. La table de correspondance avec les valeurs réelles est conservée par le propriétaire du projet, hors du dépôt (voir la section 13.4).
 
@@ -50,13 +50,13 @@ Développeur --git push--> GitHub (branche master)
 \begin{itemize}
 \tightlist
 \item
-  \textbf{EB} : Elastic Beanstalk, service AWS qui crée l\textquotesingle instance, installe le paquet applicatif et suit sa santé.
+  EB : Elastic Beanstalk, service AWS qui crée l\textquotesingle instance, installe le paquet applicatif et suit sa santé.
 \item
-  \textbf{Version d\textquotesingle application} : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (\texttt{v-{}\allowbreak{}<numéro de build>-{}\allowbreak{}<commit>}).
+  Version d\textquotesingle application : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (\texttt{v-{}\allowbreak{}<numéro de build>-{}\allowbreak{}<commit>}).
 \item
-  \textbf{SSM} : AWS Systems Manager. Sert ici à exécuter une commande sur l\textquotesingle instance sans ouvrir de connexion SSH.
+  SSM : AWS Systems Manager. Sert ici à exécuter une commande sur l\textquotesingle instance sans ouvrir de connexion SSH.
 \item
-  \textbf{Rôle IAM / profil d\textquotesingle instance} : identité donnée à une machine pour qu\textquotesingle elle appelle AWS sans clé secrète stockée dessus.
+  Rôle IAM (ou profil d\textquotesingle instance) : identité donnée à une machine pour qu\textquotesingle elle appelle AWS sans clé secrète stockée dessus.
 \item
   \textbf{Plan de déploiement} : résultat de l\textquotesingle étape « Decide » : \texttt{none}, \texttt{full} ou une liste de microservices.
 \end{itemize}
@@ -109,7 +109,7 @@ Résultat attendu : un JSON contenant \texttt{Account} (votre numéro de compte,
 
 Toutes les commandes de ce guide utilisent la région \texttt{eu-{}\allowbreak{}north-{}\allowbreak{}1} (Stockholm). Pour la changer, remplacez-la partout, y compris dans le \texttt{Jenkinsfile}.
 
-Bonne pratique : ne laissez jamais une clé d\textquotesingle accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
+Ne laissez jamais une clé d\textquotesingle accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
 
 
 \depsection{Compte AWS, utilisateur et rôles IAM}\label{compte-aws-utilisateur-et-ruxf4les-iam}
@@ -122,9 +122,9 @@ Dans la console AWS : IAM, Utilisateurs, Créer un utilisateur. Donnez-lui les d
 
 Elastic Beanstalk a besoin de deux rôles.
 
-\textbf{Rôle de service} (utilisé par EB lui-même), nom conseillé \texttt{aws-{}\allowbreak{}elasticbeanstalk-{}\allowbreak{}service-{}\allowbreak{}role}, de confiance \texttt{elasticbeanstalk.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Enhanced\allowbreak{}Health} et \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Managed\allowbreak{}Updates\allowbreak{}Customer\allowbreak{}Role\allowbreak{}Policy}.
+Le rôle de service (utilisé par EB lui-même), nom conseillé \texttt{aws-{}\allowbreak{}elasticbeanstalk-{}\allowbreak{}service-{}\allowbreak{}role}, de confiance \texttt{elasticbeanstalk.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Enhanced\allowbreak{}Health} et \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Managed\allowbreak{}Updates\allowbreak{}Customer\allowbreak{}Role\allowbreak{}Policy}.
 
-\textbf{Rôle d\textquotesingle instance} (utilisé par la machine), nom \texttt{aws-{}\allowbreak{}elasticbeanstalk-{}\allowbreak{}ec2-{}\allowbreak{}role}, de confiance \texttt{ec2.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Web\allowbreak{}Tier}, \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Multicontainer\allowbreak{}Docker}, \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Worker\allowbreak{}Tier} et \texttt{Amazon\allowbreak{}SSMManaged\allowbreak{}Instance\allowbreak{}Core}. Cette dernière est indispensable : sans elle, le déploiement ciblé (section 10) ne peut pas atteindre l\textquotesingle instance.
+Le rôle d\textquotesingle instance (utilisé par la machine), nom \texttt{aws-{}\allowbreak{}elasticbeanstalk-{}\allowbreak{}ec2-{}\allowbreak{}role}, de confiance \texttt{ec2.\allowbreak{}amazonaws.\allowbreak{}com}, avec les politiques gérées \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Web\allowbreak{}Tier}, \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Multicontainer\allowbreak{}Docker}, \texttt{AWSElastic\allowbreak{}Beanstalk\allowbreak{}Worker\allowbreak{}Tier} et \texttt{Amazon\allowbreak{}SSMManaged\allowbreak{}Instance\allowbreak{}Core}. Sans cette dernière, le déploiement ciblé (section 10) ne peut pas atteindre l\textquotesingle instance.
 
 Fichier \texttt{trust-{}\allowbreak{}ec2.\allowbreak{}json} :
 
@@ -755,9 +755,9 @@ Déploiement EB & \texttt{sudo tail -{}\allowbreak{}n 100 /\allowbreak{}var/\all
 Hooks & \texttt{sudo tail -{}\allowbreak{}n 100 /\allowbreak{}var/\allowbreak{}log/\allowbreak{}eb-{}\allowbreak{}hooks.\allowbreak{}log} \\
 \end{longtable}
 
-\textbf{Où vivent les journaux.} Les journaux des conteneurs restent sur l\textquotesingle instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l\textquotesingle instance : il n\textquotesingle est pas fixé dans les fichiers du dépôt, à contrôler avec \texttt{sudo docker inspect -{}\allowbreak{}f '\{\{.\allowbreak{}Host\allowbreak{}Config.\allowbreak{}Log\allowbreak{}Config\}\}' <conteneur>}. Il n\textquotesingle y a ni centralisation ni interface de visualisation : on les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l\textquotesingle instance est remplacée.
+Les journaux des conteneurs restent sur l\textquotesingle instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l\textquotesingle instance : il n\textquotesingle est pas fixé dans les fichiers du dépôt, à contrôler avec \texttt{sudo docker inspect -{}\allowbreak{}f '\{\{.\allowbreak{}Host\allowbreak{}Config.\allowbreak{}Log\allowbreak{}Config\}\}' <conteneur>}. Nous n\textquotesingle avons encore ni centralisation ni interface de visualisation. On les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l\textquotesingle instance est remplacée.
 
-\textbf{Aucune donnée personnelle dans le journal d\textquotesingle accès Nginx.} Le format \texttt{sans\_\allowbreak{}donnees\_\allowbreak{}personnelles} écrit l\textquotesingle adresse IP, l\textquotesingle heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l\textquotesingle agent utilisateur et l\textquotesingle identifiant de corrélation. Les rejets de limitation de débit sont au niveau \texttt{info}, qui n\textquotesingle est pas écrit dans le journal d\textquotesingle erreurs.
+Le journal d\textquotesingle accès Nginx ne contient pas de données personnelles. Son format, \texttt{sans\_\allowbreak{}donnees\_\allowbreak{}personnelles}, écrit l\textquotesingle adresse IP, l\textquotesingle heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l\textquotesingle agent utilisateur et l\textquotesingle identifiant de corrélation. Les rejets de limitation de débit sont au niveau \texttt{info}, qui n\textquotesingle est pas écrit dans le journal d\textquotesingle erreurs.
 
 \depsubsection{Redémarrer un service}\label{reduxe9marrer-un-service}
 
@@ -786,11 +786,11 @@ Attention : les migrations de base de données ne sont pas annulées par un reto
 
 \depsubsection{Sauvegarde de la base}\label{sauvegarde-de-la-base}
 
-\textbf{Ce qui est fait.} Chaque jour vers 01 h 30 UTC, \texttt{infra/\allowbreak{}backup/\allowbreak{}backup\_\allowbreak{}db.\allowbreak{}sh} exporte toutes les bases et les rôles (\texttt{pg\_\allowbreak{}dumpall}), compresse, vérifie que l\textquotesingle export est complet, puis l\textquotesingle envoie chiffré (SSE-S3, AES256) sous \texttt{s3:\allowbreak{}/\allowbreak{}/\allowbreak{}<bucket>/\allowbreak{}backups/\allowbreak{}}. Le bucket est celui de la variable \texttt{MEDIA\_\allowbreak{}S3\_\allowbreak{}BUCKET} (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous \texttt{/\allowbreak{}var/\allowbreak{}tmp}) est supprimé dans tous les cas.
+Chaque jour vers 01 h 30 UTC, \texttt{infra/\allowbreak{}backup/\allowbreak{}backup\_\allowbreak{}db.\allowbreak{}sh} exporte toutes les bases et les rôles (\texttt{pg\_\allowbreak{}dumpall}), compresse, vérifie que l\textquotesingle export est complet, puis l\textquotesingle envoie chiffré (SSE-S3, AES256) sous \texttt{s3:\allowbreak{}/\allowbreak{}/\allowbreak{}<bucket>/\allowbreak{}backups/\allowbreak{}}. Le bucket est celui de la variable \texttt{MEDIA\_\allowbreak{}S3\_\allowbreak{}BUCKET} (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous \texttt{/\allowbreak{}var/\allowbreak{}tmp}) est supprimé dans tous les cas.
 
-\textbf{Installation.} Le hook \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}02\_\allowbreak{}install\_\allowbreak{}backup.\allowbreak{}sh} installe le timer systemd \texttt{okok-{}\allowbreak{}backup.\allowbreak{}timer} à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
+Le hook \texttt{.\allowbreak{}platform/\allowbreak{}hooks/\allowbreak{}postdeploy/\allowbreak{}02\_\allowbreak{}install\_\allowbreak{}backup.\allowbreak{}sh} installe le timer systemd \texttt{okok-{}\allowbreak{}backup.\allowbreak{}timer} à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
 
-\textbf{Vérifier et lancer à la main} (sur l\textquotesingle instance, par Session Manager) :
+Pour vérifier ou lancer une sauvegarde à la main (sur l\textquotesingle instance, par Session Manager) :
 
 \begin{okcode}
 systemctl list-timers okok-backup.timer
@@ -801,7 +801,7 @@ systemctl is-failed okok-backup.service         # "failed" si la dernière sauve
 
 La sauvegarde est chiffrée au repos dans S3 (\texttt{-{}\allowbreak{}-{}\allowbreak{}sse AES256}). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Aucune alerte automatique n\textquotesingle est encore en production (section 11.14) : contrôlez ces commandes, ou la date du dernier objet sous \texttt{backups/\allowbreak{}}, au moins une fois par semaine.
 
-\textbf{Tester la restauration} (à faire après la mise en service, puis chaque mois) :
+Testez la restauration après la mise en service, puis chaque mois :
 
 \begin{okcode}
 cd /var/app/current && sudo ./infra/backup/restore_test.sh
@@ -809,11 +809,11 @@ cd /var/app/current && sudo ./infra/backup/restore_test.sh
 
 Le script télécharge la dernière sauvegarde, la restaure dans un conteneur PostgreSQL jetable sans réseau, compte les tables, puis supprime le conteneur. La base réelle n\textquotesingle est pas touchée.
 
-\textbf{Conservation.} 30 jours (variable \texttt{BACKUP\_\allowbreak{}RETENTION\_\allowbreak{}DAYS} pour changer). Seuls les objets \texttt{backups/\allowbreak{}okoktinent-{}\allowbreak{}*.\allowbreak{}sql.\allowbreak{}gz} sont supprimés. Le bucket étant versionné, une suppression garde l\textquotesingle ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie \textbf{limitée au préfixe \texttt{backups/\allowbreak{}}} qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe \texttt{media/\allowbreak{}}.
+Les sauvegardes sont gardées 30 jours (variable \texttt{BACKUP\_\allowbreak{}RETENTION\_\allowbreak{}DAYS} pour changer). Seuls les objets \texttt{backups/\allowbreak{}okoktinent-{}\allowbreak{}*.\allowbreak{}sql.\allowbreak{}gz} sont supprimés. Le bucket étant versionné, une suppression garde l\textquotesingle ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie \textbf{limitée au préfixe \texttt{backups/\allowbreak{}}} qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe \texttt{media/\allowbreak{}}.
 
-\textbf{Droits.} Le rôle d\textquotesingle instance doit avoir \texttt{s3:\allowbreak{}ListBucket}, \texttt{s3:\allowbreak{}PutObject}, \texttt{s3:\allowbreak{}GetObject} et \texttt{s3:\allowbreak{}DeleteObject} sur ce bucket. C\textquotesingle est le cas avec la politique actuelle \texttt{PowerUserAccess}. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
+Côté droits, le rôle d\textquotesingle instance doit avoir \texttt{s3:\allowbreak{}ListBucket}, \texttt{s3:\allowbreak{}PutObject}, \texttt{s3:\allowbreak{}GetObject} et \texttt{s3:\allowbreak{}DeleteObject} sur ce bucket. C\textquotesingle est le cas avec la politique actuelle \texttt{PowerUserAccess}. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
 
-\textbf{Restaurer en production} (perte de la base ; les applications sont arrêtées pendant l\textquotesingle opération) :
+En cas de perte de la base, voici la restauration en production. Les applications sont arrêtées pendant l\textquotesingle opération.
 
 \begin{okcode}
 cd /var/app/current
@@ -829,7 +829,7 @@ rm -f /var/tmp/restore.sql.gz
 
 Les erreurs \texttt{role ".\allowbreak{}.\allowbreak{}.\allowbreak{}" already exists} sont attendues. Relancez ensuite un déploiement complet, qui réaligne les mots de passe des rôles et redémarre les services.
 
-\textbf{Ce que la sauvegarde ne contient pas.} Le \texttt{.\allowbreak{}env} (dont \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}) et les clés JWT de \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}}. Sans le même \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, les clés d\textquotesingle application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l\textquotesingle instance.
+La sauvegarde ne contient ni le \texttt{.\allowbreak{}env} (dont \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}) ni les clés JWT de \texttt{/\allowbreak{}opt/\allowbreak{}okoktinent-{}\allowbreak{}secrets/\allowbreak{}}. Sans le même \texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}, les clés d\textquotesingle application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l\textquotesingle instance.
 
 \depsubsection{Changer un secret}\label{changer-un-secret}
 
@@ -967,25 +967,13 @@ Dépendances & Versions figées dans les \texttt{requirements.\allowbreak{}txt} 
 
 \depsubsection{Protection des branches}\label{protection-des-branches}
 
-Sur GitHub, les branches \texttt{master} et \texttt{develop} sont protégées : toute modification passe par une pull request, la suppression et le force push sont interdits. Aucun contrôle d\textquotesingle intégration continue n\textquotesingle est encore exigé pour fusionner : le workflow \texttt{backend-{}\allowbreak{}ci.\allowbreak{}yml} s\textquotesingle exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n\textquotesingle est pas décrit par un fichier du dépôt.
+Sur GitHub, on ne modifie \texttt{master} et \texttt{develop} que par pull request, et ni la suppression ni le force push n\textquotesingle y sont permis. Aucun contrôle d\textquotesingle intégration continue n\textquotesingle est encore exigé pour fusionner : le workflow \texttt{backend-{}\allowbreak{}ci.\allowbreak{}yml} s\textquotesingle exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n\textquotesingle est pas décrit par un fichier du dépôt.
 
 \depsubsection{Alertes par e-mail (en cours) et perspectives}\label{alertes-par-e-mail-en-cours-et-perspectives}
 
-Des alertes par e-mail sont \textbf{en cours de développement} (dossier \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}alerts/\allowbreak{}}). Elles ne sont pas en production : tant qu\textquotesingle elles ne le sont pas, la surveillance reste manuelle.
+Les alertes par e-mail sont en cours de développement (dossier \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}alerts/\allowbreak{}}). Elles ne sont pas en production, la surveillance reste donc manuelle.
 
-Perspectives, non réalisées à ce jour :
-
-\begin{itemize}
-\tightlist
-\item
-  centralisation des journaux et interface de consultation ;
-\item
-  surveillance externe de la disponibilité du site ;
-\item
-  chiffrement du disque de l\textquotesingle instance ;
-\item
-  contrôle d\textquotesingle intégration continue exigé avant fusion.
-\end{itemize}
+D\textquotesingle autres chantiers ne sont pas commencés. Les journaux restent à centraliser, avec un outil pour les consulter. Personne ne surveille le site depuis l\textquotesingle extérieur, le disque de l\textquotesingle instance n\textquotesingle est pas chiffré et GitHub n\textquotesingle exige aucun contrôle d\textquotesingle intégration continue avant la fusion.
 
 \depsubsection{Liaison avec le module IA}\label{liaison-avec-le-module-ia}
 
@@ -1008,7 +996,7 @@ Si le moteur est indisponible, les recommandations reviennent vides et la boutiq
 
 \depsection{Incidents rencontrés et remèdes}\label{incidents-rencontruxe9s-et-remuxe8des}
 
-Ces incidents sont réellement arrivés pendant le déploiement initial. Ils servent de guide de diagnostic.
+Nous avons rencontré ces incidents pendant le déploiement initial. Si un symptôme revient, commencez par là.
 
 \begin{longtable}[]{
   >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3333}}

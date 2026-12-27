@@ -1,6 +1,6 @@
 # Guide de déploiement d'OkokTinent sur AWS
 
-Ce document explique, étape par étape, comment la plateforme OkokTinent a été déployée sur Amazon Web Services (AWS) et comment la livrer en continu avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l'ensemble sans outil d'intelligence artificielle.
+Voici comment nous avons déployé OkokTinent sur Amazon Web Services (AWS) et comment nous livrons chaque changement avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l'ensemble sans outil d'intelligence artificielle.
 
 Il ne contient aucun secret. Toutes les valeurs propres à un compte (numéro de compte, adresses IP, identifiants de ressources, mots de passe, clés) sont écrites entre chevrons, par exemple `<ID_COMPTE_AWS>`. La table de correspondance avec les valeurs réelles est conservée par le propriétaire du projet, hors du dépôt (voir la section 13.4).
 
@@ -58,10 +58,10 @@ Développeur --git push--> GitHub (branche master)
 
 ### 1.3 Vocabulaire
 
-* **EB** : Elastic Beanstalk, service AWS qui crée l'instance, installe le paquet applicatif et suit sa santé.
-* **Version d'application** : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (`v-<numéro de build>-<commit>`).
-* **SSM** : AWS Systems Manager. Sert ici à exécuter une commande sur l'instance sans ouvrir de connexion SSH.
-* **Rôle IAM / profil d'instance** : identité donnée à une machine pour qu'elle appelle AWS sans clé secrète stockée dessus.
+* EB : Elastic Beanstalk, service AWS qui crée l'instance, installe le paquet applicatif et suit sa santé.
+* Version d'application : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (`v-<numéro de build>-<commit>`).
+* SSM : AWS Systems Manager. Sert ici à exécuter une commande sur l'instance sans ouvrir de connexion SSH.
+* Rôle IAM (ou profil d'instance) : identité donnée à une machine pour qu'elle appelle AWS sans clé secrète stockée dessus.
 * **Plan de déploiement** : résultat de l'étape « Decide » : `none`, `full` ou une liste de microservices.
 
 ---
@@ -100,7 +100,7 @@ Résultat attendu : un JSON contenant `Account` (votre numéro de compte, noté 
 
 Toutes les commandes de ce guide utilisent la région `eu-north-1` (Stockholm). Pour la changer, remplacez-la partout, y compris dans le `Jenkinsfile`.
 
-Bonne pratique : ne laissez jamais une clé d'accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
+Ne laissez jamais une clé d'accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
 
 ---
 
@@ -114,9 +114,9 @@ Dans la console AWS : IAM, Utilisateurs, Créer un utilisateur. Donnez-lui les d
 
 Elastic Beanstalk a besoin de deux rôles.
 
-**Rôle de service** (utilisé par EB lui-même), nom conseillé `aws-elasticbeanstalk-service-role`, de confiance `elasticbeanstalk.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkEnhancedHealth` et `AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy`.
+Le rôle de service (utilisé par EB lui-même), nom conseillé `aws-elasticbeanstalk-service-role`, de confiance `elasticbeanstalk.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkEnhancedHealth` et `AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy`.
 
-**Rôle d'instance** (utilisé par la machine), nom `aws-elasticbeanstalk-ec2-role`, de confiance `ec2.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkWebTier`, `AWSElasticBeanstalkMulticontainerDocker`, `AWSElasticBeanstalkWorkerTier` et `AmazonSSMManagedInstanceCore`. Cette dernière est indispensable : sans elle, le déploiement ciblé (section 10) ne peut pas atteindre l'instance.
+Le rôle d'instance (utilisé par la machine), nom `aws-elasticbeanstalk-ec2-role`, de confiance `ec2.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkWebTier`, `AWSElasticBeanstalkMulticontainerDocker`, `AWSElasticBeanstalkWorkerTier` et `AmazonSSMManagedInstanceCore`. Sans cette dernière, le déploiement ciblé (section 10) ne peut pas atteindre l'instance.
 
 Fichier `trust-ec2.json` :
 
@@ -616,9 +616,9 @@ Cette commande demande le plugin « Session Manager » de l'AWS CLI (installatio
 | Déploiement EB | `sudo tail -n 100 /var/log/eb-engine.log` |
 | Hooks | `sudo tail -n 100 /var/log/eb-hooks.log` |
 
-**Où vivent les journaux.** Les journaux des conteneurs restent sur l'instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l'instance : il n'est pas fixé dans les fichiers du dépôt, à contrôler avec `sudo docker inspect -f '{{.HostConfig.LogConfig}}' <conteneur>`. Il n'y a ni centralisation ni interface de visualisation : on les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l'instance est remplacée.
+Les journaux des conteneurs restent sur l'instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l'instance : il n'est pas fixé dans les fichiers du dépôt, à contrôler avec `sudo docker inspect -f '{{.HostConfig.LogConfig}}' <conteneur>`. Nous n'avons encore ni centralisation ni interface de visualisation. On les consulte par Session Manager avec les commandes ci-dessus. Ils disparaissent si l'instance est remplacée.
 
-**Aucune donnée personnelle dans le journal d'accès Nginx.** Le format `sans_donnees_personnelles` écrit l'adresse IP, l'heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l'agent utilisateur et l'identifiant de corrélation. Les rejets de limitation de débit sont au niveau `info`, qui n'est pas écrit dans le journal d'erreurs.
+Le journal d'accès Nginx ne contient pas de données personnelles. Son format, `sans_donnees_personnelles`, écrit l'adresse IP, l'heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l'agent utilisateur et l'identifiant de corrélation. Les rejets de limitation de débit sont au niveau `info`, qui n'est pas écrit dans le journal d'erreurs.
 
 ### 11.3 Redémarrer un service
 
@@ -641,11 +641,11 @@ Attention : les migrations de base de données ne sont pas annulées par un reto
 
 ### 11.5 Sauvegarde de la base
 
-**Ce qui est fait.** Chaque jour vers 01 h 30 UTC, `infra/backup/backup_db.sh` exporte toutes les bases et les rôles (`pg_dumpall`), compresse, vérifie que l'export est complet, puis l'envoie chiffré (SSE-S3, AES256) sous `s3://<bucket>/backups/`. Le bucket est celui de la variable `MEDIA_S3_BUCKET` (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous `/var/tmp`) est supprimé dans tous les cas.
+Chaque jour vers 01 h 30 UTC, `infra/backup/backup_db.sh` exporte toutes les bases et les rôles (`pg_dumpall`), compresse, vérifie que l'export est complet, puis l'envoie chiffré (SSE-S3, AES256) sous `s3://<bucket>/backups/`. Le bucket est celui de la variable `MEDIA_S3_BUCKET` (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous `/var/tmp`) est supprimé dans tous les cas.
 
-**Installation.** Le hook `.platform/hooks/postdeploy/02_install_backup.sh` installe le timer systemd `okok-backup.timer` à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
+Le hook `.platform/hooks/postdeploy/02_install_backup.sh` installe le timer systemd `okok-backup.timer` à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
 
-**Vérifier et lancer à la main** (sur l'instance, par Session Manager) :
+Pour vérifier ou lancer une sauvegarde à la main (sur l'instance, par Session Manager) :
 
 ```bash
 systemctl list-timers okok-backup.timer
@@ -656,7 +656,7 @@ systemctl is-failed okok-backup.service         # "failed" si la dernière sauve
 
 La sauvegarde est chiffrée au repos dans S3 (`--sse AES256`). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Aucune alerte automatique n'est encore en production (section 11.14) : contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
 
-**Tester la restauration** (à faire après la mise en service, puis chaque mois) :
+Testez la restauration après la mise en service, puis chaque mois :
 
 ```bash
 cd /var/app/current && sudo ./infra/backup/restore_test.sh
@@ -664,11 +664,11 @@ cd /var/app/current && sudo ./infra/backup/restore_test.sh
 
 Le script télécharge la dernière sauvegarde, la restaure dans un conteneur PostgreSQL jetable sans réseau, compte les tables, puis supprime le conteneur. La base réelle n'est pas touchée.
 
-**Conservation.** 30 jours (variable `BACKUP_RETENTION_DAYS` pour changer). Seuls les objets `backups/okoktinent-*.sql.gz` sont supprimés. Le bucket étant versionné, une suppression garde l'ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie **limitée au préfixe `backups/`** qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe `media/`.
+Les sauvegardes sont gardées 30 jours (variable `BACKUP_RETENTION_DAYS` pour changer). Seuls les objets `backups/okoktinent-*.sql.gz` sont supprimés. Le bucket étant versionné, une suppression garde l'ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie **limitée au préfixe `backups/`** qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe `media/`.
 
-**Droits.** Le rôle d'instance doit avoir `s3:ListBucket`, `s3:PutObject`, `s3:GetObject` et `s3:DeleteObject` sur ce bucket. C'est le cas avec la politique actuelle `PowerUserAccess`. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
+Côté droits, le rôle d'instance doit avoir `s3:ListBucket`, `s3:PutObject`, `s3:GetObject` et `s3:DeleteObject` sur ce bucket. C'est le cas avec la politique actuelle `PowerUserAccess`. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
 
-**Restaurer en production** (perte de la base ; les applications sont arrêtées pendant l'opération) :
+En cas de perte de la base, voici la restauration en production. Les applications sont arrêtées pendant l'opération.
 
 ```bash
 cd /var/app/current
@@ -684,7 +684,7 @@ rm -f /var/tmp/restore.sql.gz
 
 Les erreurs `role "..." already exists` sont attendues. Relancez ensuite un déploiement complet, qui réaligne les mots de passe des rôles et redémarre les services.
 
-**Ce que la sauvegarde ne contient pas.** Le `.env` (dont `APP_KEY_PEPPER`) et les clés JWT de `/opt/okoktinent-secrets/`. Sans le même `APP_KEY_PEPPER`, les clés d'application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l'instance.
+La sauvegarde ne contient ni le `.env` (dont `APP_KEY_PEPPER`) ni les clés JWT de `/opt/okoktinent-secrets/`. Sans le même `APP_KEY_PEPPER`, les clés d'application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l'instance.
 
 ### 11.6 Changer un secret
 
@@ -774,18 +774,13 @@ Relancer l'obtention sans attendre le minuteur : `sudo systemctl start okok-cert
 
 ### 11.13 Protection des branches
 
-Sur GitHub, les branches `master` et `develop` sont protégées : toute modification passe par une pull request, la suppression et le force push sont interdits. Aucun contrôle d'intégration continue n'est encore exigé pour fusionner : le workflow `backend-ci.yml` s'exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n'est pas décrit par un fichier du dépôt.
+Sur GitHub, on ne modifie `master` et `develop` que par pull request, et ni la suppression ni le force push n'y sont permis. Aucun contrôle d'intégration continue n'est encore exigé pour fusionner : le workflow `backend-ci.yml` s'exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n'est pas décrit par un fichier du dépôt.
 
 ### 11.14 Alertes par e-mail (en cours) et perspectives
 
-Des alertes par e-mail sont **en cours de développement** (dossier `okoktinent/infra/alerts/`). Elles ne sont pas en production : tant qu'elles ne le sont pas, la surveillance reste manuelle.
+Les alertes par e-mail sont en cours de développement (dossier `okoktinent/infra/alerts/`). Elles ne sont pas en production, la surveillance reste donc manuelle.
 
-Perspectives, non réalisées à ce jour :
-
-* centralisation des journaux et interface de consultation ;
-* surveillance externe de la disponibilité du site ;
-* chiffrement du disque de l'instance ;
-* contrôle d'intégration continue exigé avant fusion.
+D'autres chantiers ne sont pas commencés. Les journaux restent à centraliser, avec un outil pour les consulter. Personne ne surveille le site depuis l'extérieur, le disque de l'instance n'est pas chiffré et GitHub n'exige aucun contrôle d'intégration continue avant la fusion.
 
 ### 11.15 Liaison avec le module IA
 
@@ -803,7 +798,7 @@ Si le moteur est indisponible, les recommandations reviennent vides et la boutiq
 
 ## 12. Incidents rencontrés et remèdes
 
-Ces incidents sont réellement arrivés pendant le déploiement initial. Ils servent de guide de diagnostic.
+Nous avons rencontré ces incidents pendant le déploiement initial. Si un symptôme revient, commencez par là.
 
 | Symptôme | Cause | Remède |
 |----------|-------|--------|
