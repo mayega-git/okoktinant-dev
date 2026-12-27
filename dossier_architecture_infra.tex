@@ -4,9 +4,9 @@
 \usepackage{charte/okokcharte}
 \usepackage{float,pdflscape,afterpage,amsmath}
 \providecommand{\pandocbounded}[1]{#1}
-\renewcommand{\oknomfichier}{DOCUMENTATION\_architecture\_v4.3}
+\renewcommand{\oknomfichier}{DOCUMENTATION\_architecture\_v4.4}
 \renewcommand{\okentete}{Architecture et infrastructure · OkokTinent}
-\hypersetup{pdftitle={Dossier d'architecture et d'infrastructure - OkokTinent v4.3},pdfauthor={Projet OkokTinent - ENSPY 5GI}}
+\hypersetup{pdftitle={Dossier d'architecture et d'infrastructure - OkokTinent v4.4},pdfauthor={Projet OkokTinent - ENSPY 5GI}}
 \colorlet{NoteBg}{okcreme}
 % Le chapitre Deploiement inclut le corps genere depuis docs/DEPLOIEMENT.md, un niveau plus bas.
 \newcommand{\depsection}{\section}
@@ -20,12 +20,12 @@
 \newcommand{\xref}[1]{\texttt{\textasciitilde #1}}
 
 \begin{document}
-\okcouverture{Architecture et développement}{Dossier d'architecture et d'infrastructure}{Comment OkokTinent est construit, et où il tourne}{Dossier d'architecture · v4.3 · 27 décembre 2026}
+\okcouverture{Architecture et développement}{Dossier d'architecture et d'infrastructure}{Comment OkokTinent est construit, et où il tourne}{Dossier d'architecture · v4.4 · 27 décembre 2026}
 
 \begin{okfiche}
 Type de document & Dossier d'architecture d'infrastructure, cartographie de packages, MLD relationnel (Merise / Crow's Foot) et conception par endpoint \\
 Projet & OkokTinent : boutique en ligne de l'okok (pilote ENSPY Yaoundé) \\
-Version et date & 4.3 · 27 décembre 2026 \\
+Version et date & 4.4 · 27 décembre 2026 \\
 État & Plateforme déployée : site Angular et API sur la même instance AWS (\texttt{https:/\allowbreak{}/\allowbreak{}okoktinent.\allowbreak{}duckdns.\allowbreak{}org}) ; module IA développé à part \\
 Documents de référence & \texttt{cdc.pdf} (v2.0), \texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}, \texttt{cahier\_\allowbreak{}developpement.\allowbreak{}pdf}, \texttt{cahier\_\allowbreak{}deploiement.\allowbreak{}pdf}, \texttt{audit\_\allowbreak{}conformite\_\allowbreak{}v3.\allowbreak{}md} \\
 Sources PlantUML & Dossier \texttt{plantuml/}, compilé dans \texttt{diagrams/} \\
@@ -35,10 +35,12 @@ Nom du fichier & \texttt{\oknomfichier} \\
 4.0 & non datée & Module IA prévu en lecture seule de la base, un diagramme de séquence et un d'activité par endpoint. \\
 4.2 & 21/12/2026 & Diagrammes redécrits depuis le code, accès applicatif, déploiement AWS et Jenkins. \\
 4.3 & 27/12/2026 & Charte du cahier des charges ; domaine et HTTPS, sauvegardes, journaux, sécurité, écarts et cahier de développement actualisés ; intégration réelle du module IA (moteur externe appelé par Boutique). \\
+4.4 & 27/12/2026 & Alertes par e-mail, journaux Loki et Grafana, lien de suivi, limites de commandes, audit, consentement et export des données. \\
 \end{okversions}
 
 \chapter*{Évolutions du dossier}
 \begin{itemize}
+    \item Version 4.4 (27 décembre 2026) : ce qui a été livré en production depuis la v4.3 est en \S 2.6 et dans les écarts connus.
     \item Version 4.3 (27 décembre 2026). La même instance sert désormais le site et l'API en HTTPS (Let's Encrypt), avec un CORS limité au domaine. La base part chaque nuit sur S3 et chaque service a son jeton interne. Nous avons aussi revu les écarts connus (\S 2.6).
     \item Module IA : la décision « lecture seule BD » de la v4.0 ne tient plus. Boutique appelle un moteur externe en HTTPS pour les recommandations et les événements, et lui laisse lire le catalogue. Le frontend, lui, ne parle qu'au backend (chapitre~\ref{chap:ia}).
     \item Chaque endpoint REST public des 5 microservices c\oe ur (86 au total) a son diagramme de s\'equence et son diagramme d'activit\'e. Avec le flux asynchrone Redis/Celery et l'\'echange avec le moteur IA, cela fait 61 s\'equences et 61 activit\'es, soit 122 diagrammes.
@@ -254,9 +256,19 @@ M\'edias, logs, rollback & --- / 400\,Mo & 7,0--9,0\,Go & Photos produits, rotat
 
 Toute requ\^ete vers \texttt{/api/v1/*} doit porter l'en-t\^ete \texttt{X-App-Key}, sauf les rappels de paiement (\texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}webhooks/\allowbreak{}*}), authentifi\'es par signature HMAC. Nginx interroge le service Auth (route interne de v\'erification des cl\'es d'application) avant de relayer la requ\^ete ; une cl\'e absente, inconnue ou r\'evoqu\'ee re\c coit une r\'eponse 401. Les cl\'es sont stock\'ees sous forme de condens\'e sal\'e par un secret (\texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}), jamais en clair. Un administrateur les cr\'ee, liste, r\'evoque et renouvelle via les quatre endpoints \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}app-keys} ; une cl\'e d'amor\c cage est cr\'e\'ee au premier d\'emarrage pour permettre la premi\`ere connexion de l'administrateur.
 
-Nginx termine le protocole HTTPS sur le port 443. En production, le domaine \texttt{okoktinent.\allowbreak{}duckdns.\allowbreak{}org} porte un certificat Let's Encrypt (\texttt{TLS\_\allowbreak{}MODE=certbot}, script \texttt{infra/\allowbreak{}tls/\allowbreak{}certbot\_\allowbreak{}tls.\allowbreak{}sh}), renouvelé par un minuteur systemd ; le certificat auto-signé ne sert qu'au premier démarrage d'une installation neuve ou si l'obtention du certificat échoue. La politique CORS est limitée à ce domaine.
+Nginx termine le protocole HTTPS sur le port 443. En production, le domaine \texttt{okoktinent.\allowbreak{}duckdns.\allowbreak{}org} porte un certificat Let's Encrypt (\texttt{TLS\_\allowbreak{}MODE=certbot}, script \texttt{infra/\allowbreak{}tls/\allowbreak{}certbot\_\allowbreak{}tls.\allowbreak{}sh}), renouvelé par un minuteur systemd ; le certificat auto-signé ne sert qu'au premier démarrage d'une installation neuve ou si l'obtention du certificat échoue. La politique CORS est limitée à ce domaine. Quand \texttt{GRAFANA\_DOMAIN} est défini, Nginx publie aussi Grafana sur un sous-domaine, avec un certificat distinct.
 
 Chaque service a par ailleurs son propre jeton interne, et les essais répétés de connexion, de code ou de réinitialisation sont bloqués. On réinitialise un mot de passe oublié avec un code à usage unique. Les images sont réécrites avec Pillow puis copiées sur S3, d'où elles sont restaurées à la demande. S'y ajoutent un en-tête \texttt{Content-Security-Policy}, un journal d'accès Nginx sans données personnelles et des dépendances figées (Django 5.2).
+
+\section{Exploitation, suivi des commandes et données personnelles (version en production)}
+
+Les journaux des conteneurs sont lus par Grafana Alloy sur l'instance applicative, envoyés à Loki sur le serveur qui héberge Jenkins, puis consultés avec Grafana. Ils sont gardés 14 jours. Un minuteur lance toutes les 5 minutes \texttt{infra/\allowbreak alerts/\allowbreak alertes.py}, qui surveille conteneurs, réponses du site et de l'API, disque, certificat et sauvegarde. Il n'envoie un e-mail que si \texttt{ALERT\_\allowbreak EMAIL} et le compte d'envoi sont renseignés.
+
+Un visiteur suit sa commande par un lien \texttt{/suivi/\allowbreak<id>\#<jeton>} ; le jeton voyage dans l'en-tête \texttt{X-Suivi-Token}, et Paiement et Livraison le font vérifier par Boutique. Des limites réglables bornent la quantité par article (20), les lignes d'un panier (30), les commandes impayées (3) et les commandes par adresse IP sur 15 minutes (10).
+
+Boutique, Paiement et Livraison tiennent un journal d'audit des écritures du personnel, que seul un administrateur lit et que l'application ne permet ni de modifier ni de supprimer. L'inscription exige un consentement explicite, enregistré avec sa date et la version de la politique. Chacun peut exporter ses données de compte (\texttt{GET /api/\allowbreak v1/\allowbreak users/\allowbreak me/\allowbreak export}), et la page \texttt{/confidentialite} affiche le contact \texttt{CONTACT\_\allowbreak DONNEES\_\allowbreak EMAIL}. L'interface limite la carte à l'okok sucré ou salé.
+
+Les routes ajoutées pour ces fonctions n'ont pas de diagramme dans les chapitres suivants et ne sont pas comptées dans les 86 endpoints.
 
 \section{\'Ecarts connus entre la conception et le code d\'eploy\'e}
 
@@ -275,10 +287,10 @@ Mot de passe oubli\'e & Impl\'ement\'e (\texttt{/\allowbreak{}auth/\allowbreak{}
 Pagination & Les listes lisent \texttt{cursor} et \texttt{limit}. \\
 Codes de r\'eponse & Relev\'e du 21 d\'ecembre, non rev\'erifi\'e : quelques routes r\'epondent 200 l\`a o\`u le sch\'ema annonce 201 ou 204 (voir les notes des diagrammes Boutique). \\
 Sauvegarde PostgreSQL & En place : chaque nuit vers S3 (\texttt{infra/backup/}). Restauration test\'ee avec succ\`es le 27/12/2026 (81 tables). \\
-Journaux & Docker sur l'instance uniquement (rotation de 5 fichiers de 10\,Mo) ; ni centralisation ni interface de visualisation. \\
-Alertes par e-mail & En cours de d\'eveloppement (\texttt{infra/alerts/}), pas en production. \\
+Journaux & Centralis\'es dans Loki, consult\'es avec Grafana, gard\'es 14 jours. Aucune alerte ne porte sur le serveur de supervision lui-m\^eme. \\
+Alertes par e-mail & Install\'ees ; envoi actif seulement si \texttt{ALERT\_\allowbreak{}EMAIL} est d\'efini. Rien ne part si l'instance enti\`ere est arr\^et\'ee. \\
 Protection des branches & \texttt{master} et \texttt{develop} : pull request obligatoire, ni suppression ni force push ; aucun contr\^ole d'int\'egration continue n'est encore exig\'e. \\
-Perspectives & Non r\'ealis\'es : journaux centralis\'es, surveillance externe, chiffrement du disque. \\
+Perspectives & Non r\'ealis\'es : second facteur (TOTP) pour les administrateurs, surveillance externe, chiffrement du disque. \\
 Routes internes & Les appels inter-services passent par les routes \texttt{/internal}, avec le jeton propre au service appelant. \\
 \end{longtable}
 
