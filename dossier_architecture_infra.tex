@@ -147,7 +147,7 @@ Les 61 diagrammes de s\'equence utilisent les m\^emes messages de retour (\textt
 % ==============================================================================
 \chapter{Infrastructure, s\'ecurit\'e, protocoles et dimensionnement}
 
-\section{Sch\'ema d'architecture d'infrastructure cible (v4.0)}
+\section{Sch\'emas d'infrastructure en production}
 
 La figure~\ref{fig:infra} pr\'esente la topologie Docker : \textbf{5 microservices actifs} sur \texttt{backend\_net}, Redis 7 et PostgreSQL 16 sur \texttt{data\_net}, et le \textbf{moteur IA externe} (Render), avec lequel Boutique \'echange en HTTPS.
 
@@ -156,8 +156,14 @@ La figure~\ref{fig:infra} pr\'esente la topologie Docker : \textbf{5 microservic
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{diagrams/01_architecture_infrastructure.png}
-    \caption{Architecture d'infrastructure v4.3 --- 5 microservices DRF, Redis, PostgreSQL et moteur IA externe appel\'e en HTTPS}
+    \caption{Infrastructure en production : serveur applicatif, serveur de supervision et de livraison, Amazon S3 et services externes}
     \label{fig:infra}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{diagrams/03_livraison_exploitation.png}
+    \caption{Livraison du code : de la pull request au serveur applicatif}
 \end{figure}
 \end{landscape}
 }

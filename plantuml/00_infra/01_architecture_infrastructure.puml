@@ -2,96 +2,64 @@
 !theme plain
 skinparam backgroundColor #FFFFFF
 skinparam defaultFontName SansSerif
-skinparam defaultFontSize 10
-skinparam roundcorner 8
+skinparam defaultFontSize 15
 skinparam shadowing false
-skinparam packageStyle rectangle
-skinparam linetype polyline
-skinparam nodesep 25
-skinparam ranksep 45
+skinparam roundcorner 8
+skinparam nodesep 18
+skinparam ranksep 35
+left to right direction
+title Infrastructure en production (AWS, région eu-north-1)
 
-title Architecture d'Infrastructure Cible — OkokTinent v4.3\n(Docker · Nginx :80/:443 · Angular · 5 DRF :8000 · Redis :6379 · PostgreSQL :5432 · moteur IA externe appelé en HTTPS)
+actor "Navigateurs\n(visiteurs, clients, équipe)" as U
+cloud "DuckDNS\nnom -> adresse IP" as DNS
+cloud "Let's Encrypt\ncertificats HTTPS" as LE
 
-actor "Utilisateurs\n(Visiteur, Client, Fournisseur,\nLivreur, Admin, Superviseur)" as Users
-
-package "Couche Présentation" #E8F5E9 {
-    component "Angular 17+ SPA\n(Standalone · Signals · OnPush · i18n FR/EN)" as Angular
+node "Serveur applicatif : EC2 t3.small\nElastic Beanstalk, Docker Compose" as APP #F1F8F4 {
+  component "Nginx :80 / :443\nsite Angular, HTTPS,\nclé d'application, relais Grafana" as NG
+  component "auth, boutique, paiement,\nlivraison, notification (:8000)\nboutique-scheduler, notif-worker" as SVC
+  database "PostgreSQL 16\nun schéma par service" as PG
+  component "Redis\nmessages + cache" as RD
+  folder "Volumes : photos\n/opt : secrets, certificats" as VOL
+  component "certbot (minuteur)" as CB
+  component "Alloy + relais Docker\ncollecte des journaux" as AL
+  component "Minuteurs systemd\nsauvegarde, alertes" as TM
 }
 
-package "Hôte Docker — Serveur Pilote (VPS / VM ENSPY)" #FAFAFA {
-
-    package "Réseau DMZ (edge_net)" #FFF3E0 {
-        component "Nginx API Gateway & Reverse Proxy\nPorts :80/:443 · TLS 1.3 · Static SPA\nRate Limit · Blocage /internal/* · X-Correlation-ID" as Nginx
-    }
-
-    package "Réseau Applicatif Privé (backend_net)" #E3F2FD {
-        component "Auth (:8000)\nDRF + JWT RS256" as Auth
-        component "Notification (:8000)\nDRF + Celery Worker" as Notif
-        component "Boutique [Catalogue + Commande] (:8000)\nDRF · Menus, Stocks, Promos, Panier, Commandes" as Boutique
-        component "Paiement (:8000)\nDRF · MoMo, OM, Sandbox" as Paiement
-        component "Livraison (:8000)\nDRF · Créneaux, Zones, Courses, GPS" as Livraison
-
-        Auth -[hidden]right- Notif
-        Notif -[hidden]right- Boutique
-        Boutique -[hidden]right- Paiement
-        Paiement -[hidden]right- Livraison
-    }
-
-    package "Réseau Données Privé (data_net)" #E8EAF6 {
-        component "Redis 7 (:6379 · RESP/TCP)\nBroker Celery (noeviction + AOF)\nRévocation JWT 15m · Cache GPS 30s" as Redis #FFEBEE
-
-        database "Instance PostgreSQL 16 Unique (:5432 · Wire/TCP)" as PG {
-            collections "schema_auth\n(svc_auth)" as SAuth
-            collections "schema_notification\n(svc_notification)" as SNotif
-            collections "schema_boutique\n(svc_boutique)" as SBoutique
-            collections "schema_paiement\n(svc_paiement)" as SPaiement
-            collections "schema_livraison\n(svc_livraison)" as SLivraison
-            collections "Vues RO sans PII\n(role: ia_readonly)" as SVuesIA #EDE7F6
-        }
-    }
-
+node "Serveur de supervision et de livraison :\nEC2 distinct, partagé avec un autre projet" as SUP #FBF6EC {
+  component "Jenkins (:8080)" as JK
+  component "Loki (:3100, IP privée)\njournaux, 14 jours" as LK
+  component "Grafana (:3000, IP privée)\ntableaux de bord" as GF
 }
 
-cloud "Systèmes Externes (:443 HTTPS)" #F3E5F5 {
-    component "Moteur IA externe (Render)\néquipe IA" as IA
-    component "Passerelle SMS" as ExtSMS
-    component "MTN MoMo / Orange Money\n(ou Sandbox)" as ExtMoMo
-    component "Cartographie\n(OSM / Leaflet)" as ExtMaps
+storage "Amazon S3 (bucket privé)\nbackups/ : base\nmedia/ : copie des photos\npaquets de déploiement" as S3 #FDF0E7
+
+cloud "Services externes (HTTPS)" as EXT {
+  component "Moteur IA (Render)" as IA
+  component "E-mail (SMTP Gmail)" as SMTP
+  component "Paiement mobile\n(mode simulé)" as PAY
+  component "Fonds de carte OSM,\npolices Google" as OSM
 }
 
-Users --> Angular : HTTPS (:443)
-Angular --> Nginx : HTTPS REST/JSON (:443)
-
-Nginx --> Auth : HTTP (:8000)
-Nginx --> Notif : HTTP (:8000)
-Nginx --> Boutique : HTTP (:8000)
-Nginx --> Paiement : HTTP (:8000)
-Nginx --> Livraison : HTTP (:8000)
-
-Boutique <--> Livraison : HTTP /internal/* (:8000)
-Paiement --> Boutique : HTTP /internal/* (:8000)
-Boutique --> Paiement : HTTP /internal/* (:8000)
-Livraison --> Paiement : HTTP /internal/* (:8000)
-
-Auth --> SAuth : TCP (:5432)
-Notif --> SNotif : TCP (:5432)
-Boutique --> SBoutique : TCP (:5432)
-Paiement --> SPaiement : TCP (:5432)
-Livraison --> SLivraison : TCP (:5432)
-
-SBoutique ..> SVuesIA : Vues anonymisées
-SLivraison ..> SVuesIA : Vues anonymisées
-Boutique --> IA : HTTPS (:443)\nrecommandations, événements
-IA --> Nginx : HTTPS (:443)\nGET /api/v1/ia/catalogue
-
-Auth ..> Redis : RESP (:6379)
-Redis ..> Notif : RESP (:6379)
-Boutique ..> Redis : RESP (:6379)
-Paiement ..> Redis : RESP (:6379)
-Livraison ..> Redis : RESP (:6379)
-
-Notif --> ExtSMS : HTTPS (:443)
-Paiement --> ExtMoMo : HTTPS (:443)
-Livraison --> ExtMaps : HTTPS (:443)
-
+U --> DNS : où est le site ?
+U --> NG : HTTPS
+U ..> OSM : cartes, polices
+NG --> SVC
+SVC --> PG
+SVC --> RD
+SVC --> VOL
+CB ..> LE : preuve par le port 80
+CB ..> VOL
+TM ..> PG : pg_dumpall
+TM --> S3 : sauvegarde de nuit
+SVC --> S3 : copie des photos
+TM ..> SMTP : alertes
+SVC --> SMTP : codes, messages
+SVC --> IA : recommandations, événements
+IA --> NG : lit le catalogue
+SVC ..> PAY : simulé
+AL ..> SVC : lit les journaux
+AL --> LK : réseau privé
+GF --> LK
+NG --> GF : grafana.<domaine>
+JK --> S3 : dépose le paquet
 @enduml

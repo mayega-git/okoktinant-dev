@@ -71,6 +71,9 @@ def walk(node):
         set_widths(node)
     if node.get("t") == "Code":
         return {"t": "RawInline", "c": ["latex", code(node["c"][1])]}
+    if node.get("t") == "Image":
+        path = node["c"][2][0].removeprefix("../")
+        return {"t": "RawInline", "c": ["latex", "\\includegraphics[width=\\linewidth,height=0.75\\textheight,keepaspectratio]{%s}" % path]}
     if node.get("t") == "CodeBlock":
         return {"t": "RawBlock", "c": ["latex", "\\begin{okcode}\n" + node["c"][1] + "\n\\end{okcode}"]}
     if node.get("t") == "Link":

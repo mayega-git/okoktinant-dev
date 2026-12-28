@@ -39,7 +39,13 @@ Une seule machine virtuelle AWS (instance EC2) héberge toute la plateforme sous
 
 La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». La même instance sert le site (application Angular) et l'API : il n'y a pas d'hébergeur de frontend séparé. En production, on y accède par `https://okoktinent.duckdns.org`, avec un certificat Let's Encrypt (`TLS_MODE=certbot`, section 11.11) et un CORS limité à ce domaine. Sur une installation neuve, avant cette étape, l'accès se fait par adresse IP avec un certificat auto-signé.
 
+Le schéma ci-dessous montre l'ensemble. La machine qui sert le site n'est pas seule : une seconde machine EC2, partagée avec un autre projet, héberge Jenkins, Loki et Grafana. Un bucket S3 garde les sauvegardes de la base, la copie des photos et les paquets de déploiement.
+
+![Infrastructure en production](../diagrams/01_architecture_infrastructure.png)
+
 ### 1.2 Chaîne de livraison
+
+![Du code à la production](../diagrams/03_livraison_exploitation.png)
 
 ```
 Développeur --git push--> GitHub (branche master)

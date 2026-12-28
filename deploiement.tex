@@ -28,7 +28,13 @@ Une seule machine virtuelle AWS (instance EC2) héberge toute la plateforme sous
 
 La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». La même instance sert le site (application Angular) et l\textquotesingle API : il n\textquotesingle y a pas d\textquotesingle hébergeur de frontend séparé. En production, on y accède par \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}okoktinent.\allowbreak{}duckdns.\allowbreak{}org}, avec un certificat Let\textquotesingle s Encrypt (\texttt{TLS\_\allowbreak{}MODE=\allowbreak{}certbot}, section 11.11) et un CORS limité à ce domaine. Sur une installation neuve, avant cette étape, l\textquotesingle accès se fait par adresse IP avec un certificat auto-signé.
 
+Le schéma ci-dessous montre l\textquotesingle ensemble. La machine qui sert le site n\textquotesingle est pas seule : une seconde machine EC2, partagée avec un autre projet, héberge Jenkins, Loki et Grafana. Un bucket S3 garde les sauvegardes de la base, la copie des photos et les paquets de déploiement.
+
+\includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{diagrams/01_architecture_infrastructure.png}
+
 \depsubsection{Chaîne de livraison}\label{chauxeene-de-livraison}
+
+\includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{diagrams/03_livraison_exploitation.png}
 
 \begin{okcode}
 Développeur --git push--> GitHub (branche master)
