@@ -1,6 +1,6 @@
 # Guide de déploiement d'OkokTinent sur AWS
 
-Ce document explique, étape par étape, comment la plateforme OkokTinent a été déployée sur Amazon Web Services (AWS) et comment la livrer en continu avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l'ensemble sans outil d'intelligence artificielle.
+Voici comment nous avons déployé OkokTinent sur Amazon Web Services (AWS) et comment nous livrons chaque changement avec Jenkins. Une personne qui sait utiliser un terminal et la console AWS doit pouvoir refaire l'ensemble sans outil d'intelligence artificielle.
 
 Il ne contient aucun secret. Toutes les valeurs propres à un compte (numéro de compte, adresses IP, identifiants de ressources, mots de passe, clés) sont écrites entre chevrons, par exemple `<ID_COMPTE_AWS>`. La table de correspondance avec les valeurs réelles est conservée par le propriétaire du projet, hors du dépôt (voir la section 13.4).
 
@@ -33,12 +33,19 @@ Une seule machine virtuelle AWS (instance EC2) héberge toute la plateforme sous
 | `nginx` | Passerelle : HTTPS sur le port 443, redirection du port 80, vérification de la clé d'application, routage vers les services |
 | `auth`, `boutique`, `paiement`, `livraison`, `notification` | Les cinq microservices Django |
 | `notif-worker` | Tâches de fond de la notification (Celery) |
+| `boutique-scheduler` | Tâches périodiques de la boutique (expiration des commandes non payées, reprise des appels échoués) |
 | `postgres` | Base PostgreSQL 16, un schéma par service |
 | `redis-broker`, `redis-cache` | Deux instances Redis 7 (messages et cache) |
 
-La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». Par défaut, on accède à l'application par son adresse IP, avec un certificat TLS auto-signé ; la section 11.11 décrit le passage à un nom de domaine avec un certificat Let's Encrypt.
+La machine est gérée par AWS Elastic Beanstalk (EB), en mode « instance unique » (pas de répartiteur de charge), sur la plateforme « Docker sur Amazon Linux 2023 ». La même instance sert le site (application Angular) et l'API : il n'y a pas d'hébergeur de frontend séparé. En production, on y accède par `https://okoktinent.duckdns.org`, avec un certificat Let's Encrypt (`TLS_MODE=certbot`, section 11.11) et un CORS limité à ce domaine. Sur une installation neuve, avant cette étape, l'accès se fait par adresse IP avec un certificat auto-signé.
+
+Le schéma ci-dessous montre l'ensemble. La machine qui sert le site n'est pas seule : une seconde machine EC2, partagée avec un autre projet, héberge Jenkins, Loki et Grafana. Un bucket S3 garde les sauvegardes de la base, la copie des photos et les paquets de déploiement.
+
+![Infrastructure en production](../diagrams/01_architecture_infrastructure.png)
 
 ### 1.2 Chaîne de livraison
+
+![Du code à la production](../diagrams/03_livraison_exploitation.png)
 
 ```
 Développeur --git push--> GitHub (branche master)
@@ -57,10 +64,10 @@ Développeur --git push--> GitHub (branche master)
 
 ### 1.3 Vocabulaire
 
-* **EB** : Elastic Beanstalk, service AWS qui crée l'instance, installe le paquet applicatif et suit sa santé.
-* **Version d'application** : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (`v-<numéro de build>-<commit>`).
-* **SSM** : AWS Systems Manager. Sert ici à exécuter une commande sur l'instance sans ouvrir de connexion SSH.
-* **Rôle IAM / profil d'instance** : identité donnée à une machine pour qu'elle appelle AWS sans clé secrète stockée dessus.
+* EB : Elastic Beanstalk, service AWS qui crée l'instance, installe le paquet applicatif et suit sa santé.
+* Version d'application : un paquet zip stocké sur S3 et enregistré dans EB sous une étiquette (`v-<numéro de build>-<commit>`).
+* SSM : AWS Systems Manager. Sert ici à exécuter une commande sur l'instance sans ouvrir de connexion SSH.
+* Rôle IAM (ou profil d'instance) : identité donnée à une machine pour qu'elle appelle AWS sans clé secrète stockée dessus.
 * **Plan de déploiement** : résultat de l'étape « Decide » : `none`, `full` ou une liste de microservices.
 
 ---
@@ -99,7 +106,7 @@ Résultat attendu : un JSON contenant `Account` (votre numéro de compte, noté 
 
 Toutes les commandes de ce guide utilisent la région `eu-north-1` (Stockholm). Pour la changer, remplacez-la partout, y compris dans le `Jenkinsfile`.
 
-Bonne pratique : ne laissez jamais une clé d'accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
+Ne laissez jamais une clé d'accès dans un fichier du dépôt, dans un message ou dans un journal. Une clé qui a été partagée doit être désactivée et remplacée.
 
 ---
 
@@ -113,9 +120,9 @@ Dans la console AWS : IAM, Utilisateurs, Créer un utilisateur. Donnez-lui les d
 
 Elastic Beanstalk a besoin de deux rôles.
 
-**Rôle de service** (utilisé par EB lui-même), nom conseillé `aws-elasticbeanstalk-service-role`, de confiance `elasticbeanstalk.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkEnhancedHealth` et `AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy`.
+Le rôle de service (utilisé par EB lui-même), nom conseillé `aws-elasticbeanstalk-service-role`, de confiance `elasticbeanstalk.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkEnhancedHealth` et `AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy`.
 
-**Rôle d'instance** (utilisé par la machine), nom `aws-elasticbeanstalk-ec2-role`, de confiance `ec2.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkWebTier`, `AWSElasticBeanstalkMulticontainerDocker`, `AWSElasticBeanstalkWorkerTier` et `AmazonSSMManagedInstanceCore`. Cette dernière est indispensable : sans elle, le déploiement ciblé (section 10) ne peut pas atteindre l'instance.
+Le rôle d'instance (utilisé par la machine), nom `aws-elasticbeanstalk-ec2-role`, de confiance `ec2.amazonaws.com`, avec les politiques gérées `AWSElasticBeanstalkWebTier`, `AWSElasticBeanstalkMulticontainerDocker`, `AWSElasticBeanstalkWorkerTier` et `AmazonSSMManagedInstanceCore`. Sans cette dernière, le déploiement ciblé (section 10) ne peut pas atteindre l'instance.
 
 Fichier `trust-ec2.json` :
 
@@ -273,7 +280,7 @@ Tout se trouve dans le dossier `okoktinent/` du dépôt :
 | `.platform/hooks/postdeploy/01_migrate_and_views.sh` | Migrations, comptes de départ, vues de la base (section 6.4) |
 | `infra/scripts/package_eb.sh` | Fabrique le zip |
 | `infra/backup/*.sh`, `.platform/hooks/postdeploy/02_install_backup.sh` | Sauvegarde quotidienne de la base et test de restauration (section 11.5) |
-| `infra/nginx/` | Image de la passerelle, certificat auto-signé |
+| `infra/nginx/` | Image de la passerelle, certificat auto-signé de premier démarrage |
 | `Jenkinsfile`, `infra/scripts/*.sh` | Pipeline de livraison |
 
 ### 6.2 Fabriquer le paquet
@@ -304,7 +311,7 @@ Il s'exécute après le démarrage des conteneurs :
 2. Il réaligne les mots de passe des rôles `svc_auth`, `svc_boutique`, `svc_paiement`, `svc_livraison`, `svc_notification` et `ia_readonly` sur ceux du `.env` (le disque de la base survit aux redéploiements et pourrait avoir d'anciens mots de passe).
 3. Il applique les migrations de chaque service.
 4. Il crée le compte administrateur et la clé d'application de départ (`seed_admin`, `seed_bootstrap_app_key`).
-5. Il crée les vues de lecture seule pour le module d'IA (`infra/postgres/create_ia_views.sql`).
+5. Il crée les vues de lecture seule `ia_readonly` (`infra/postgres/create_ia_views.sql`), que le moteur d'IA externe n'utilise pas (section 11.15).
 
 ---
 
@@ -571,7 +578,7 @@ Puis le test `/healthz` et, si l'API a changé, `smoke_admin_flow.sh` (section 8
 
 ### 10.6 Le frontend (application Angular)
 
-L'application Angular est servie par le Nginx de la passerelle, sur la même adresse et le même certificat que l'API (`https://<IP_APP>/`). Elle n'ajoute aucun conteneur ni processus : ce sont des fichiers statiques, environ 5 Mo sur le disque.
+L'application Angular est servie par le Nginx de la passerelle, sur la même adresse et le même certificat que l'API (`https://okoktinent.duckdns.org/`). Elle n'ajoute aucun conteneur ni processus : ce sont des fichiers statiques, environ 5 Mo sur le disque.
 
 Chaîne de publication, pilotée par Jenkins quand `frontend/` change :
 
@@ -587,7 +594,7 @@ Points à retenir :
 | Le dossier survit aux déploiements | Il est hors de `/var/app/current`. Un déploiement complet ne l'efface pas |
 | Premier déploiement | Le dossier est vide tant que le frontend n'a pas été publié : `/` répond 404, l'API et `/healthz` fonctionnent |
 | Rotation de la clé d'application | Mettre à jour `/opt/okoktinent-secrets/front_key.txt`, puis relancer un build avec `SERVICE=frontend` |
-| Navigateur et certificat | Le certificat est auto-signé : accepter l'avertissement une fois en ouvrant `https://<IP_APP>/` |
+| Navigateur et certificat | Certificat Let's Encrypt reconnu (section 11.11). Sur une installation neuve sans nom de domaine, accepter une fois l'avertissement du certificat auto-signé |
 | Retour arrière | Relancer un build de l'ancien commit avec `SERVICE=frontend` (une seule version est conservée sur le serveur) |
 | Version publiée | `/opt/okoktinent-frontend/VERSION` contient le commit |
 | Contrôle des demandes de fusion | Le travail « Build frontend (Angular) » de la CI GitHub reconstruit l'application à chaque push |
@@ -615,6 +622,10 @@ Cette commande demande le plugin « Session Manager » de l'AWS CLI (installatio
 | Déploiement EB | `sudo tail -n 100 /var/log/eb-engine.log` |
 | Hooks | `sudo tail -n 100 /var/log/eb-hooks.log` |
 
+Les journaux des conteneurs restent sur l'instance, gérés par Docker, avec une rotation de 5 fichiers de 10 Mo. Ce réglage vient de la configuration de l'instance : il n'est pas fixé dans les fichiers du dépôt, à contrôler avec `sudo docker inspect -f '{{.HostConfig.LogConfig}}' <conteneur>`. Ces fichiers disparaissent si l'instance est remplacée. Les lignes sont aussi envoyées à Loki et consultées avec Grafana (section 11.15) ; les commandes ci-dessus restent valables.
+
+Le journal d'accès Nginx ne contient pas de données personnelles. Son format, `sans_donnees_personnelles`, écrit l'adresse IP, l'heure, la méthode, le chemin sans la chaîne de requête, le code, la taille, la durée, l'agent utilisateur et l'identifiant de corrélation. Les rejets de limitation de débit sont au niveau `info`, qui n'est pas écrit dans le journal d'erreurs.
+
 ### 11.3 Redémarrer un service
 
 ```bash
@@ -636,11 +647,11 @@ Attention : les migrations de base de données ne sont pas annulées par un reto
 
 ### 11.5 Sauvegarde de la base
 
-**Ce qui est fait.** Chaque jour vers 01 h 30 UTC, `infra/backup/backup_db.sh` exporte toutes les bases et les rôles (`pg_dumpall`), compresse, vérifie que l'export est complet, puis l'envoie chiffré (SSE-S3, AES256) sous `s3://<bucket>/backups/`. Le bucket est celui de la variable `MEDIA_S3_BUCKET` (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous `/var/tmp`) est supprimé dans tous les cas.
+Chaque jour vers 01 h 30 UTC, `infra/backup/backup_db.sh` exporte toutes les bases et les rôles (`pg_dumpall`), compresse, vérifie que l'export est complet, puis l'envoie chiffré (SSE-S3, AES256) sous `s3://<bucket>/backups/`. Le bucket est celui de la variable `MEDIA_S3_BUCKET` (section 11.10). Si elle est vide, la sauvegarde est désactivée. Le fichier temporaire (mode 600, sous `/var/tmp`) est supprimé dans tous les cas.
 
-**Installation.** Le hook `.platform/hooks/postdeploy/02_install_backup.sh` installe le timer systemd `okok-backup.timer` à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
+Le hook `.platform/hooks/postdeploy/02_install_backup.sh` installe le timer systemd `okok-backup.timer` à chaque déploiement complet. Une exécution manquée (instance arrêtée) est rattrapée au démarrage.
 
-**Vérifier et lancer à la main** (sur l'instance, par Session Manager) :
+Pour vérifier ou lancer une sauvegarde à la main (sur l'instance, par Session Manager) :
 
 ```bash
 systemctl list-timers okok-backup.timer
@@ -649,9 +660,9 @@ sudo journalctl -u okok-backup.service -n 50    # résultat ; un échec commence
 systemctl is-failed okok-backup.service         # "failed" si la dernière sauvegarde a échoué
 ```
 
-Aucune alerte automatique n'est envoyée : contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
+La sauvegarde est chiffrée au repos dans S3 (`--sse AES256`). Dernier test de restauration réussi : le 27/12/2026, 81 tables restaurées. Quand les alertes sont actives (section 11.14), une sauvegarde de plus de 26 heures déclenche un message. Sinon, contrôlez ces commandes, ou la date du dernier objet sous `backups/`, au moins une fois par semaine.
 
-**Tester la restauration** (à faire après la mise en service, puis chaque mois) :
+Testez la restauration après la mise en service, puis chaque mois :
 
 ```bash
 cd /var/app/current && sudo ./infra/backup/restore_test.sh
@@ -659,11 +670,11 @@ cd /var/app/current && sudo ./infra/backup/restore_test.sh
 
 Le script télécharge la dernière sauvegarde, la restaure dans un conteneur PostgreSQL jetable sans réseau, compte les tables, puis supprime le conteneur. La base réelle n'est pas touchée.
 
-**Conservation.** 30 jours (variable `BACKUP_RETENTION_DAYS` pour changer). Seuls les objets `backups/okoktinent-*.sql.gz` sont supprimés. Le bucket étant versionné, une suppression garde l'ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie **limitée au préfixe `backups/`** qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe `media/`.
+Les sauvegardes sont gardées 30 jours (variable `BACKUP_RETENTION_DAYS` pour changer). Seuls les objets `backups/okoktinent-*.sql.gz` sont supprimés. Le bucket étant versionné, une suppression garde l'ancienne version : pour la purger, ajoutez dans la console S3 une règle de cycle de vie **limitée au préfixe `backups/`** qui expire les versions non actuelles après 30 jours. Ne jamais appliquer de règle au préfixe `media/`.
 
-**Droits.** Le rôle d'instance doit avoir `s3:ListBucket`, `s3:PutObject`, `s3:GetObject` et `s3:DeleteObject` sur ce bucket. C'est le cas avec la politique actuelle `PowerUserAccess`. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
+Côté droits, le rôle d'instance doit avoir `s3:ListBucket`, `s3:PutObject`, `s3:GetObject` et `s3:DeleteObject` sur ce bucket. C'est le cas avec la politique actuelle `PowerUserAccess`. Si vous la remplacez par les politiques de la section 3.2, ajoutez ces droits.
 
-**Restaurer en production** (perte de la base ; les applications sont arrêtées pendant l'opération) :
+En cas de perte de la base, voici la restauration en production. Les applications sont arrêtées pendant l'opération.
 
 ```bash
 cd /var/app/current
@@ -679,7 +690,7 @@ rm -f /var/tmp/restore.sql.gz
 
 Les erreurs `role "..." already exists` sont attendues. Relancez ensuite un déploiement complet, qui réaligne les mots de passe des rôles et redémarre les services.
 
-**Ce que la sauvegarde ne contient pas.** Le `.env` (dont `APP_KEY_PEPPER`) et les clés JWT de `/opt/okoktinent-secrets/`. Sans le même `APP_KEY_PEPPER`, les clés d'application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l'instance.
+La sauvegarde ne contient ni le `.env` (dont `APP_KEY_PEPPER`) ni les clés JWT de `/opt/okoktinent-secrets/`. Sans le même `APP_KEY_PEPPER`, les clés d'application restaurées sont inutilisables. Conservez une copie de ce dossier dans un coffre de mots de passe, hors de l'instance.
 
 ### 11.6 Changer un secret
 
@@ -748,7 +759,6 @@ Avec `TLS_MODE=certbot`, le script `okoktinent/infra/tls/certbot_tls.sh` obtient
 
 5. Après la mise à jour, ouvrir `https://<nom>.duckdns.org/`. Le navigateur affiche encore un avertissement, mais l'émetteur du certificat doit être un émetteur de test Let's Encrypt (mention « STAGING »). En cas d'échec, consulter `/var/log/eb-hooks.log` et `/opt/okoktinent-certbot/log/letsencrypt.log` (Session Manager, section 11.1).
 6. Passage au certificat réel : mettre `TLS_STAGING` à `false` et, dans la même mise à jour, `CORS_ALLOW_ORIGIN` à `https://<nom>.duckdns.org` (ajouter les autres origines encore utilisées, séparées par des virgules). Vérifier que le navigateur n'affiche plus d'avertissement.
-7. Si le frontend Vercel est encore utilisé, y définir `API_ORIGIN=https://<nom>.duckdns.org`.
 
 Faire l'essai avec `TLS_STAGING=true` d'abord : Let's Encrypt limite le nombre d'essais et de certificats en production.
 
@@ -756,11 +766,81 @@ Relancer l'obtention sans attendre le minuteur : `sudo systemctl start okok-cert
 
 `DJANGO_ALLOWED_HOSTS` n'a pas à changer : Nginx transmet `Host: nginx` aux services. L'accès par adresse IP reste possible (`http://<IP_APP>/healthz` répond toujours 200), mais en HTTPS le navigateur signalera que le certificat ne correspond pas à l'adresse. Retour arrière : `TLS_MODE=selfsigned`.
 
+### 11.12 Sécurité applicative en place
+
+| Mesure | Détail |
+|--------|--------|
+| Jetons internes par service | Chaque service et la passerelle ont leur jeton `INTERNAL_TOKEN` ; le service appelé ne connaît que les empreintes SHA-256 (`okok_common/internes.py`). `INTERNAL_TOKENS_SEPARES=false` revient au jeton commun |
+| Limitation des tentatives | Connexion, code OTP et mot de passe oublié : compteurs en base, blocage de durée doublée à chaque récidive, plafonnée à 24 h. S'ajoute à la limitation de débit de Nginx |
+| Mot de passe oublié | `POST /api/v1/auth/password-reset/request` puis `/confirm` : code à usage unique valable 15 minutes, stocké haché, même réponse que le compte existe ou non |
+| Images | Contrôle de la signature du fichier, taille et nombre de pixels bornés, réécriture complète par Pillow (les métadonnées EXIF sont perdues) |
+| Navigateur | En-tête `Content-Security-Policy` sur l'application et les médias, HSTS en HTTPS |
+| Journaux | Journal d'accès Nginx sans données personnelles (section 11.2) |
+| Dépendances | Versions figées dans les `requirements.txt` (Django 5.2, DRF, Pillow) |
+
+### 11.13 Protection des branches
+
+Sur GitHub, on ne modifie `master` et `develop` que par pull request, et ni la suppression ni le force push n'y sont permis. Aucun contrôle d'intégration continue n'est encore exigé pour fusionner : le workflow `backend-ci.yml` s'exécute, mais son résultat doit être vérifié par la personne qui fusionne. Ce réglage se fait dans GitHub et n'est pas décrit par un fichier du dépôt.
+
+### 11.14 Alertes par e-mail
+
+Le hook `.platform/hooks/postdeploy/03_install_alerts.sh` installe le minuteur `okok-alerts.timer`, qui lance `infra/alerts/alertes.py` toutes les 5 minutes sur l'hôte. L'envoi n'a lieu que si `ALERT_EMAIL`, `EMAIL_HOST_USER` et `EMAIL_HOST_PASSWORD` sont renseignées ; `ALERT_EMAIL` vide désactive les alertes.
+
+Le script contrôle l'état des conteneurs, la réponse du site et de l'API, le disque (seuil 85 %), le certificat (moins de 20 jours) et l'âge de la dernière sauvegarde (plus de 26 heures). Un message part à l'apparition d'un problème, puis un rappel toutes les 24 heures, puis un message au retour à la normale.
+
+```bash
+systemctl list-timers okok-alerts.timer
+journalctl -u okok-alerts.service -n 30
+sudo python3 /var/app/current/infra/alerts/alertes.py --test   # envoie un message d'essai
+```
+
+Si l'instance entière s'arrête, rien ne part. Il faudrait une surveillance externe, qui n'est pas en place, comme le chiffrement du disque et un contrôle d'intégration continue exigé avant fusion.
+
+### 11.15 Liaison avec le module IA
+
+La boutique appelle un moteur d'IA externe, hébergé sur Render, et lui ouvre la lecture du catalogue. La base n'est pas exposée.
+
+| Variable | Rôle |
+|----------|------|
+| `OKOK_IA_BASE_URL` | Adresse du moteur (une valeur par défaut est dans `docker-compose.yml`) |
+| `AI_SERVICE_TOKEN` | Jeton envoyé à l'IA ; vide : pas d'envoi d'événements ni d'historique |
+| `IA_CATALOGUE_TOKEN` | Jeton exigé pour `GET /api/v1/ia/catalogue` ; vide : catalogue fermé |
+
+Si le moteur est indisponible, les recommandations reviennent vides et la boutique continue de fonctionner.
+
+### 11.16 Journaux avec Loki et Grafana
+
+```
+instance applicative : conteneurs -> socket-proxy -> Alloy --HTTP 3100, IP privée--> serveur de supervision : Loki <- Grafana
+```
+
+Loki et Grafana tournent sur le serveur qui héberge Jenkins. Sur l'instance applicative, Alloy lit les journaux Docker à travers un relais en lecture seule. Le collecteur démarre après chaque déploiement si `LOKI_URL` est définie, et son échec n'arrête pas le site. Loki garde 14 jours. La procédure complète est dans `okoktinent/infra/logs/README.md`.
+
+| Variable (console EB) | Rôle |
+|----------|------|
+| `LOKI_URL` | Adresse privée de Loki, `http://<IP_PRIVEE_SUPERVISION>:3100` ; absente : pas de collecte |
+| `GRAFANA_DOMAIN` | Sous-domaine de Grafana ; demande `TLS_MODE=certbot` |
+| `GRAFANA_UPSTREAM` | `<IP_PRIVEE_SUPERVISION>:3000`, vers lequel Nginx relaie le sous-domaine |
+
+Grafana est accessible sur ce sous-domaine, avec son propre certificat, ou par un tunnel SSM ou SSH. Sa page de connexion est alors publique, il lui faut un mot de passe long. Loki n'a pas d'authentification : sa seule protection est l'adresse privée et le groupe de sécurité, qui ne doit jamais ouvrir le port 3100 à `0.0.0.0/0`. Alloy peut lire les variables d'environnement des conteneurs ; gardez les versions à jour. Aucune alerte ne porte sur le serveur de supervision.
+
+### 11.17 Variables ajoutées
+
+| Variable (console EB) | Défaut | Rôle |
+|----------|--------|------|
+| `ALERT_EMAIL` | vide | Destinataire des alertes (section 11.14) |
+| `CONTACT_DONNEES_EMAIL` | vide | Contact affiché sur la page `/confidentialite` |
+| `FRONTEND_BASE_URL` | vide | Base du lien de suivi envoyé au client ; vide : pas de lien |
+| `QUANTITE_MAX_PAR_ARTICLE` | 20 | Quantité maximale d'un article |
+| `PANIER_LIGNES_MAX` | 30 | Lignes maximales d'un panier |
+| `COMMANDES_EN_ATTENTE_MAX` | 3 | Commandes impayées par téléphone ou compte |
+| `COMMANDES_PAR_IP_MAX_15MIN` | 10 | Commandes par adresse IP sur 15 minutes |
+
 ---
 
 ## 12. Incidents rencontrés et remèdes
 
-Ces incidents sont réellement arrivés pendant le déploiement initial. Ils servent de guide de diagnostic.
+Nous avons rencontré ces incidents pendant le déploiement initial. Si un symptôme revient, commencez par là.
 
 | Symptôme | Cause | Remède |
 |----------|-------|--------|

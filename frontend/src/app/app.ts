@@ -36,6 +36,7 @@ function titreDe(url: string): string {
     '/connexion': 'Connexion',
     '/inscription': 'Inscription',
     '/compte': 'Compte',
+    '/confidentialite': 'Confidentialité',
     '/otp': 'Activation',
     '/mot-de-passe-oublie': 'Mot de passe oublié',
     '/changer-mot-de-passe': 'Mot de passe',

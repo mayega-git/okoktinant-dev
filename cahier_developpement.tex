@@ -1,0 +1,33 @@
+% !TEX program = lualatex
+% Compiler depuis la racine : latexmk -lualatex cahier_developpement.tex
+\documentclass[10pt,a4paper]{report}
+\usepackage{charte/okokcharte}
+\renewcommand{\oknomfichier}{DOCUMENTATION\_developpement\_v4.4}
+\renewcommand{\okentete}{Cahier de développement · OkokTinent}
+\newcommand{\depsection}{\chapter}
+\newcommand{\depsubsection}{\section}
+\newcommand{\depsubsubsection}{\subsection}
+\newcommand{\depavantpropos}{\chapter*{Avant-propos}\addcontentsline{toc}{chapter}{Avant-propos}}
+\hypersetup{pdftitle={Cahier de développement - OkokTinent},pdfauthor={Projet OkokTinent - ENSPY 5GI}}
+
+\begin{document}
+\okcouverture{Développement}{Cahier de développement}{OkokTinent : ce que fait le code et comment y contribuer}{Cahier de développement · v4.4 · 27 décembre 2026}
+
+\begin{okfiche}
+Type de document & Cahier de développement \\
+Projet & OkokTinent : boutique en ligne de l'okok \\
+Version et date & 4.4 · 27 décembre 2026 \\
+Périmètre décrit & Version en production (\texttt{master}) au 27 décembre 2026 \\
+Diffusion & Équipes du projet ; dépôt public, sans secret ni identifiant de compte \\
+Nom du fichier & \texttt{DOCUMENTATION\_developpement\_v4.4} \\
+\end{okfiche}
+\begin{okversions}
+4.1 & non datée & Cahier de développement backend au format Markdown. \\
+4.3 & 27/12/2026 & Première édition à la charte ; frontend, tâches de fond, sécurité et limites actualisés. \\
+4.4 & 27/12/2026 & Alertes, journaux, lien de suivi, limites de commandes, audit, consentement et export des données. \\
+\end{okversions}
+
+\oksommaire
+\input{cahier_developpement_corps}
+\okdos{Projet OkokTinent · ENSPY · 5GI}
+\end{document}

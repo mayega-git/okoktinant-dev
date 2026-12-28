@@ -7,7 +7,7 @@ skinparam shadowing false
 skinparam linetype ortho
 hide circle
 
-title Vues PostgreSQL en Lecture Seule Exposées au Module IA (rôle ia_readonly · Sans PII)
+title Vues PostgreSQL en lecture seule, rôle ia_readonly, sans PII (non utilisées par le moteur externe)
 
 entity "vue_ia_catalogue <<VIEW RO>>" as vcat {
   * <b>~id_produit_ref</b> : UUID <<source: boutique.produit>>

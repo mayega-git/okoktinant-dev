@@ -1,114 +1,18 @@
+% !TEX program = lualatex
+% Compiler depuis la racine : latexmk -lualatex dossier_architecture_infra.tex
 \documentclass[10pt,a4paper]{report}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage[french]{babel}
-\usepackage{lmodern}
-\usepackage{microtype}
-\usepackage[top=1.9cm, bottom=1.9cm, left=1.6cm, right=1.6cm]{geometry}
-\usepackage{graphicx}
-\usepackage{xcolor}
-\usepackage{colortbl}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{booktabs}
-\usepackage{fvextra}
-\usepackage{calc}
-\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{charte/okokcharte}
+\usepackage{float,pdflscape,afterpage,amsmath}
 \providecommand{\pandocbounded}[1]{#1}
-\hfuzz=2pt\emergencystretch=3em
-\usepackage{titlesec}
-\usepackage{fancyhdr}
-\usepackage{float}
-\usepackage{caption}
-\usepackage{tcolorbox}
-\usepackage{enumitem}
-\usepackage{pdflscape}
-\usepackage{afterpage}
-\usepackage{amsmath}
-\usepackage{hyperref}
-
-\definecolor{TealTitle}{HTML}{14495C}
-\definecolor{OkokGreen}{HTML}{1B5E20}
-\definecolor{TableHeader}{HTML}{E6E8EA}
-\definecolor{NoteBg}{HTML}{F4F7F8}
-\definecolor{NoteBorder}{HTML}{14495C}
-\definecolor{WarnBg}{HTML}{FFF8F1}
-\definecolor{WarnBorder}{HTML}{C85A17}
-
-\hypersetup{
-    colorlinks=true,
-    linkcolor=TealTitle,
-    urlcolor=OkokGreen,
-    pdftitle={Dossier d'Architecture Technique, Infrastructure, Packages, MLD et Cahier de Developpement Backend - OkokTinent v4.2},
-    pdfauthor={Projet OkokTinent - ENSPY 5GI}
-}
-
-\titleformat{\chapter}[display]
-  {\normalfont\sffamily\bfseries\color{black}\raggedright}
-  {\fontsize{17}{21}\selectfont Chapitre \thechapter}
-  {6pt}
-  {\fontsize{20}{24}\selectfont\MakeUppercase}
-\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
-
-\titleformat{\section}
-  {\normalfont\sffamily\large\bfseries\color{TealTitle}}
-  {\thesection.}{0.5em}{}
-\titleformat{\subsection}
-  {\normalfont\sffamily\normalsize\bfseries\color{OkokGreen}}
-  {\thesubsection.}{0.4em}{}
-\titleformat{\subsubsection}
-  {\normalfont\sffamily\small\bfseries\color{TealTitle}}
-  {}{0pt}{}
-\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
-
-\captionsetup{
-    font=footnotesize,
-    labelfont={sc,bf},
-    justification=centering,
-    labelsep=endash
-}
-
-\pagestyle{fancy}
-\fancyhf{}
-\renewcommand{\chaptermark}[1]{\markboth{Ch. \thechapter\ --- #1}{}}
-\fancyhead[L]{\small\sffamily\color{gray} OkokTinent $\cdot$ Infra \& D\'eveloppement v4.2}
-\fancyhead[R]{\small\sffamily\color{gray} \nouppercase{\leftmark}}
-\fancyfoot[C]{\small\thepage}
-\setlength{\headheight}{14pt}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\footrulewidth}{0pt}
-
-\fancypagestyle{plain}{
-    \fancyhf{}
-    \fancyfoot[C]{\small\thepage}
-    \renewcommand{\headrulewidth}{0pt}
-}
-
-\renewcommand{\arraystretch}{1.25}
-\setlength{\parskip}{0.35em}
-\setlength{\parindent}{0pt}
-
-\newtcolorbox{notebox}[1]{
-    colback=NoteBg,
-    colframe=NoteBorder,
-    boxrule=0.8pt,
-    arc=2pt,
-    left=8pt,right=8pt,top=5pt,bottom=5pt,
-    fonttitle=\sffamily\bfseries\small,
-    title=#1
-}
-
-\newtcolorbox{warnbox}[1]{
-    colback=WarnBg,
-    colframe=WarnBorder,
-    boxrule=0.8pt,
-    arc=2pt,
-    left=8pt,right=8pt,top=5pt,bottom=5pt,
-    fonttitle=\sffamily\bfseries\small,
-    title=#1
-}
+\renewcommand{\oknomfichier}{DOCUMENTATION\_architecture\_v4.4}
+\renewcommand{\okentete}{Architecture et infrastructure · OkokTinent}
+\hypersetup{pdftitle={Dossier d'architecture et d'infrastructure - OkokTinent v4.4},pdfauthor={Projet OkokTinent - ENSPY 5GI}}
+\colorlet{NoteBg}{okcreme}
+% Le chapitre Deploiement inclut le corps genere depuis docs/DEPLOIEMENT.md, un niveau plus bas.
+\newcommand{\depsection}{\section}
+\newcommand{\depsubsection}{\subsection}
+\newcommand{\depsubsubsection}{\subsubsection}
+\newcommand{\depavantpropos}{}
 
 % Macros MLD relationnel Merise
 \newcommand{\pk}[1]{\underline{\textbf{\texttt{#1}}}}
@@ -116,72 +20,39 @@
 \newcommand{\xref}[1]{\texttt{\textasciitilde #1}}
 
 \begin{document}
+\okcouverture{Architecture et développement}{Dossier d'architecture et d'infrastructure}{Comment OkokTinent est construit, et où il tourne}{Dossier d'architecture · v4.4 · 27 décembre 2026}
 
-% ==============================================================================
-% PAGE DE GARDE
-% ==============================================================================
-\begin{titlepage}
-    \centering
-    \vspace*{1.2cm}
-    {\fontsize{21}{25}\selectfont\sffamily\bfseries\color{TealTitle} ARCHITECTURE TECHNIQUE, INFRASTRUCTURE, PACKAGES, MLD ET DIAGRAMMES PAR ENDPOINT\par}
-    \vspace{0.5cm}
-    {\color{black}\rule{\textwidth}{1.4pt}}
-    \vspace{0.7cm}
+\begin{okfiche}
+Type de document & Dossier d'architecture d'infrastructure, cartographie de packages, MLD relationnel (Merise / Crow's Foot) et conception par endpoint \\
+Projet & OkokTinent : boutique en ligne de l'okok (pilote ENSPY Yaoundé) \\
+Version et date & 4.4 · 27 décembre 2026 \\
+État & Plateforme déployée : site Angular et API sur la même instance AWS (\texttt{https:/\allowbreak{}/\allowbreak{}okoktinent.\allowbreak{}duckdns.\allowbreak{}org}) ; module IA développé à part \\
+Documents de référence & \texttt{cdc.pdf} (v2.0), \texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}, \texttt{cahier\_\allowbreak{}developpement.\allowbreak{}pdf}, \texttt{cahier\_\allowbreak{}deploiement.\allowbreak{}pdf}, \texttt{audit\_\allowbreak{}conformite\_\allowbreak{}v3.\allowbreak{}md} \\
+Sources PlantUML & Dossier \texttt{plantuml/}, compilé dans \texttt{diagrams/} \\
+Nom du fichier & \texttt{\oknomfichier} \\
+\end{okfiche}
+\begin{okversions}
+4.0 & non datée & Module IA prévu en lecture seule de la base, un diagramme de séquence et un d'activité par endpoint. \\
+4.2 & 21/12/2026 & Diagrammes redécrits depuis le code, accès applicatif, déploiement AWS et Jenkins. \\
+4.3 & 27/12/2026 & Charte du cahier des charges ; domaine et HTTPS, sauvegardes, journaux, sécurité, écarts et cahier de développement actualisés ; intégration réelle du module IA (moteur externe appelé par Boutique). \\
+4.4 & 27/12/2026 & Alertes par e-mail, journaux Loki et Grafana, lien de suivi, limites de commandes, audit, consentement et export des données. \\
+\end{okversions}
 
-    {\large\sffamily\bfseries\color{OkokGreen} Projet OkokTinent : Boutique en ligne de l'okok\par}
-    \vspace{0.25cm}
-    {\normalsize\sffamily ENSPY $\cdot$ 5GI $\cdot$ Commerce \'electronique\par}
+\chapter*{Évolutions du dossier}
+\begin{itemize}
+    \item Version 4.4 (27 décembre 2026) : ce qui a été livré en production depuis la v4.3 est décrit en \S 2.6.
+    \item Version 4.3 (27 décembre 2026). La même instance sert désormais le site et l'API en HTTPS (Let's Encrypt), avec un CORS limité au domaine. La base part chaque nuit sur S3 et chaque service a son jeton interne. Nous avons aussi revu les écarts connus (\S 2.7).
+    \item Module IA : la décision « lecture seule BD » de la v4.0 ne tient plus. Boutique appelle un moteur externe en HTTPS pour les recommandations et les événements, et lui laisse lire le catalogue. Le frontend, lui, ne parle qu'au backend (chapitre~\ref{chap:ia}).
+    \item Chaque endpoint REST public des 5 microservices c\oe ur (86 au total) a son diagramme de s\'equence et son diagramme d'activit\'e. Avec le flux asynchrone Redis/Celery et l'\'echange avec le moteur IA, cela fait 61 s\'equences et 61 activit\'es, soit 122 diagrammes.
+    \item Les communications entre packages sont en \S 3.4 et aux chapitres 4 à 9 : une cartographie globale (\texttt{02\_\allowbreak{}communication\_\allowbreak{}packages.\allowbreak{}png}), une matrice \texttt{Module::Package $\rightarrow$ Module::Package} et des diagrammes \texttt{*\_\allowbreak{}01\_\allowbreak{}packages.\allowbreak{}png} où figurent les collaborateurs externes.
+        \item Nous avons gard\'e de la v3.1 le catalogue HTTP/RFC 7807 (\S 1.3), le MLD Crow's Foot + \'ecriture relationnelle Merise, \texttt{reservation\_\allowbreak{}creneau}, reprise \texttt{evenement\_\allowbreak{}outbox}, unicit\'e composite \texttt{avis}, \texttt{canal\_vente} et z\'ero SQL dans les diagrammes.
+        \item Cahier de d\'eveloppement backend : l'impl\'ementation est dans \texttt{okoktinent/} (biblioth\`eque partag\'ee \texttt{okok\_common}, 5 services DRF, \texttt{docker-compose.\allowbreak{}yml}, \texttt{nginx.conf}, \texttt{init.sql} + \texttt{create\_\allowbreak{}ia\_\allowbreak{}views.\allowbreak{}sql}, suites de tests locales). Le frontend Angular et le d\'eploiement, hors de cette livraison initiale, sont d\'esormais en place.
+        \item Version 4.2 (21 d\'ecembre 2026) : les diagrammes de s\'equence et d'activit\'e des 86 endpoints publics (Auth 20, Boutique 32, Paiement 7, Livraison 23, Notification 4) ont \'et\'e red\'ecrits depuis le code en production, avec leurs sources PlantUML versionn\'ees (\texttt{plantuml/}). La cl\'e d'application \texttt{X-App-Key}, HTTPS et CORS sont d\'ecrits en \S 2.5, le chapitre 9 d\'ecrit pas \`a pas le d\'eploiement AWS et la cha\^ine Jenkins. Les \'ecarts connus entre la conception et le code sont list\'es en \S 2.7.
+\end{itemize}
 
-    \vspace{1.3cm}
-
-    \begin{flushleft}
-    {\sffamily\bfseries\large\color{TealTitle} Fiche documentaire}
-    \vspace{0.25cm}
-
-    \begin{tabularx}{\textwidth}{|l|X|}
-    \hline
-    \rowcolor{TableHeader} \textbf{\'El\'ement} & \textbf{Description} \\
-    \hline
-    Type de document & Dossier d'architecture d'infrastructure, cartographie de packages inter-modules, MLD relationnel (Merise / Crow's Foot) et conception exhaustive par endpoint \\
-    \hline
-    Projet & OkokTinent --- Boutique en ligne de l'okok (Pilote ENSPY Yaound\'e) \\
-    \hline
-    Version et date & \texttt{v4.2} $\cdot$ 21 d\'ecembre 2026 \\
-    \hline
-    \'Etat & \textbf{Socle backend impl\'ement\'e dans \texttt{okoktinent/} (5 microservices Django/DRF + Docker + Nginx + Postgres/Redis) ; hors Frontend Angular, Module IA et EC2} \\
-    \hline
-    Documents de r\'ef\'erence & \texttt{cdc.pdf} (v2.0) $\cdot$ \texttt{okok\_analyse.pdf} $\cdot$ \texttt{cahier\_developpement.md} $\cdot$ \texttt{audit\_conformite\_v3.md} \\
-    \hline
-    Sources PlantUML & Dossier \texttt{plantuml/} (\textbf{137 fichiers \texttt{.puml}} compil\'es dans \texttt{diagrams/}) \\
-    \hline
-    \end{tabularx}
-    \end{flushleft}
-
-    \vspace{0.85cm}
-    \begin{notebox}{\`Evolutions structurantes de la version \texttt{v4.0}}
-    \begin{itemize}[leftmargin=1.4em, itemsep=2.5pt]
-        \item \textbf{Module IA en lecture seule BD uniquement :} OkokTinent \textbf{ne consomme aucun service du Module IA} dans la version actuelle (aucun routage Nginx ni appel HTTP/Redis vers l'IA). Le module IA acc\`ede exclusivement \`a \textbf{4 vues PostgreSQL en lecture seule sans PII} via le r\^ole SQL \texttt{ia\_readonly} sur \texttt{data\_net :5432}.
-        \item \textbf{1 endpoint = 1 diagramme de s\'equence + 1 diagramme d'activit\'e :} couverture \textbf{1-pour-1} des \textbf{86 endpoints REST publics} des 5 microservices c\oe ur + \textbf{1 flux asynchrone Redis/Celery} + \textbf{1 flux lecture seule IA}, soit \textbf{61 s\'equences + 61 activit\'es = 122 diagrammes comportementaux}.
-        \item \textbf{Communications entre packages inter-modules (\S 3.4 et Ch. 4--9) :} cartographie globale (\texttt{02\_communication\_packages.png}), matrice compl\`ete \texttt{Module::Package $\rightarrow$ Module::Package} et diagrammes \texttt{*\_01\_packages.png} enrichis des collaborateurs externes.
-        \item \textbf{Continuit\'e \texttt{v3.1} conserv\'ee :} catalogue HTTP/RFC 7807 (\S 1.3), MLD Crow's Foot + \'ecriture relationnelle Merise, \texttt{reservation\_creneau}, reprise \texttt{evenement\_outbox}, unicit\'e composite \texttt{avis}, \texttt{canal\_vente} et z\'ero SQL dans les diagrammes.
-        \item \textbf{Cahier de d\'eveloppement backend (Ch. 11) :} impl\'ementation livr\'ee dans \texttt{okoktinent/} (biblioth\`eque partag\'ee \texttt{okok\_common}, 5 services DRF, \texttt{docker-compose.yml}, \texttt{nginx.conf}, \texttt{init.sql} + \texttt{create\_ia\_views.sql}, suites de tests locales). Frontend Angular et d\'eploiement/tests EC2 exclus de cette livraison.
-        \item \textbf{Mise \`a jour v4.2 (21 d\'ecembre 2026) :} les diagrammes de s\'equence et d'activit\'e des \textbf{86 endpoints publics} (Auth 20, Boutique 32, Paiement 7, Livraison 23, Notification 4) ont \'et\'e red\'ecrits depuis le code en production, avec leurs sources PlantUML versionn\'ees (\texttt{plantuml/}) ; cl\'e d'application \texttt{X-App-Key}, HTTPS et CORS sont d\'ecrits en \S 2.5 ; le chapitre 9 d\'ecrit pas \`a pas le d\'eploiement AWS et la cha\^ine Jenkins ; les \'ecarts connus entre la conception et le code sont list\'es en \S 2.6.
-    \end{itemize}
-    \end{notebox}
-
-    \vfill
-    {\small\sffamily\color{gray} Dossier d'architecture d'infrastructure et cahier de d\'eveloppement backend (\texttt{okoktinent/}).\par}
-\end{titlepage}
-
-% ==============================================================================
-% TABLES DES MATIÈRES
-% ==============================================================================
-\pagenumbering{roman}
-\tableofcontents
-\clearpage
+\oksommaire
 \listoftables
 \clearpage
-\pagenumbering{arabic}
 
 % ==============================================================================
 % CHAPITRE 1 : CONTEXTE, ARBITRAGES ET CATALOGUE DES TYPES DE RETOUR
@@ -190,99 +61,109 @@
 
 \section{Positionnement et objectif du document}
 
-Ce dossier constitue la r\'ef\'erence d'architecture et de conception du syst\`eme \textbf{OkokTinent} avant la phase de d\'eveloppement. Il d\'ecline les exigences du cahier des charges (\texttt{cdc.pdf}) et du dossier d'analyse (\texttt{okok\_analyse.pdf}) autour de \textbf{cinq microservices actifs} (\texttt{Auth}, \texttt{Boutique}, \texttt{Paiement}, \texttt{Livraison}, \texttt{Notification}) ainsi qu'un \textbf{Module IA} externe disposant \textbf{uniquement d'un acc\`es PostgreSQL en lecture seule sans PII} (ses services propres ne sont pas encore consomm\'es par OkokTinent).
+Nous avons \'ecrit ce dossier avant de d\'evelopper OkokTinent, \`a partir du cahier des charges (\texttt{cdc.pdf}) et du dossier d'analyse (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf}), et nous le tenons \`a jour depuis. Il s'organise autour de cinq microservices (\texttt{Auth}, \texttt{Boutique}, \texttt{Paiement}, \texttt{Livraison}, \texttt{Notification}). Le module IA est d\'evelopp\'e par une autre \'equipe et h\'eberg\'e hors de notre instance ; le backend l'appelle en HTTPS.
 
 \section{Justification \'el\'ement par \'el\'ement de la pile retenue}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{3.2cm}|>{\raggedright\arraybackslash}p{2.0cm}|>{\raggedright\arraybackslash}p{10.8cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Composant} & \textbf{Statut} & \textbf{Justification technique et \'economique} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.96cm}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}p{10.00cm}}
+
+\rowcolor{okvert} \okth{Composant} & \okth{Statut} & \okth{Justification technique et \'economique} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Composant} & \textbf{Statut} & \textbf{Justification technique et \'economique} \\
-\hline
+
+\rowcolor{okvert} \okth{Composant} & \okth{Statut} & \okth{Justification technique et \'economique} \\
+
 \endhead
 \textbf{Docker \& Compose} & Verrouill\'e & Reproductibilit\'e identique entre les 20--31 d\'eveloppeurs et le serveur pilote, cloisonnement par r\'eseaux virtuels (\texttt{edge\_net}, \texttt{backend\_net}, \texttt{data\_net}). \\
-\hline
+
 \textbf{Nginx} & Verrouill\'e & Passerelle unique : terminaison TLS 1.3, fichiers statiques Angular, routage \texttt{/api/v1/*} vers les 5 microservices actifs, blocage externe de \texttt{/internal/*}, \textit{rate limiting} et \texttt{X-Correlation-ID}. \\
-\hline
+
 \textbf{Angular 17+} & Verrouill\'e & Interface Web unique mobile-first (\texttt{ENF-06}), charg\'ee paresseusement par r\^ole et bilingue FR/EN (\texttt{ENF-07}). \\
-\hline
+
 \textbf{Fusion Catalogue + Commande $\rightarrow$ \texttt{Boutique}} & Valid\'e & \textit{Commande} isol\'e ne porte que quelques UC majeurs tous coupl\'es aux stocks (\texttt{ENF-04}), promotions (\texttt{EF-12}) et paniers (\texttt{UC-10}) du \textit{Catalogue}. La fusion \'economise un conteneur et garantit des transactions ACID locales. \\
-\hline
+
 \textbf{PostgreSQL 16 unique (5 sch\'emas + vues RO)} & Valid\'e & R\'eduction d'environ 75\,\% de la RAM base de donn\'ees tout en conservant une isolation stricte par sch\'emas SQL, r\^oles exclusifs (z\'ero FK inter-sch\'emas) et 4 vues en lecture seule d\'edi\'ees au r\^ole \texttt{ia\_readonly}. \\
-\hline
-\textbf{Redis 7} & Justifi\'e & Courtier asynchrone (SMS, Outbox), liste noire JWT courte (15\,min) et cache \'eph\'em\`ere GPS (30\,s). Aucun cache IA requis en v1. \\
-\hline
+
+\textbf{Redis 7} & Justifi\'e & Courtier asynchrone (SMS, Outbox), liste noire JWT courte (15\,min) et cache \'eph\'em\`ere GPS (30\,s). Cache des recommandations IA (120\,s). \\
+
 \textbf{Django REST Framework} & Justifi\'e & Socle unique ma\^itrisable en 40\,h/\'etudiant, migrations versionn\'ees, s\'ecurit\'e \texttt{OWASP ASVS L1} et documentation OpenAPI. \\
-\hline
-\textbf{Module IA (Lecture seule BD)} & \'Equipe d\'edi\'ee & \textbf{Services IA non consomm\'es en v1.} Acc\`es exclusivement en lecture seule sur 4 vues PostgreSQL anonymis\'ees (\texttt{ia\_readonly}, port \texttt{5432}). Exposition API diff\'er\'ee. \\
-\hline
-\caption{Justification \'el\'ement par \'el\'ement de la pile technique retenue (v4.0)}
+
+\textbf{Module IA (moteur externe)} & \'Equipe d\'edi\'ee & Moteur h\'eberg\'e sur Render, appel\'e en HTTPS par Boutique ; il lit le catalogue par \texttt{GET /api/v1/ia/catalogue}. Il n'acc\`ede pas \`a la base. \\
+
+\hiderowcolors
+\caption{Justification \'el\'ement par \'el\'ement de la pile technique retenue (v4.0)}\\
 \end{longtable}
+\okrows
 
 \section{Catalogue normatif des types de retour et liaison aux sc\'enarios alternatifs}
 
-Afin que chaque message retour figurant dans les 61 diagrammes de s\'equence (\texttt{Reponse200}, \texttt{Reponse201}, \texttt{Reponse202}, \texttt{Reponse401}, \texttt{Reponse403}, \texttt{Reponse409}, \texttt{Reponse422}, etc.) ait une s\'emantique uniforme, toutes les APIs suivent les conventions ci-dessous :
+Les 61 diagrammes de s\'equence utilisent les m\^emes messages de retour (\texttt{Reponse200}, \texttt{Reponse201}, \texttt{Reponse202}, \texttt{Reponse401}, \texttt{Reponse403}, \texttt{Reponse409}, \texttt{Reponse422}, etc.). Toutes les APIs suivent donc les conventions ci-dessous.
 
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Format d'erreur standard (RFC 7807 --- \texttt{application/problem+json}) :} chaque erreur renvoie \texttt{type}, \texttt{title}, \texttt{status}, \texttt{detail} (FR/EN selon \texttt{Accept-Language}), \texttt{instance}, \texttt{correlation\_id} et, si validation de champ, \texttt{errors[{field, code, message}]}.
-    \item \textbf{Pagination transverse :} tous les endpoints de collection (\texttt{/produits}, \texttt{/commandes}, \texttt{/livraisons/\allowbreak disponibles}, \texttt{/notifications}, \texttt{/promotions}, \texttt{/avis}, \texttt{/users/staff}) utilisent la pagination par curseur opaque (\texttt{?cursor=\allowbreak ...\&limit=20}, max.~\texttt{100}).
+    \item \textbf{Format d'erreur standard (RFC 7807 --- \texttt{application/\allowbreak{}problem+json}) :} chaque erreur renvoie \texttt{type}, \texttt{title}, \texttt{status}, \texttt{detail} (FR/EN selon \texttt{Accept-Language}), \texttt{instance}, \texttt{correlation\_\allowbreak{}id} et, si validation de champ, \texttt{errors[{field, code, message}]}.
+    \item \textbf{Pagination transverse :} tous les endpoints de collection (\texttt{/produits}, \texttt{/commandes}, \texttt{/livraisons/\allowbreak disponibles}, \texttt{/\allowbreak{}notifications}, \texttt{/promotions}, \texttt{/avis}, \texttt{/users/staff}) utilisent la pagination par curseur opaque (\texttt{?cursor=\allowbreak ...\&limit=20}, max.~\texttt{100}).
 \end{itemize}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{2.5cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{6.5cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Code / Type} & \textbf{Cat\'egorie} & \textbf{Signification \& DTO retourn\'e} & \textbf{Sc\'enarios alternatifs li\'es (\texttt{okok\_analyse.pdf})} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.33cm}>{\raggedright\arraybackslash}p{2.05cm}>{\raggedright\arraybackslash}p{4.00cm}>{\raggedright\arraybackslash}p{6.05cm}}
+
+\rowcolor{okvert} \okth{Code / Type} & \okth{Cat\'egorie} & \okth{Signification \& DTO retourn\'e} & \okth{Sc\'enarios alternatifs li\'es (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf})} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Code / Type} & \textbf{Cat\'egorie} & \textbf{Signification \& DTO retourn\'e} & \textbf{Sc\'enarios alternatifs li\'es (\texttt{okok\_analyse.pdf})} \\
-\hline
+
+\rowcolor{okvert} \okth{Code / Type} & \okth{Cat\'egorie} & \okth{Signification \& DTO retourn\'e} & \okth{Sc\'enarios alternatifs li\'es (\texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf})} \\
+
 \endhead
-\texttt{200 OK} (\texttt{Reponse200}) & R\'eussite & Lecture, mise \`a jour ou transition d'\'etat r\'eussie (DTO demand\'e). & Nominal de tous les UC ; \texttt{UC-02 5f}, \texttt{UC-13 6c}, \texttt{UC-16 5c/5d/5e}, \texttt{UC-23 6b}. \\
-\hline
+\texttt{200 OK} (\texttt{Reponse200}) & R\'eussite & Lecture, mise \`a jour ou transition d'\'etat r\'eussie (DTO demand\'e). & Nominal de tous les UC ; \texttt{UC-02 5f}, \texttt{UC-13 6c}, \texttt{UC-16 5c/\allowbreak{}5d/\allowbreak{}5e}, \texttt{UC-23 6b}. \\
+
 \texttt{201 Created} (\texttt{Reponse201}) & R\'eussite & Nouvelle ressource persist\'ee (compte, produit, menu, commande, cr\'eneau, promotion, avis, incident). & \texttt{UC-01}, \texttt{UC-06 5e}, \texttt{UC-09 5f}, \texttt{UC-15}, \texttt{UC-22}. \\
-\hline
+
 \texttt{202 Accepted} (\texttt{Reponse202}) & R\'eussite asynchrone & Traitement accept\'e et finalis\'e en arri\`ere-plan (encaissement mobile, remboursement diff\'er\'e, OTP changement num\'ero). & \texttt{UC-04 6c}, \texttt{EF-08}, \texttt{UC-18 8a}, \texttt{UC-18 10a}. \\
-\hline
+
 \texttt{204 No Content} & R\'eussite & Suppression ou acquittement sans corps de r\'eponse. & Optionnel sur suppressions / vidage de panier. \\
-\hline
+
 \texttt{400 Bad Request} & \'Echec client (syntaxe) & JSON mal form\'e ou en-t\^ete obligatoire manquant (ex. \texttt{Idempotency-Key}). & Requ\^ete invalide avant contr\^ole m\'etier. \\
-\hline
+
 \texttt{401 Unauthorized} (\texttt{Reponse401}) & Non authentifi\'e & Identifiants invalides, JWT absent/expir\'e/r\'evoqu\'e, signature HMAC webhook invalide. & \texttt{UC-02 5b}, \texttt{UC-03 5a/5c}, \texttt{UC-05 5c}, \texttt{UC-06 5f}, \texttt{UC-10 5d}. \\
-\hline
+
 \texttt{403 Forbidden} (\texttt{Reponse403}) & Non autoris\'e (RBAC) & R\^ole insuffisant, non-propri\'etaire, jeton interne invalide ou compte bloqu\'e/non activ\'e. & \texttt{UC-02 5c/5d}, \texttt{UC-10 5b}, \texttt{UC-16 5b}, \texttt{UC-17 5g}. \\
-\hline
+
 \texttt{404 Not Found} (\texttt{Reponse404}) & Ressource absente & Identifiant ou r\'ef\'erence inexistante ou d\'ej\`a retir\'ee. & \texttt{UC-07 3a}, \texttt{UC-09 5g}, \texttt{UC-10 5c}, \texttt{UC-12 5c}, \texttt{UC-16 5a}, \texttt{UC-21 6a}. \\
-\hline
-\texttt{409 Conflict} (\texttt{Reponse409}) & Conflit d'\'etat & Doublon, stock insuffisant, prix modifi\'e, chevauchement cr\'eneau, course d\'ej\`a prise, rejeu webhook. & \texttt{UC-01 5c}, \texttt{UC-04 6b}, \texttt{UC-05 5a}, \texttt{UC-06 5c}, \texttt{UC-08 5c}, \texttt{UC-09 5e}, \texttt{UC-11 5e}, \texttt{UC-12 5a}, \texttt{UC-13 6a/6b}, \texttt{UC-15 5a/5d}, \texttt{UC-17 5d/5e/5f}, \texttt{UC-18 5a/5b}, \texttt{UC-22 3b/6b}. \\
-\hline
+
+\texttt{409 Conflict} (\texttt{Reponse409}) & Conflit d'\'etat & Doublon, stock insuffisant, prix modifi\'e, chevauchement cr\'eneau, course d\'ej\`a prise, rejeu webhook. & \texttt{UC-01 5c}, \texttt{UC-04 6b}, \texttt{UC-05 5a}, \texttt{UC-06 5c}, \texttt{UC-08 5c}, \texttt{UC-09 5e}, \texttt{UC-11 5e}, \texttt{UC-12 5a}, \texttt{UC-13 6a/6b}, \texttt{UC-15 5a/5d}, \texttt{UC-17 5d/\allowbreak{}5e/\allowbreak{}5f}, \texttt{UC-18 5a/5b}, \texttt{UC-22 3b/6b}. \\
+
 \texttt{422 Unprocessable} (\texttt{Reponse422}) & Validation m\'etier & R\`egle m\'etier viol\'ee (format, motif vide, OTP/PIN faux, scell\'e rompu, temp\'erature $< 60^\circ\text{C}$). & \texttt{UC-01 5d/5g}, \texttt{UC-02 5a}, \texttt{UC-04 6a}, \texttt{UC-06 5b}, \texttt{UC-08 5b}, \texttt{UC-09 5a/5d}, \texttt{UC-11 5d}, \texttt{UC-15 5b/5c}, \texttt{UC-18 4a}, \texttt{UC-20 7a}, \texttt{UC-22 6a/6c}, \texttt{UC-23 6a}, \texttt{UC-26}. \\
-\hline
+
 \texttt{429 Too Many Req.} & Limitation d\'ebit & Quota Nginx ou verrouillage apr\`es trop d'essais OTP/PIN/mot de passe (\texttt{Retry-After}). & \texttt{UC-01 5f}, \texttt{UC-05 5c}, brute-force \texttt{/auth/login}, \texttt{/suivi} et PIN \texttt{UC-26}. \\
-\hline
-\texttt{500 / 502 / 503 / 504} & Erreur serveur / tiers & Erreur interne ou d\'ependance indisponible (aucune trace technique expos\'ee). & \texttt{UC-01 5a/5e/5h}, \texttt{UC-02 5e}, \texttt{UC-03 5b}, \texttt{UC-04 6e}, \texttt{UC-05 5d}, \texttt{UC-06 5d}, \texttt{UC-07 8a}, \texttt{UC-08 5d}, \texttt{UC-09 5h}, \texttt{UC-10 5g}, \texttt{UC-11 5f}, \texttt{UC-12 5d}, \texttt{UC-13 6d}, \texttt{UC-15 5g}, \texttt{UC-16 5g}, \texttt{UC-17 5h}, \texttt{UC-20 9a}. \\
-\hline
-\caption{Catalogue des types de retour HTTP et correspondance avec \texttt{okok\_analyse.pdf}}
+
+\texttt{500 /\allowbreak{} 502 /\allowbreak{} 503 /\allowbreak{} 504} & Erreur serveur / tiers & Erreur interne ou d\'ependance indisponible (aucune trace technique expos\'ee). & \texttt{UC-01 5a/\allowbreak{}5e/\allowbreak{}5h}, \texttt{UC-02 5e}, \texttt{UC-03 5b}, \texttt{UC-04 6e}, \texttt{UC-05 5d}, \texttt{UC-06 5d}, \texttt{UC-07 8a}, \texttt{UC-08 5d}, \texttt{UC-09 5h}, \texttt{UC-10 5g}, \texttt{UC-11 5f}, \texttt{UC-12 5d}, \texttt{UC-13 6d}, \texttt{UC-15 5g}, \texttt{UC-16 5g}, \texttt{UC-17 5h}, \texttt{UC-20 9a}. \\
+
+\hiderowcolors
+\caption{Catalogue des types de retour HTTP et correspondance avec \texttt{okok\_analyse.pdf}}\\
 \end{longtable}
+\okrows
 
 % ==============================================================================
 % CHAPITRE 2 : INFRASTRUCTURE, SÉCURITÉ, PROTOCOLES, DIMENSIONNEMENT & SAUVEGARDE
 % ==============================================================================
 \chapter{Infrastructure, s\'ecurit\'e, protocoles et dimensionnement}
 
-\section{Sch\'ema d'architecture d'infrastructure cible (v4.0)}
+\section{Sch\'emas d'infrastructure en production}
 
-La figure~\ref{fig:infra} pr\'esente la topologie Docker r\'evis\'ee : \textbf{5 microservices actifs} sur \texttt{backend\_net}, Redis 7 et PostgreSQL 16 sur \texttt{data\_net}, et le \textbf{Module IA} isol\'e hors routage HTTP avec un acc\`es strict en lecture seule via le r\^ole SQL \texttt{ia\_readonly} sur les vues sans PII.
+La figure~\ref{fig:infra} pr\'esente la topologie Docker : \textbf{5 microservices actifs} sur \texttt{backend\_net}, Redis 7 et PostgreSQL 16 sur \texttt{data\_net}, et le \textbf{moteur IA externe} (Render), avec lequel Boutique \'echange en HTTPS.
 
 \afterpage{%
 \begin{landscape}
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{diagrams/01_architecture_infrastructure.png}
-    \caption{Architecture d'infrastructure cible v4.0 --- 5 microservices DRF actifs, Redis, PostgreSQL et Module IA en lecture seule BD}
+    \caption{Infrastructure en production : serveur applicatif, serveur de supervision et de livraison, Amazon S3 et services externes}
     \label{fig:infra}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\linewidth]{diagrams/03_livraison_exploitation.png}
+    \caption{Livraison du code : de la pull request au serveur applicatif}
 \end{figure}
 \end{landscape}
 }
@@ -292,80 +173,86 @@ La figure~\ref{fig:infra} pr\'esente la topologie Docker r\'evis\'ee : \textbf{5
 \subsection{Justification des d\'ecisions de s\'ecurit\'e (\texttt{OWASP ASVS Niveau 1})}
 
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Exposition unique via Nginx (\texttt{edge\_net}) :} seuls les ports \texttt{80/443} sont publics. Aucun conteneur applicatif, PostgreSQL ni Redis n'expose de port sur Internet.
-    \item \textbf{Blocage explicite de \texttt{/internal/*} :} Nginx rejette syst\'ematiquement (\texttt{403}/\texttt{404}) toute requ\^ete externe ciblant \texttt{/internal/*}. Les appels inter-services sont authentifi\'es par jeton interne sign\'e sur \texttt{backend\_net}.
-    \item \textbf{TLS 1.3 et \textit{Rate Limiting} :} chiffrement des identifiants/jetons en transit et limitation de d\'ebit sur \texttt{/auth/*}, \texttt{/livraisons/\{id\}/suivi} et la saisie du code PIN (\texttt{UC-26}, max 5 essais).
-    \item \textbf{Cloisonnement \texttt{data\_net} et r\^oles SQL exclusifs :} chaque microservice acc\`ede uniquement \`a son propre sch\'ema. Aucun service compromis ne peut lire les hachages \texttt{Argon2id} (\texttt{schema\_auth}) ni alt\'erer le grand livre (\texttt{schema\_paiement}).
-    \item \textbf{P\'erim\`etre minimal du r\^ole \texttt{ia\_readonly} (nouveau v4.0) :} le Module IA n'a \textbf{aucun droit d'\'ecriture ni de DDL}, \textbf{aucun acc\`es} \`a \texttt{schema\_auth}, \texttt{schema\_paiement} ou \texttt{schema\_notification}, et lit uniquement \textbf{4 vues PostgreSQL anonymis\'ees} (noms, t\'el\'ephones, emails, adresses, OTP et PIN exclus). Ses connexions sont plafonn\'ees (max.~5 connexions) avec \textit{statement timeout} court pour pr\'eserver les performances transactionnelles.
-    \item \textbf{JWT RS256, d\'egradation Redis (\texttt{ADR-003}) et webhooks HMAC :} \textit{fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur consultations si Redis tombe ; anti-rejeu webhook par signature HMAC + fen\^etre 5\,min + \texttt{id\_evenement\_operateur UNIQUE}.
+    \item Exposition unique via Nginx (\texttt{edge\_net}) : seuls les ports \texttt{80/443} sont publics. Aucun conteneur applicatif, PostgreSQL ni Redis n'expose de port sur Internet.
+    \item Blocage explicite de \texttt{/internal/*} : Nginx rejette syst\'ematiquement (\texttt{403}/\texttt{404}) toute requ\^ete externe ciblant \texttt{/internal/*}. Les appels inter-services sont authentifi\'es sur \texttt{backend\_net} par un jeton propre \`a chaque service appelant.
+    \item TLS 1.3 et \textit{Rate Limiting} : chiffrement des identifiants/jetons en transit et limitation de d\'ebit sur \texttt{/auth/*}, \texttt{/\allowbreak{}livraisons/\allowbreak{}\{id\}/\allowbreak{}suivi} et la saisie du code PIN (\texttt{UC-26}, max 5 essais).
+    \item Cloisonnement \texttt{data\_net} et r\^oles SQL exclusifs : chaque microservice acc\`ede uniquement \`a son propre sch\'ema. Aucun service compromis ne peut lire les hachages \texttt{Argon2id} (\texttt{schema\_auth}) ni alt\'erer le grand livre (\texttt{schema\_\allowbreak{}paiement}).
+    \item R\^ole \texttt{ia\_readonly} : il est cr\'e\'e avec un droit de lecture sur 4 vues anonymis\'ees et aucun droit d'\'ecriture, mais le moteur IA externe ne s'en sert pas : PostgreSQL n'est publi\'e que sur \texttt{127.0.0.1} et n'est pas joignable depuis l'ext\'erieur.
+    \item JWT RS256, d\'egradation Redis (\texttt{ADR-003}) et webhooks HMAC : \textit{fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur consultations si Redis tombe ; anti-rejeu webhook par signature HMAC + fen\^etre 5\,min + \texttt{id\_\allowbreak{}evenement\_\allowbreak{}operateur UNIQUE}.
 \end{enumerate}
 
 \subsection{R\'eseaux internes priv\'es, protocoles et ports de communication}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{2.7cm}|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{1.3cm}|>{\raggedright\arraybackslash}p{2.6cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Source} & \textbf{Destination} & \textbf{R\'eseau} & \textbf{Protocole} & \textbf{Port} & \textbf{S\'ecurit\'e} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.52cm}>{\raggedright\arraybackslash}p{2.71cm}>{\raggedright\arraybackslash}p{2.05cm}>{\raggedright\arraybackslash}p{2.71cm}>{\raggedright\arraybackslash}p{1.21cm}>{\raggedright\arraybackslash}p{2.43cm}}
+
+\rowcolor{okvert} \okth{Source} & \okth{Destination} & \okth{R\'eseau} & \okth{Protocole} & \okth{Port} & \okth{S\'ecurit\'e} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Source} & \textbf{Destination} & \textbf{R\'eseau} & \textbf{Protocole} & \textbf{Port} & \textbf{S\'ecurit\'e} \\
-\hline
+
+\rowcolor{okvert} \okth{Source} & \okth{Destination} & \okth{R\'eseau} & \okth{Protocole} & \okth{Port} & \okth{S\'ecurit\'e} \\
+
 \endhead
 Clients Web / Mobiles & Nginx Gateway & Public $\rightarrow$ \texttt{edge\_net} & HTTPS (TLS 1.3, HTTP/2) & 443 (80) & TLS 1.3, Rate Limit \\
-\hline
+
 Nginx Gateway & 5 microservices actifs & \texttt{edge\_net} $\rightarrow$ \texttt{backend\_net} & HTTP/1.1 REST / JSON & 8000 & JWT RS256, blocage \texttt{/internal/*} \\
-\hline
-Inter-services & \texttt{Boutique}, \texttt{Livraison}, \texttt{Paiement} & \texttt{backend\_net} & HTTP/1.1 REST / JSON & 8000 & Jeton interne sign\'e \\
-\hline
+
+Inter-services & \texttt{Boutique}, \texttt{Livraison}, \texttt{Paiement} & \texttt{backend\_net} & HTTP/1.1 REST / JSON & 8000 & Jeton par service \\
+
 5 microservices & PostgreSQL 16 & \texttt{data\_net} & PostgreSQL Wire v3 / TCP & 5432 & R\^ole SQL exclusif / sch\'ema \\
-\hline
-\textbf{Module IA (externe)} & \textbf{PostgreSQL 16 (Vues RO)} & \textbf{Acc\`es contr\^ol\'e $\rightarrow$ \texttt{data\_net}} & \textbf{PostgreSQL Wire v3 / TLS} & \textbf{5432} & \textbf{\texttt{ia\_readonly}, z\'ero PII, RO strict} \\
-\hline
+
+\textbf{Boutique} & \textbf{Moteur IA (Render)} & \texttt{backend\_net} $\rightarrow$ Internet & HTTPS REST / JSON & 443 & Jeton \texttt{AI\_SERVICE\_TOKEN} (\'ev\'enements, historique) \\
+\textbf{Moteur IA (Render)} & \textbf{Nginx Gateway} & Public $\rightarrow$ \texttt{edge\_net} & HTTPS REST / JSON & 443 & \texttt{X-App-Key} et \texttt{IA\_CATALOGUE\_TOKEN} \\
+
 5 microservices & Redis 7 & \texttt{data\_net} & RESP2 / RESP3 sur TCP & 6379 & Auth \texttt{requirepass} \\
-\hline
+
 Services sortants & MoMo/OM, SMS, Cartographie & \texttt{backend\_net} $\rightarrow$ WAN & HTTPS (TLS 1.2/1.3) & 443 & Cl\'es API, HMAC + anti-rejeu \\
-\hline
-\caption{R\'eseaux priv\'es, protocoles et ports de communication (v4.0 --- aucun flux HTTP vers IA)}
+
+\hiderowcolors
+\caption{R\'eseaux, protocoles et ports de communication (v4.3)}\\
 \end{longtable}
+\okrows
 
 \section{Dimensionnement mat\'eriel prouv\'e (\textit{Bottom-Up}, hors h\'ebergement IA)}
 
-Le Module IA n'\'etant plus h\'eberg\'e ni appel\'e en HTTP dans notre pile pilote actuelle, son empreinte applicative (LLM / inf\'erence) est sortie de notre budget serveur. Seule une marge de 5 connexions en lecture seule PostgreSQL est comptabilis\'ee.
+Le moteur IA est h\'eberg\'e hors de l'instance : son empreinte (mod\`ele, inf\'erence) n'entre pas dans le budget du serveur, qui ne porte que le relais HTTP et son cache.
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{3.7cm}|>{\raggedright\arraybackslash}p{2.4cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{6.4cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Composant} & \textbf{RAM min. / pic} & \textbf{Disque (Image + Donn\'ees)} & \textbf{Base de calcul et justification} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.44cm}>{\raggedright\arraybackslash}p{2.23cm}>{\raggedright\arraybackslash}p{2.79cm}>{\raggedright\arraybackslash}p{5.96cm}}
+
+\rowcolor{okvert} \okth{Composant} & \okth{RAM min. / pic} & \okth{Disque (Image + Donn\'ees)} & \okth{Base de calcul et justification} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Composant} & \textbf{RAM min. / pic} & \textbf{Disque (Image + Donn\'ees)} & \textbf{Base de calcul et justification} \\
-\hline
+
+\rowcolor{okvert} \okth{Composant} & \okth{RAM min. / pic} & \okth{Disque (Image + Donn\'ees)} & \okth{Base de calcul et justification} \\
+
 \endhead
 OS Linux + Docker & 350\,Mo / 500\,Mo & 4,0\,Go + 2,5\,Go & Noyau minimal, d\'emon \texttt{dockerd}, \texttt{containerd} et logs syst\`eme. \\
-\hline
+
 Nginx + Angular SPA & 25\,Mo / 60\,Mo & 50\,Mo + 20\,Mo & \texttt{nginx:alpine} (\textasciitilde 45\,Mo) + build statique Angular (\textasciitilde 15--20\,Mo). \\
-\hline
+
 5 Services DRF (Gunicorn) & 750\,Mo / 1\,300\,Mo & 1,75\,Go (couches) & 2 workers/service (\textasciitilde 150\,Mo repos, \textasciitilde 260\,Mo pic) sur \texttt{python:3.12-slim}. \\
-\hline
+
 Worker Celery (\texttt{Notif}) & 120\,Mo / 220\,Mo & Inclus & Processus d\'edi\'e \`a la file SMS et reprises exponentielles. \\
-\hline
-PostgreSQL 16 (5 sch\'emas + vues RO) & 180\,Mo / 425\,Mo & 250\,Mo + 2,0\,Go & \texttt{shared\_buffers} 128\,Mo, 60 connexions max dont 5 pour \texttt{ia\_readonly} (~+25\,Mo pic). \\
-\hline
+
+PostgreSQL 16 (5 sch\'emas + vues RO) & 180\,Mo / 425\,Mo & 250\,Mo + 2,0\,Go & \texttt{shared\_\allowbreak{}buffers} 128\,Mo, 60 connexions max dont 5 pour \texttt{ia\_readonly} (~+25\,Mo pic). \\
+
 Redis 7 (broker + cache GPS) & 30\,Mo / 100\,Mo & 45\,Mo + 200\,Mo & Politique \texttt{noeviction} Celery ; cache GPS 30\,s (plus de cache IA en v1). \\
-\hline
+
 M\'edias, logs, rollback & --- / 400\,Mo & 7,0--9,0\,Go & Photos produits, rotation logs Docker et 2 versions d'images pour rollback CI. \\
-\hline
+
 \rowcolor{NoteBg} \textbf{TOTAL ESTIM\'E (v4.0)} & \textbf{Min : 1,46\,Go}\newline\textbf{Pic : 3,01\,Go} & \textbf{Total : \textasciitilde 17--19\,Go} & \textbf{4\,Go RAM serr\'e sans CI externe (marge OOM faible).}\newline\textbf{Cible recommand\'ee : 8\,Go RAM / 4\,vCPU / 60\,Go SSD} (marge pr\^ete pour int\'egration IA future). \\
-\hline
-\caption{Estimation \textit{bottom-up} des besoins RAM et disque par composant (v4.0)}
+
+\hiderowcolors
+\caption{Estimation \textit{bottom-up} des besoins RAM et disque par composant (v4.0)}\\
 \end{longtable}
+\okrows
 
 \section{Sauvegardes, reprise d'activit\'e (RPO / RTO) et politique Redis}
 
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Objectifs de fiabilit\'e :} disponibilit\'e cible \textbf{99,5\,\%} sur les cr\'eneaux pilotes ; \textbf{RPO $\le 15$\,min} en cr\'eneau / \textbf{24\,h} hors cr\'eneau ; \textbf{RTO $\le 30$\,min} via red\'eploiement Docker sur VM de secours.
-    \item \textbf{Sauvegardes test\'ees :} exports \texttt{pg\_dump} par sch\'ema chiffr\'es et copi\'es hors h\^ote avant et apr\`es chaque cr\'eneau ; au moins \textbf{un test complet de restauration} valid\'e avant la recette du 5 janvier 2027 (\texttt{cdc.pdf} \S 10.2).
-    \item \textbf{Protection Redis :} persistance \texttt{AOF} active et s\'eparation logique entre le \textit{broker} Celery (\texttt{noeviction}, z\'ero perte SMS/Outbox) et le \textit{cache} GPS/r\'evocation JWT (\texttt{allkeys-lru}).
+    \item Objectifs de fiabilit\'e : disponibilit\'e cible 99,5\,\% sur les cr\'eneaux pilotes ; RPO $\le 15$\,min en cr\'eneau / 24\,h hors cr\'eneau ; RTO $\le 30$\,min via red\'eploiement Docker sur VM de secours.
+    \item Sauvegardes test\'ees : exports \texttt{pg\_dump} par sch\'ema chiffr\'es et copi\'es hors h\^ote avant et apr\`es chaque cr\'eneau ; au moins un test complet de restauration valid\'e avant la recette du 5 janvier 2027 (\texttt{cdc.pdf} \S 10.2).
+    \item Au 27 d\'ecembre 2026, la r\'ealit\'e est plus modeste : une seule sauvegarde par nuit vers S3, et non par cr\'eneau. La restauration a r\'eussi le 27/12/2026 (81 tables). Le RPO vis\'e en cr\'eneau n'est donc pas atteint.
+    \item Protection Redis : persistance \texttt{AOF} active et s\'eparation logique entre le \textit{broker} Celery (\texttt{noeviction}, z\'ero perte SMS/Outbox) et le \textit{cache} GPS/r\'evocation JWT (\texttt{allkeys-lru}).
 \end{itemize}
 
 % ==============================================================================
@@ -373,35 +260,51 @@ M\'edias, logs, rollback & --- / 400\,Mo & 7,0--9,0\,Go & Photos produits, rotat
 % ==============================================================================
 \section{Acc\`es applicatif : cl\'e d'application, HTTPS et CORS (\'etat d\'eploy\'e)}
 
-Toute requ\^ete vers \texttt{/api/v1/*} doit porter l'en-t\^ete \texttt{X-App-Key}, sauf les rappels de paiement (\texttt{/api/v1/webhooks/*}), authentifi\'es par signature HMAC. Nginx interroge le service Auth (route interne de v\'erification des cl\'es d'application) avant de relayer la requ\^ete ; une cl\'e absente, inconnue ou r\'evoqu\'ee re\c coit une r\'eponse 401. Les cl\'es sont stock\'ees sous forme de condens\'e sal\'e par un secret (\texttt{APP\_KEY\_PEPPER}), jamais en clair. Un administrateur les cr\'ee, liste, r\'evoque et renouvelle via les quatre endpoints \texttt{/api/v1/admin/app-keys} ; une cl\'e d'amor\c cage est cr\'e\'ee au premier d\'emarrage pour permettre la premi\`ere connexion de l'administrateur.
+Toute requ\^ete vers \texttt{/api/v1/*} doit porter l'en-t\^ete \texttt{X-App-Key}, sauf les rappels de paiement (\texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}webhooks/\allowbreak{}*}), authentifi\'es par signature HMAC. Nginx interroge le service Auth (route interne de v\'erification des cl\'es d'application) avant de relayer la requ\^ete ; une cl\'e absente, inconnue ou r\'evoqu\'ee re\c coit une r\'eponse 401. Les cl\'es sont stock\'ees sous forme de condens\'e sal\'e par un secret (\texttt{APP\_\allowbreak{}KEY\_\allowbreak{}PEPPER}), jamais en clair. Un administrateur les cr\'ee, liste, r\'evoque et renouvelle via les quatre endpoints \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}app-keys} ; une cl\'e d'amor\c cage est cr\'e\'ee au premier d\'emarrage pour permettre la premi\`ere connexion de l'administrateur.
 
-Nginx termine le protocole HTTPS sur le port 443. En l'absence de nom de domaine, un certificat auto-sign\'e est g\'en\'er\'e au d\'emarrage du conteneur ; les navigateurs affichent donc un avertissement tant qu'un certificat reconnu n'est pas install\'e. La politique CORS autorise actuellement toutes les origines (valeur \texttt{*}) : elle doit \^etre restreinte \`a l'adresse du frontend d\`es qu'elle est connue.
+Nginx termine le protocole HTTPS sur le port 443. En production, le domaine \texttt{okoktinent.\allowbreak{}duckdns.\allowbreak{}org} porte un certificat Let's Encrypt (\texttt{TLS\_\allowbreak{}MODE=certbot}, script \texttt{infra/\allowbreak{}tls/\allowbreak{}certbot\_\allowbreak{}tls.\allowbreak{}sh}), renouvelé par un minuteur systemd ; le certificat auto-signé ne sert qu'au premier démarrage d'une installation neuve ou si l'obtention du certificat échoue. La politique CORS est limitée à ce domaine. Quand \texttt{GRAFANA\_DOMAIN} est défini, Nginx publie aussi Grafana sur un sous-domaine, avec un certificat distinct.
+
+Chaque service a par ailleurs son propre jeton interne, et les essais répétés de connexion, de code ou de réinitialisation sont bloqués. On réinitialise un mot de passe oublié avec un code à usage unique. Les images sont réécrites avec Pillow puis copiées sur S3, d'où elles sont restaurées à la demande. S'y ajoutent un en-tête \texttt{Content-Security-Policy}, un journal d'accès Nginx sans données personnelles et des dépendances figées (Django 5.2).
+
+\section{Exploitation, suivi des commandes et données personnelles (version en production)}
+
+Les journaux des conteneurs sont lus par Grafana Alloy sur l'instance applicative, envoyés à Loki sur le serveur qui héberge Jenkins, puis consultés avec Grafana. Ils sont gardés 14 jours. Un minuteur lance toutes les 5 minutes \texttt{infra/\allowbreak alerts/\allowbreak alertes.py}, qui surveille conteneurs, réponses du site et de l'API, disque, certificat et sauvegarde. Il n'envoie un e-mail que si \texttt{ALERT\_\allowbreak EMAIL} et le compte d'envoi sont renseignés.
+
+Un visiteur suit sa commande par un lien \texttt{/suivi/\allowbreak<id>\#<jeton>} ; le jeton voyage dans l'en-tête \texttt{X-Suivi-Token}, et Paiement et Livraison le font vérifier par Boutique. Des limites réglables bornent la quantité par article (20), les lignes d'un panier (30), les commandes impayées (3) et les commandes par adresse IP sur 15 minutes (10).
+
+Boutique, Paiement et Livraison tiennent un journal d'audit des écritures du personnel, que seul un administrateur lit et que l'application ne permet ni de modifier ni de supprimer. L'inscription exige un consentement explicite, enregistré avec sa date et la version de la politique. Chacun peut exporter ses données de compte (\texttt{GET /api/\allowbreak v1/\allowbreak users/\allowbreak me/\allowbreak export}), et la page \texttt{/confidentialite} affiche le contact \texttt{CONTACT\_\allowbreak DONNEES\_\allowbreak EMAIL}. L'interface limite la carte à l'okok sucré ou salé.
+
+Les routes ajoutées pour ces fonctions n'ont pas de diagramme dans les chapitres suivants et ne sont pas comptées dans les 86 endpoints.
 
 \section{\'Ecarts connus entre la conception et le code d\'eploy\'e}
 
-Le tableau suivant liste, sans les masquer, les comportements d\'ecrits comme cibles dans ce dossier mais non complets dans le code au 21 d\'ecembre 2026. Les diagrammes par endpoint repr\'esentent le comportement r\'eel et portent une note lorsqu'ils s'\'ecartent de la conception.
+Certains comportements d\'ecrits comme cibles dans ce dossier ne sont pas complets dans le code au 27 d\'ecembre 2026. Les voici. Les diagrammes par endpoint montrent le comportement r\'eel, avec une note quand il s'\'ecarte de la conception.
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{4.2cm}|>{\raggedright\arraybackslash}p{9.6cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Sujet} & \textbf{\'Etat r\'eel} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.63cm}>{\raggedright\arraybackslash}p{10.58cm}}
+
+\rowcolor{okvert} \okth{Sujet} & \okth{\'Etat r\'eel} \\
+
 \endhead
-Publication des \'ev\'enements & Les \'ev\'enements sont envoy\'es sur Redis ; une erreur Redis est ignor\'ee et la table d'envoi (\texttt{evenement\_outbox}) est \'ecrite mais jamais relue. Un \'ev\'enement peut donc \^etre perdu. \\ \hline
-Envoi de SMS & Seul le mode console est op\'erationnel (les codes sont journalis\'es) ; les connecteurs MTN et Orange sont des simulations. \\ \hline
-Paiements MTN MoMo et Orange Money & Adaptateurs simul\'es (bac \`a sable) ; aucun appel \`a un op\'erateur r\'eel. \\ \hline
-Expiration des r\'eservations de stock & La commande d'expiration existe mais n'est planifi\'ee nulle part : le stock r\'eserv\'e n'est pas lib\'er\'e automatiquement. \\ \hline
-Mot de passe oubli\'e & Non impl\'ement\'e (aucun endpoint). \\ \hline
-Pagination & Les listes lisent \texttt{cursor} et \texttt{limit} ; la documentation Swagger de certaines routes affiche encore \texttt{page} et \texttt{size}. \\ \hline
-Codes de r\'eponse & Quelques routes r\'epondent 200 l\`a o\`u le sch\'ema annonce 201 ou 204 (voir les notes des diagrammes Boutique). \\ \hline
-Sauvegarde PostgreSQL & Aucune sauvegarde automatique n'est en place sur l'instance d\'eploy\'ee. \\ \hline
-Routes internes & Les routes \texttt{/internal} existent mais aucun appel inter-services ne les utilise encore dans le d\^ep\^ot (par exemple cr\'eation de la livraison apr\`es paiement). \\ \hline
+Publication des \'ev\'enements & Boutique rejoue les appels et envois \'echou\'es de sa table \texttt{evenement\_\allowbreak{}outbox} (conteneur \texttt{boutique-scheduler}). Paiement et Livraison \'ecrivent la leur sans t\^ache de reprise : un \'ev\'enement peut encore \^etre perdu. \\
+Envoi de SMS & Seul le mode console est op\'erationnel (les codes sont journalis\'es) ; les connecteurs MTN et Orange sont des simulations. \\
+Paiements MTN MoMo et Orange Money & Adaptateurs simul\'es (bac \`a sable) ; aucun appel \`a un op\'erateur r\'eel. \\
+Expiration des r\'eservations de stock & Planifi\'ee : \texttt{boutique-scheduler} expire les commandes non pay\'ees apr\`es 15\,min et lib\`ere stock et cr\'eneau. \\
+Mot de passe oubli\'e & Impl\'ement\'e (\texttt{/\allowbreak{}auth/\allowbreak{}password-reset/\allowbreak{}request} et \texttt{/confirm}). \\
+Pagination & Les listes lisent \texttt{cursor} et \texttt{limit}. \\
+Codes de r\'eponse & Relev\'e du 21 d\'ecembre, non rev\'erifi\'e : quelques routes r\'epondent 200 l\`a o\`u le sch\'ema annonce 201 ou 204 (voir les notes des diagrammes Boutique). \\
+Sauvegarde PostgreSQL & En place : chaque nuit vers S3 (\texttt{infra/backup/}). Restauration test\'ee avec succ\`es le 27/12/2026 (81 tables). \\
+Journaux & Centralis\'es dans Loki, consult\'es avec Grafana, gard\'es 14 jours. Aucune alerte ne porte sur le serveur de supervision lui-m\^eme. \\
+Alertes par e-mail & Install\'ees ; envoi actif seulement si \texttt{ALERT\_\allowbreak{}EMAIL} est d\'efini. Rien ne part si l'instance enti\`ere est arr\^et\'ee. \\
+Protection des branches & \texttt{master} et \texttt{develop} : pull request obligatoire, ni suppression ni force push ; aucun contr\^ole d'int\'egration continue n'est encore exig\'e. \\
+Perspectives & Non r\'ealis\'es : second facteur (TOTP) pour les administrateurs, surveillance externe, chiffrement du disque. \\
+Routes internes & Les appels inter-services passent par les routes \texttt{/internal}, avec le jeton propre au service appelant. \\
 \end{longtable}
 
 \chapter{Mod\`ele g\'en\'eral, migrations de cl\'es et communications entre packages}
 
 \section{Rappel unique du diagramme de classes m\'etier g\'en\'eral}
 
-La figure~\ref{fig:global-cls} rappelle une seule fois le diagramme de classes m\'etier g\'en\'eral issu de \texttt{okok\_analyse.pdf} (Figure 1.2, p.~9).
+La figure~\ref{fig:global-cls} rappelle une seule fois le diagramme de classes m\'etier g\'en\'eral issu de \texttt{okok\_\allowbreak{}analyse.\allowbreak{}pdf} (Figure 1.2, p.~9).
 
 \begin{figure}[H]
     \centering
@@ -416,59 +319,61 @@ Chaque mod\`ele de donn\'ees des chapitres 4 \`a 8 est un \textbf{MLD relationne
 
 \begin{table}[H]
 \centering
-\begin{tabularx}{\textwidth}{|p{3.5cm}|p{5.5cm}|X|}
-\hline
-\rowcolor{TableHeader} \textbf{Cardinalit\'e / Cas} & \textbf{R\`egle de migration de cl\'es} & \textbf{Application dans OkokTinent} \\
-\hline
-\textbf{Cas 1 :} $1 \leftrightarrow (0,n)$ ou $(1,n)$ & La PK du c\^ot\'e \textbf{1} migre en \fk{\#FK} du c\^ot\'e \textbf{n}. & \texttt{role\_acteur} $\rightarrow$ \texttt{compte\_utilisateur} (\fk{id\_role}) ; \texttt{commande} $\rightarrow$ \texttt{ligne\_commande}. \\
-\hline
-\textbf{Cas 2 :} $(0,n)/(1,n) \leftrightarrow (0,n)/(1,n)$ & \textbf{Table de jonction} avec PK compos\'ee des deux FK migr\'ees. & \texttt{menu\_accompagnement}, \texttt{menu\_supplement}, \texttt{offre\_produit}, \texttt{offre\_menu}. \\
-\hline
+\begin{tabularx}{\textwidth}{p{3.08cm}p{4.84cm}X}
+
+\rowcolor{okvert} \okth{Cardinalit\'e / Cas} & \okth{R\`egle de migration de cl\'es} & \okth{Application dans OkokTinent} \\
+
+\textbf{Cas 1 :} $1 \leftrightarrow (0,n)$ ou $(1,n)$ & La PK du c\^ot\'e \textbf{1} migre en \fk{\#FK} du c\^ot\'e \textbf{n}. & \texttt{role\_acteur} $\rightarrow$ \texttt{compte\_\allowbreak{}utilisateur} (\fk{id\_role}) ; \texttt{commande} $\rightarrow$ \texttt{ligne\_\allowbreak{}commande}. \\
+
+\textbf{Cas 2 :} $(0,n)/(1,n) \leftrightarrow (0,n)/(1,n)$ & \textbf{Table de jonction} avec PK compos\'ee des deux FK migr\'ees. & \texttt{menu\_\allowbreak{}accompagnement}, \texttt{menu\_\allowbreak{}supplement}, \texttt{offre\_\allowbreak{}produit}, \texttt{offre\_menu}. \\
+
 \textbf{Cas 3 :} $(0,1)/(1,1) \leftrightarrow (0,1)/(1,1)$ & Migration avec contrainte \texttt{UNIQUE} sur la FK. & \texttt{commande} (1) $\leftrightarrow$ \texttt{livraison} (0..1) : \xref{id\_commande\_ref} \texttt{UNIQUE}. \\
-\hline
-\textbf{Cas 4 (Microservices) :} Inter-sch\'emas & \textbf{Z\'ero FK SQL physique inter-sch\'emas !} R\'ef\'erence logique UUID (\xref{\textasciitilde}) + \textit{snapshots}. & \xref{id\_client\_ref}, \xref{id\_creneau\_ref}, \xref{id\_commande\_ref} dans \texttt{paiement}, \texttt{livraison}, \texttt{reservation\_creneau}. \\
-\hline
+
+\textbf{Cas 4 (Microservices) :} Inter-sch\'emas & \textbf{Z\'ero FK SQL physique inter-sch\'emas !} R\'ef\'erence logique UUID (\xref{\textasciitilde}) + \textit{snapshots}. & \xref{id\_client\_ref}, \xref{id\_creneau\_ref}, \xref{id\_commande\_ref} dans \texttt{paiement}, \texttt{livraison}, \texttt{reservation\_\allowbreak{}creneau}. \\
+
 \end{tabularx}
 \caption{R\`egles de passage MCD $\rightarrow$ MLD et migration des cl\'es}
 \end{table}
 
 \section{Matrice globale des migrations de cl\'es entre les sch\'emas et vues RO}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{3.3cm}|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{3.3cm}|>{\raggedright\arraybackslash}p{2.0cm}|>{\raggedright\arraybackslash}p{3.2cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Sch\'ema source (PK)} & \textbf{Sch\'ema / Vue cible} & \textbf{Cl\'e migr\'ee} & \textbf{Type de lien} & \textbf{Cardinalit\'e / Justification} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.05cm}>{\raggedright\arraybackslash}p{3.14cm}>{\raggedright\arraybackslash}p{3.05cm}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}p{2.95cm}}
+
+\rowcolor{okvert} \okth{Sch\'ema source (PK)} & \okth{Sch\'ema / Vue cible} & \okth{Cl\'e migr\'ee} & \okth{Type de lien} & \okth{Cardinalit\'e / Justification} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Sch\'ema source (PK)} & \textbf{Sch\'ema / Vue cible} & \textbf{Cl\'e migr\'ee} & \textbf{Type de lien} & \textbf{Cardinalit\'e / Justification} \\
-\hline
+
+\rowcolor{okvert} \okth{Sch\'ema source (PK)} & \okth{Sch\'ema / Vue cible} & \okth{Cl\'e migr\'ee} & \okth{Type de lien} & \okth{Cardinalit\'e / Justification} \\
+
 \endhead
-{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_utilisateur}} & {\footnotesize\texttt{schema\_boutique}.\newline\texttt{fournisseur}} & {\footnotesize\xref{id\_utilisateur\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (fournisseur) \\
-\hline
-{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_utilisateur}} & {\footnotesize\texttt{schema\_boutique}.\newline\texttt{panier}, \texttt{commande}, \texttt{avis}} & {\footnotesize\xref{id\_client\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (visiteur) \\
-\hline
-{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_utilisateur}} & {\footnotesize\texttt{schema\_livraison}.\newline\texttt{livreur}} & {\footnotesize\xref{id\_utilisateur\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (livreur) \\
-\hline
-{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_utilisateur}} & {\footnotesize\texttt{schema\_notification}.\newline\texttt{notification}} & {\footnotesize\xref{id\_utilisateur\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (SMS visiteurs) \\
-\hline
-{\footnotesize\texttt{schema\_boutique}.\newline\texttt{commande}} & {\footnotesize\texttt{schema\_paiement}.\newline\texttt{paiement}} & {\footnotesize\xref{id\_commande\_ref}} & R\'ef. logique & $1 \leftrightarrow 0..n$ (tentatives) \\
-\hline
-{\footnotesize\texttt{schema\_boutique}.\newline\texttt{commande}} & {\footnotesize\texttt{schema\_livraison}.\newline\texttt{livraison}} & {\footnotesize\xref{id\_commande\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (1 livraison / cmd) \\
-\hline
-{\footnotesize\texttt{schema\_boutique}.\newline\texttt{commande}} & {\footnotesize\texttt{schema\_livraison}.\newline\texttt{reservation\_creneau}} & {\footnotesize\xref{id\_commande\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (TTL 15\,min, \texttt{R-01}) \\
-\hline
-{\footnotesize\texttt{schema\_livraison}.\newline\texttt{creneau\_horaire}} & {\footnotesize\texttt{schema\_boutique}.\newline\texttt{commande}} & {\footnotesize\xref{id\_creneau\_ref}} & R\'ef. logique & $1 \leftrightarrow 0..n$ (cr\'eneau choisi) \\
-\hline
-{\footnotesize\texttt{schema\_livraison}.\newline\texttt{zone\_livraison}} & {\footnotesize\texttt{schema\_boutique}.\newline\texttt{commande}} & {\footnotesize\xref{id\_zone\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (NULL si retrait) \\
-\hline
-{\footnotesize\texttt{schema\_boutique},\newline\texttt{schema\_livraison}} & {\footnotesize\textbf{Vues RO} (\texttt{ia\_readonly})} & {\footnotesize\xref{id\_produit\_ref}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}} & Vues SQL lecture seule & \textbf{Sans PII}, z\'ero \'ecriture (v4.0) \\
-\hline
-\caption{Matrice des migrations de cl\'es logiques et vues expos\'ees (v4.0)}
+{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_\allowbreak{}utilisateur}} & {\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{fournisseur}} & {\footnotesize\xref{id\_utilisateur\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (fournisseur) \\
+
+{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_\allowbreak{}utilisateur}} & {\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{panier}, \texttt{commande}, \texttt{avis}} & {\footnotesize\xref{id\_client\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (visiteur) \\
+
+{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_\allowbreak{}utilisateur}} & {\footnotesize\texttt{schema\_\allowbreak{}livraison}.\newline\texttt{livreur}} & {\footnotesize\xref{id\_utilisateur\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (livreur) \\
+
+{\footnotesize\texttt{schema\_auth}.\newline\texttt{compte\_\allowbreak{}utilisateur}} & {\footnotesize\texttt{schema\_\allowbreak{}notification}.\newline\texttt{notification}} & {\footnotesize\xref{id\_utilisateur\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (SMS visiteurs) \\
+
+{\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{commande}} & {\footnotesize\texttt{schema\_\allowbreak{}paiement}.\newline\texttt{paiement}} & {\footnotesize\xref{id\_commande\_ref}} & R\'ef. logique & $1 \leftrightarrow 0..n$ (tentatives) \\
+
+{\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{commande}} & {\footnotesize\texttt{schema\_\allowbreak{}livraison}.\newline\texttt{livraison}} & {\footnotesize\xref{id\_commande\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (1 livraison / cmd) \\
+
+{\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{commande}} & {\footnotesize\texttt{schema\_\allowbreak{}livraison}.\newline\texttt{reservation\_\allowbreak{}creneau}} & {\footnotesize\xref{id\_commande\_ref}} & R\'ef. logique UNIQUE & $1 \leftrightarrow 0..1$ (TTL 15\,min, \texttt{R-01}) \\
+
+{\footnotesize\texttt{schema\_\allowbreak{}livraison}.\newline\texttt{creneau\_\allowbreak{}horaire}} & {\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{commande}} & {\footnotesize\xref{id\_creneau\_ref}} & R\'ef. logique & $1 \leftrightarrow 0..n$ (cr\'eneau choisi) \\
+
+{\footnotesize\texttt{schema\_\allowbreak{}livraison}.\newline\texttt{zone\_\allowbreak{}livraison}} & {\footnotesize\texttt{schema\_\allowbreak{}boutique}.\newline\texttt{commande}} & {\footnotesize\xref{id\_zone\_ref}} & R\'ef. logique (NULL) & $0..1 \leftrightarrow 0..n$ (NULL si retrait) \\
+
+{\footnotesize\texttt{schema\_\allowbreak{}boutique},\newline\texttt{schema\_\allowbreak{}livraison}} & {\footnotesize\textbf{Vues RO} (\texttt{ia\_readonly})} & {\footnotesize\xref{id\_produit\_ref}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}} & Vues SQL lecture seule & \textbf{Sans PII} ; non utilis\'ees par le moteur externe \\
+
+\hiderowcolors
+\caption{Matrice des migrations de cl\'es logiques et vues expos\'ees (v4.0)}\\
 \end{longtable}
+\okrows
 
 \section{Cartographie globale des communications entre packages inter-modules}
 
-La figure~\ref{fig:comm-pkg} et le tableau ci-dessous identifient explicitement \textbf{quel package de chaque module communique avec quel package des autres modules}, ainsi que le protocole et le contrat \'echang\'e.
+La figure~\ref{fig:comm-pkg} et le tableau ci-dessous disent quel package de chaque module parle \`a quel package des autres, avec le protocole et le contrat \'echang\'e.
 
 \afterpage{%
 \begin{landscape}
@@ -481,39 +386,41 @@ La figure~\ref{fig:comm-pkg} et le tableau ci-dessous identifient explicitement 
 \end{landscape}
 }
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{4.3cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Module :: Package source} & \textbf{Module :: Package cible} & \textbf{Canal / Protocole} & \textbf{Contrat / Donn\'ee \'echang\'ee} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.63cm}>{\raggedright\arraybackslash}p{3.63cm}>{\raggedright\arraybackslash}p{3.16cm}>{\raggedright\arraybackslash}p{4.00cm}}
+
+\rowcolor{okvert} \okth{Module :: Package source} & \okth{Module :: Package cible} & \okth{Canal / Protocole} & \okth{Contrat / Donn\'ee \'echang\'ee} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Module :: Package source} & \textbf{Module :: Package cible} & \textbf{Canal / Protocole} & \textbf{Contrat / Donn\'ee \'echang\'ee} \\
-\hline
+
+\rowcolor{okvert} \okth{Module :: Package source} & \okth{Module :: Package cible} & \okth{Canal / Protocole} & \okth{Contrat / Donn\'ee \'echang\'ee} \\
+
 \endhead
-{\footnotesize\texttt{auth::}\newline\texttt{auditSecurite}} & {\footnotesize\texttt{notification::}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP :6379}} & \'Ev\'enements OTP, identifiants provisoires, statut compte \\
-\hline
+{\footnotesize\texttt{auth::}\newline\texttt{auditSecurite}} & {\footnotesize\texttt{notification::\allowbreak{}}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP :6379}} & \'Ev\'enements OTP, identifiants provisoires, statut compte \\
+
 {\footnotesize\texttt{boutique::}\newline\texttt{gestionCommandes}} & {\footnotesize\texttt{livraison::}\newline\texttt{gestionCreneauxHoraires}} & {\footnotesize HTTP \texttt{/internal/\allowbreak creneaux/*}} & Disponibilit\'e, r\'eservation TTL 15\,min, lib\'eration \\
-\hline
+
 {\footnotesize\texttt{boutique::}\newline\texttt{gestionCommandes}} & {\footnotesize\texttt{paiement::}\newline\texttt{gestionRemboursements}} & {\footnotesize HTTP \texttt{/internal/\allowbreak paiements/\allowbreak refund}} & Remboursement suite \`a annulation de commande pay\'ee \\
-\hline
-{\footnotesize\texttt{boutique::}\newline\texttt{gestionCommandes}} & {\footnotesize\texttt{notification::}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Confirmation, pr\'eparation, annulation commande \\
-\hline
-{\footnotesize\texttt{boutique::}\newline\texttt{gestionProduitsStocks}} & {\footnotesize\texttt{notification::}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP :6379}} & Alerte stock critique / rupture \\
-\hline
+
+{\footnotesize\texttt{boutique::}\newline\texttt{gestionCommandes}} & {\footnotesize\texttt{notification::\allowbreak{}}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Confirmation, pr\'eparation, annulation commande \\
+
+{\footnotesize\texttt{boutique::}\newline\texttt{gestionProduitsStocks}} & {\footnotesize\texttt{notification::\allowbreak{}}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP :6379}} & Alerte stock critique / rupture \\
+
 {\footnotesize\texttt{paiement::}\newline\texttt{webhooksSecurises}} & {\footnotesize\texttt{boutique::}\newline\texttt{gestionCommandes}} & {\footnotesize HTTP \texttt{/internal/\allowbreak .../payment-\allowbreak confirmed}} & Confirmation paiement (reprise Outbox) + g\'en\'eration PIN \\
-\hline
-{\footnotesize\texttt{paiement::}\newline\texttt{journalisationComptable}} & {\footnotesize\texttt{notification::}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Re\c{c}u paiement, \'echec, remboursement \\
-\hline
+
+{\footnotesize\texttt{paiement::}\newline\texttt{journalisationComptable}} & {\footnotesize\texttt{notification::\allowbreak{}}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Re\c{c}u paiement, \'echec, remboursement \\
+
 {\footnotesize\texttt{livraison::}\newline\texttt{gestionIncidents\allowbreak ChaineChaud}} & {\footnotesize\texttt{boutique::}\newline\texttt{gestionCommandes}} & {\footnotesize HTTP \texttt{/internal/\allowbreak .../verify-pin}\newline\& \texttt{/status}} & V\'erification PIN remise + transition statut commande \\
-\hline
+
 {\footnotesize\texttt{livraison::}\newline\texttt{gestionIncidents\allowbreak ChaineChaud}} & {\footnotesize\texttt{paiement::}\newline\texttt{gestionRemboursements}} & {\footnotesize HTTP \texttt{/internal/\allowbreak paiements/\allowbreak refund}} & Remboursement suite \`a incident / repas non conforme \\
-\hline
-{\footnotesize\texttt{livraison::}\newline\texttt{gestionIncidents\allowbreak ChaineChaud}} & {\footnotesize\texttt{notification::}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Prise en charge, remise, incident, annulation course \\
-\hline
-{\footnotesize\textbf{\texttt{ia::}\newline\texttt{accesBaseLectureSeule}}} & {\footnotesize\textbf{Vues RO}\newline(\texttt{boutique}, \texttt{livraison})} & {\footnotesize\textbf{PostgreSQL \texttt{:5432}}\newline(\texttt{ia\_readonly})} & \textbf{Lecture seule sans PII : catalogue, ventes agr\'eg\'ees, avis, cr\'eneaux/zones} \\
-\hline
-\caption{Matrice exacte des communications inter-modules au niveau package (v4.0)}
+
+{\footnotesize\texttt{livraison::}\newline\texttt{gestionIncidents\allowbreak ChaineChaud}} & {\footnotesize\texttt{notification::\allowbreak{}}\newline\texttt{consommationEvenements}} & {\footnotesize Redis \texttt{RESP} (Outbox)} & Prise en charge, remise, incident, annulation course \\
+
+{\footnotesize\textbf{\texttt{boutique::}\newline\texttt{shop/ia.py}}} & {\footnotesize\textbf{Moteur IA externe}} & {\footnotesize\textbf{HTTPS}} & \textbf{Recommandations (synchrone), \'ev\'enements (outbox), catalogue lu par l'IA} \\
+
+\hiderowcolors
+\caption{Matrice exacte des communications inter-modules au niveau package (v4.0)}\\
 \end{longtable}
+\okrows
 
 % ==============================================================================
 % CHAPITRE 4 : MICROSERVICE AUTH
@@ -548,39 +455,39 @@ La figure~\ref{fig:comm-pkg} et le tableau ci-dessous identifient explicitement 
 
 {\footnotesize\raggedright\begin{itemize}[leftmargin=1.2em, itemsep=1.2pt]
     \item \texttt{role\_acteur}(\pk{id\_role}, code\_role \textit{[UNIQUE]}, libelle, permissions\_json)
-    \item \texttt{compte\_utilisateur}(\pk{id\_utilisateur}, \fk{id\_role}, nom, prenom, telephone \textit{[UNIQUE]}, email \textit{[UNIQUE, NULL]}, mot\_de\_passe\_hache, statut\_compte, langue\_preferee, doit\_changer\_mdp, expiration\_provisoire, tentatives\_echec\_connexion, bloque\_jusqua, date\_inscription)
-    \item \texttt{verification\_otp}(\pk{id\_otp}, \fk{id\_utilisateur}, telephone\_cible, code\_hache, motif, nombre\_tentatives, date\_expiration, est\_consomme)
-    \item \texttt{jeton\_rafraichissement}(\pk{id\_jeton}, \fk{id\_utilisateur}, identifiant\_jti \textit{[UNIQUE]}, derniere\_activite, date\_expiration, est\_revoque)
-    \item \texttt{journal\_activite}(\pk{id\_journal}, \fk{id\_utilisateur} \textit{[NULL]}, type\_action, adresse\_ip, details\_json, horodatage)
+    \item \texttt{compte\_\allowbreak{}utilisateur}(\pk{id\_utilisateur}, \fk{id\_role}, nom, prenom, telephone \textit{[UNIQUE]}, email \textit{[UNIQUE, NULL]}, mot\_de\_passe\_hache, statut\_compte, langue\_preferee, doit\_changer\_mdp, expiration\_provisoire, tentatives\_echec\_connexion, bloque\_jusqua, date\_inscription)
+    \item \texttt{verification\_\allowbreak{}otp}(\pk{id\_otp}, \fk{id\_utilisateur}, telephone\_cible, code\_hache, motif, nombre\_tentatives, date\_expiration, est\_consomme)
+    \item \texttt{jeton\_\allowbreak{}rafraichissement}(\pk{id\_jeton}, \fk{id\_utilisateur}, identifiant\_jti \textit{[UNIQUE]}, derniere\_activite, date\_expiration, est\_revoque)
+    \item \texttt{journal\_\allowbreak{}activite}(\pk{id\_journal}, \fk{id\_utilisateur} \textit{[NULL]}, type\_action, adresse\_ip, details\_json, horodatage)
 \end{itemize}}
 
 \section{Description des API REST (\texttt{Auth} --- 20 endpoints)}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}p{5.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{M\'eth.} & \textbf{URI} & \textbf{Fonction} & \textbf{Retours} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.48cm}>{\raggedright\arraybackslash}p{5.73cm}>{\raggedright\arraybackslash}p{5.18cm}>{\raggedright\arraybackslash}p{2.03cm}}
+
+\rowcolor{okvert} \okth{M\'eth.} & \okth{URI} & \okth{Fonction} & \okth{Retours} \\
+
 \endhead
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys} & Lister les clés d'application & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys} & Générer une nouvelle clé d'application X-App-Key & 201 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys/\allowbreak \{id\_application\}} & Révoquer une clé d'application X-App-Key & 204 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys/\allowbreak \{id\_application\}/\allowbreak rotate} & Régénérer (rotation) une clé d'application X-App-Key & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password} & Changer son mot de passe & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak login} & Se connecter & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak logout} & Se déconnecter & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak refresh} & Renouveler le jeton d'accès & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak register} & Créer un compte client & 201 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak resend-otp} & Renvoyer le code OTP & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak verify-otp} & Valider le numéro de téléphone avec le code OTP & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users} & Rechercher et lister les comptes & 200 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak me} & Supprimer mon compte & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak me} & Consulter mon profil & 200 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak me} & Modifier mon profil & 200, 202 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak staff} & Lister le personnel & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak staff} & Créer un compte de personnel & 201 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak staff/\allowbreak \{id\_utilisateur\}} & Modifier un compte de personnel & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{id\_utilisateur\}} & Consulter la fiche d'un compte & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{id\_utilisateur\}/\allowbreak statut} & Suspendre ou réactiver un compte & 200 \\ \hline
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys} & Lister les clés d'application & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys} & Générer une nouvelle clé d'application X-App-Key & 201 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys/\allowbreak \{id\_application\}} & Révoquer une clé d'application X-App-Key & 204 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak app-keys/\allowbreak \{id\_application\}/\allowbreak rotate} & Régénérer (rotation) une clé d'application X-App-Key & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password} & Changer son mot de passe & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak login} & Se connecter & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak logout} & Se déconnecter & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak refresh} & Renouveler le jeton d'accès & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak register} & Créer un compte client & 201 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak resend-otp} & Renvoyer le code OTP & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak verify-otp} & Valider le numéro de téléphone avec le code OTP & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users} & Rechercher et lister les comptes & 200 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak me} & Supprimer mon compte & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak me} & Consulter mon profil & 200 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak me} & Modifier mon profil & 200, 202 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak staff} & Lister le personnel & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak staff} & Créer un compte de personnel & 201 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak staff/\allowbreak \{id\_utilisateur\}} & Modifier un compte de personnel & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{id\_utilisateur\}} & Consulter la fiche d'un compte & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{id\_utilisateur\}/\allowbreak statut} & Suspendre ou réactiver un compte & 200 \\
 \end{longtable}
 
 \section{Diagrammes de s\'equence et d'activit\'e par endpoint (\texttt{Auth})}
@@ -842,12 +749,12 @@ POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{i
 
 {\footnotesize\raggedright\textbf{Collaborations :}
 \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
-    \item \texttt{gestionCommandes} $\leftrightarrow$ \texttt{livraison::\allowbreak gestionCreneauxHoraires} (\texttt{/internal/creneaux/*}) ;
+    \item \texttt{gestionCommandes} $\leftrightarrow$ \texttt{livraison::\allowbreak gestionCreneauxHoraires} (\texttt{/\allowbreak{}internal/\allowbreak{}creneaux/\allowbreak{}*}) ;
     \item \texttt{livraison::\allowbreak gestionIncidentsChaineChaud} $\rightarrow$ \texttt{gestionCommandes} (\texttt{/verify-pin}, \texttt{/status}) ;
-    \item \texttt{paiement::\allowbreak webhooksSecurises} $\rightarrow$ \texttt{gestionCommandes} (\texttt{/payment-confirmed}) ;
+    \item \texttt{paiement::\allowbreak webhooksSecurises} $\rightarrow$ \texttt{gestionCommandes} (\texttt{/\allowbreak{}payment-confirmed}) ;
     \item \texttt{gestionCommandes} $\rightarrow$ \texttt{paiement::\allowbreak gestionRemboursements} (\texttt{/refund}) ;
     \item \texttt{gestionCommandes} \& \texttt{gestionProduitsStocks} $\rightarrow$ \texttt{notification::\allowbreak consommationEvenements} (Redis) ;
-    \item \texttt{ia::\allowbreak accesBaseLectureSeule} lit les vues RO sans PII.
+    \item \texttt{shop/\allowbreak ia.py} échange en HTTPS avec le moteur IA externe (chapitre~\ref{chap:ia}).
 \end{itemize}}
 
 \section{Mod\`ele Logique de Donn\'ees (MLD --- \texttt{schema\_boutique})}
@@ -863,57 +770,57 @@ POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{i
 {\footnotesize\raggedright\begin{itemize}[leftmargin=1.2em, itemsep=1.2pt]
     \item \texttt{fournisseur}(\pk{id\_fournisseur}, \xref{id\_utilisateur\_ref} \textit{[UNIQUE]}, nom\_etablissement, telephone, adresse, nom\_responsable, statut)
     \item \texttt{menu}(\pk{id\_menu}, nom \textit{[UNIQUE]}, categorie, description, image\_url, statut) $\cdot$ \texttt{accompagnement}(\pk{id\_accompagnement}, nom, poids\_net\_g, actif) $\cdot$ \texttt{supplement}(\pk{id\_supplement}, nom, unite, prix\_fcfa, qte\_max\_par\_plat)
-    \item \textit{Tables de jonction N--M :} \texttt{menu\_accompagnement}(\pk{\#id\_menu}, \pk{\#id\_accompagnement}) $\cdot$ \texttt{menu\_supplement}(\pk{\#id\_menu}, \pk{\#id\_supplement}) $\cdot$ \texttt{offre\_produit}(\pk{\#id\_offre}, \pk{\#id\_produit}) $\cdot$ \texttt{offre\_menu}(\pk{\#id\_offre}, \pk{\#id\_menu})
+    \item \textit{Tables de jonction N--M :} \texttt{menu\_\allowbreak{}accompagnement}(\pk{\#id\_menu}, \pk{\#id\_accompagnement}) $\cdot$ \texttt{menu\_\allowbreak{}supplement}(\pk{\#id\_menu}, \pk{\#id\_supplement}) $\cdot$ \texttt{offre\_\allowbreak{}produit}(\pk{\#id\_offre}, \pk{\#id\_produit}) $\cdot$ \texttt{offre\_menu}(\pk{\#id\_offre}, \pk{\#id\_menu})
     \item \texttt{produit}(\pk{id\_produit}, \fk{id\_menu}, \fk{id\_fournisseur}, nom, prix\_fcfa, poids\_net\_g, unite\_vente, composition, allergenes, stock\_disponible, stock\_reserve, stock\_seuil\_critique, statut\_publication, version)
-    \item \texttt{offre\_promotionnelle}(\pk{id\_offre}, nom, type\_reduction, valeur, date\_debut, date\_fin, statut)
+    \item \texttt{offre\_\allowbreak{}promotionnelle}(\pk{id\_offre}, nom, type\_reduction, valeur, date\_debut, date\_fin, statut)
     \item \texttt{avis}(\pk{id\_avis}, \fk{id\_produit}, \fk{id\_commande}, \xref{id\_client\_ref}, note, commentaire, statut\_moderation, achat\_verifie, date\_publication) --- \textit{\texttt{UNIQUE}(id\_produit, id\_commande, id\_client\_ref) (\texttt{R-04})}
     \item \texttt{panier}(\pk{id\_panier}, \xref{id\_client\_ref} \textit{[NULL]}, jeton\_visiteur \textit{[UNIQUE]}, date\_expiration) $\cdot$ \texttt{ligne\_panier}(\pk{id\_ligne\_panier}, \fk{id\_panier}, \fk{id\_produit}, \fk{id\_accompagnement} \textit{[NULL]}, quantite, supplements\_json)
     \item \texttt{commande}(\pk{id\_commande}, \xref{id\_client\_ref} \textit{[NULL]}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref} \textit{[NULL]}, \fk{id\_offre\_promo} \textit{[NULL]}, reference \textit{[UNIQUE]}, nom\_visiteur, tel\_visiteur, mode\_remise, canal\_vente \textit{[EN\_LIGNE$\mid$VENTE\_DIRECTE]}, montant\_produits, frais\_livraison, montant\_remise, montant\_total, statut\_commande, code\_remise\_hache, expire\_reservation\_a, date\_commande)
-    \item \texttt{ligne\_commande}(\pk{id\_ligne\_commande}, \fk{id\_commande}, \fk{id\_produit}, \fk{id\_accompagnement} \textit{[NULL]}, nom\_produit\_snapshot, prix\_unitaire\_snapshot, montant\_remise\_ligne, nom\_accomp\_snapshot, quantite, sous\_total)
-    \item \texttt{ligne\_commande\_supplement}(\pk{id\_ligne\_supplement}, \fk{id\_ligne\_commande}, \fk{id\_supplement}, nom\_supp\_snapshot, quantite, prix\_unitaire\_snapshot, sous\_total)
-    \item \texttt{historique\_statut\_commande}(\pk{id\_historique}, \fk{id\_commande}, ancien\_statut, nouveau\_statut, \xref{auteur\_ref} \textit{[NULL]}, horodatage)
-    \item \texttt{evenement\_outbox}(\pk{id\_evenement}, type\_evenement, charge\_json, statut\_publication, nb\_tentatives, prochaine\_tentative, publie\_a, date\_creation)
+    \item \texttt{ligne\_\allowbreak{}commande}(\pk{id\_ligne\_commande}, \fk{id\_commande}, \fk{id\_produit}, \fk{id\_accompagnement} \textit{[NULL]}, nom\_produit\_snapshot, prix\_unitaire\_snapshot, montant\_remise\_ligne, nom\_accomp\_snapshot, quantite, sous\_total)
+    \item \texttt{ligne\_\allowbreak{}commande\_\allowbreak{}supplement}(\pk{id\_ligne\_supplement}, \fk{id\_ligne\_commande}, \fk{id\_supplement}, nom\_supp\_snapshot, quantite, prix\_unitaire\_snapshot, sous\_total)
+    \item \texttt{historique\_\allowbreak{}statut\_\allowbreak{}commande}(\pk{id\_historique}, \fk{id\_commande}, ancien\_statut, nouveau\_statut, \xref{auteur\_ref} \textit{[NULL]}, horodatage)
+    \item \texttt{evenement\_\allowbreak{}outbox}(\pk{id\_evenement}, type\_evenement, charge\_json, statut\_publication, nb\_tentatives, prochaine\_tentative, publie\_a, date\_creation)
 \end{itemize}}
 
 \section{Description des API REST (\texttt{Boutique} --- 32 endpoints)}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}p{5.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{M\'eth.} & \textbf{URI} & \textbf{Fonction} & \textbf{Retours} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.48cm}>{\raggedright\arraybackslash}p{5.73cm}>{\raggedright\arraybackslash}p{5.18cm}>{\raggedright\arraybackslash}p{2.03cm}}
+
+\rowcolor{okvert} \okth{M\'eth.} & \okth{URI} & \okth{Fonction} & \okth{Retours} \\
+
 \endhead
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak tableau-de-bord} & Tableau de bord administrateur & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak avis} & Moderer et consulter les avis & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes} & Lister les commandes & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes} & Passer une commande & 201 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak suivi} & Suivre une commande en tant que visiteur & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}} & Consulter une commande & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak annuler} & Annuler une commande & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak livraison} & Retrouver la livraison d'une commande & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak paiement} & Retrouver le paiement d'une commande & 200 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak preparation} & Faire avancer la preparation d'une commande & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak fournisseur/\allowbreak tableau-de-bord} & Tableau de bord fournisseur & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus} & Lister les menus & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus} & Creer un menu & 201 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak options} & Lister les accompagnements et supplements & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak options} & Creer un accompagnement ou un supplement & 201 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak \{id\_menu\}} & Supprimer un menu & 204 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak \{id\_menu\}} & Modifier un menu & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes} & Consulter son panier & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes} & Ajouter un produit au panier & 201 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes/\allowbreak \{id\_ligne\}} & Retirer une ligne du panier & 200 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes/\allowbreak \{id\_ligne\}} & Modifier la quantite d'une ligne du panier & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits} & Lister les produits & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits} & Creer un produit & 201 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}} & Retirer un produit & 204 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}} & Consulter un produit & 200 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}} & Modifier un produit & 200 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}/\allowbreak avis} & Supprimer un avis & 204 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}/\allowbreak avis} & Lister les avis d'un produit & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}/\allowbreak avis} & Publier un avis & 201 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak promotions} & Lister les promotions & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak promotions} & Creer une promotion & 201 \\ \hline
-DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak promotions/\allowbreak \{id\_offre\}} & Supprimer une promotion & 204 \\ \hline
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak admin/\allowbreak tableau-de-bord} & Tableau de bord administrateur & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak avis} & Moderer et consulter les avis & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes} & Lister les commandes & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes} & Passer une commande & 201 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak suivi} & Suivre une commande en tant que visiteur & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}} & Consulter une commande & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak annuler} & Annuler une commande & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak livraison} & Retrouver la livraison d'une commande & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak paiement} & Retrouver le paiement d'une commande & 200 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak commandes/\allowbreak \{id\_commande\}/\allowbreak preparation} & Faire avancer la preparation d'une commande & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak fournisseur/\allowbreak tableau-de-bord} & Tableau de bord fournisseur & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus} & Lister les menus & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus} & Creer un menu & 201 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak options} & Lister les accompagnements et supplements & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak options} & Creer un accompagnement ou un supplement & 201 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak \{id\_menu\}} & Supprimer un menu & 204 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak menus/\allowbreak \{id\_menu\}} & Modifier un menu & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes} & Consulter son panier & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes} & Ajouter un produit au panier & 201 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes/\allowbreak \{id\_ligne\}} & Retirer une ligne du panier & 200 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak panier/\allowbreak lignes/\allowbreak \{id\_ligne\}} & Modifier la quantite d'une ligne du panier & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits} & Lister les produits & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits} & Creer un produit & 201 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}} & Retirer un produit & 204 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}} & Consulter un produit & 200 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}} & Modifier un produit & 200 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}/\allowbreak avis} & Supprimer un avis & 204 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}/\allowbreak avis} & Lister les avis d'un produit & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak produits/\allowbreak \{id\_produit\}/\allowbreak avis} & Publier un avis & 201 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak promotions} & Lister les promotions & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak promotions} & Creer une promotion & 201 \\
+DELETE & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak promotions/\allowbreak \{id\_offre\}} & Supprimer une promotion & 204 \\
 \end{longtable}
 
 \section{Diagrammes de s\'equence et d'activit\'e par endpoint (\texttt{Boutique})}
@@ -1319,8 +1226,8 @@ Initier paiement en ligne (\textbf{MTN MoMo}, \textbf{Orange Money}, \textbf{San
 
 {\footnotesize\raggedright\textbf{Collaborations :}
 \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
-    \item \texttt{webhooksSecurises} $\rightarrow$ \texttt{boutique::\allowbreak gestionCommandes} (\texttt{/internal/commandes/\{id\}/payment-confirmed}) ;
-    \item \texttt{boutique::\allowbreak gestionCommandes} \& \texttt{livraison::\allowbreak gestionIncidentsChaineChaud} $\rightarrow$ \texttt{gestionRemboursements} (\texttt{/internal/paiements/refund}) ;
+    \item \texttt{webhooksSecurises} $\rightarrow$ \texttt{boutique::\allowbreak gestionCommandes} (\texttt{/\allowbreak{}internal/\allowbreak{}commandes/\allowbreak{}\{id\}/\allowbreak{}payment-confirmed}) ;
+    \item \texttt{boutique::\allowbreak gestionCommandes} \& \texttt{livraison::\allowbreak gestionIncidentsChaineChaud} $\rightarrow$ \texttt{gestionRemboursements} (\texttt{/\allowbreak{}internal/\allowbreak{}paiements/\allowbreak{}refund}) ;
     \item \texttt{journalisationComptable} $\rightarrow$ \texttt{notification::\allowbreak consommationEvenements} (Redis).
 \end{itemize}}
 
@@ -1334,25 +1241,25 @@ Initier paiement en ligne (\textbf{MTN MoMo}, \textbf{Orange Money}, \textbf{San
 
 {\footnotesize\raggedright\begin{itemize}[leftmargin=1.2em, itemsep=1.2pt]
     \item \texttt{paiement}(\pk{id\_paiement}, \xref{id\_commande\_ref}, reference\_transaction \textit{[UNIQUE]}, cle\_idempotence \textit{[UNIQUE]}, montant\_fcfa, devise, mode\_paiement, operateur, statut\_paiement, reference\_operateur, id\_evenement\_operateur \textit{[UNIQUE, NULL]}, motif\_echec, date\_paiement)
-    \item \texttt{ecriture\_comptable}(\pk{id\_ecriture}, \fk{id\_paiement}, reference\_comptable \textit{[UNIQUE]}, type\_ecriture, montant\_fcfa, horodatage)
+    \item \texttt{ecriture\_\allowbreak{}comptable}(\pk{id\_ecriture}, \fk{id\_paiement}, reference\_comptable \textit{[UNIQUE]}, type\_ecriture, montant\_fcfa, horodatage)
     \item \texttt{remboursement}(\pk{id\_remboursement}, \fk{id\_paiement}, motif, montant\_rembourse\_fcfa, statut\_remboursement, date\_demande, date\_traitement)
-    \item \texttt{evenement\_outbox}(\pk{id\_evenement}, type\_evenement, charge\_json, statut\_publication, nb\_tentatives, prochaine\_tentative, publie\_a, date\_creation)
+    \item \texttt{evenement\_\allowbreak{}outbox}(\pk{id\_evenement}, type\_evenement, charge\_json, statut\_publication, nb\_tentatives, prochaine\_tentative, publie\_a, date\_creation)
 \end{itemize}}
 
 \section{Description des API REST (\texttt{Paiement} --- 7 endpoints)}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}p{5.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{M\'eth.} & \textbf{URI} & \textbf{Fonction} & \textbf{Retours} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.48cm}>{\raggedright\arraybackslash}p{5.73cm}>{\raggedright\arraybackslash}p{5.18cm}>{\raggedright\arraybackslash}p{2.03cm}}
+
+\rowcolor{okvert} \okth{M\'eth.} & \okth{URI} & \okth{Fonction} & \okth{Retours} \\
+
 \endhead
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements} & Lister tous les paiements & 200, 401, 403 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements} & Initier le paiement d'une commande & 201, 202, 409, 422 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements/\allowbreak \{id\_paiement\}} & Consulter un paiement & 200, 403, 404 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements/\allowbreak \{id\_paiement\}/\allowbreak encaisser-especes} & Encaisser un paiement en espèces & 200, 403, 404, 409 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements/\allowbreak \{id\_paiement\}/\allowbreak rembourser} & Rembourser un paiement (administrateur) & 200, 202, 403, 404, 409, 422 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak momo} & Recevoir une notification de paiement d'un opérateur & 200, 401, 404 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak om} & Recevoir une notification de paiement d'un opérateur & 200, 401, 404 \\ \hline
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements} & Lister tous les paiements & 200, 401, 403 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements} & Initier le paiement d'une commande & 201, 202, 409, 422 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements/\allowbreak \{id\_paiement\}} & Consulter un paiement & 200, 403, 404 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements/\allowbreak \{id\_paiement\}/\allowbreak encaisser-especes} & Encaisser un paiement en espèces & 200, 403, 404, 409 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak paiements/\allowbreak \{id\_paiement\}/\allowbreak rembourser} & Rembourser un paiement (administrateur) & 200, 202, 403, 404, 409, 422 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak momo} & Recevoir une notification de paiement d'un opérateur & 200, 401, 404 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak om} & Recevoir une notification de paiement d'un opérateur & 200, 401, 404 \\
 \end{longtable}
 
 \section{Diagrammes de s\'equence et d'activit\'e par endpoint (\texttt{Paiement})}
@@ -1458,11 +1365,10 @@ POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak 
 
 {\footnotesize\raggedright\textbf{Collaborations :}
 \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
-    \item \texttt{boutique::\allowbreak gestionCommandes} $\leftrightarrow$ \texttt{gestionCreneauxHoraires} (\texttt{/internal/creneaux/*}) ;
+    \item \texttt{boutique::\allowbreak gestionCommandes} $\leftrightarrow$ \texttt{gestionCreneauxHoraires} (\texttt{/\allowbreak{}internal/\allowbreak{}creneaux/\allowbreak{}*}) ;
     \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{boutique::\allowbreak gestionCommandes} (\texttt{/verify-pin}, \texttt{/status}) ;
-    \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{paiement::\allowbreak gestionRemboursements} (\texttt{/internal/paiements/refund}) ;
+    \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{paiement::\allowbreak gestionRemboursements} (\texttt{/\allowbreak{}internal/\allowbreak{}paiements/\allowbreak{}refund}) ;
     \item \texttt{gestionIncidentsChaineChaud} $\rightarrow$ \texttt{notification::\allowbreak consommationEvenements} (Redis) ;
-    \item \texttt{ia::\allowbreak accesBaseLectureSeule} lit \texttt{vue\_ia\_creneaux\_zones}.
 \end{itemize}}
 
 \section{Mod\`ele Logique de Donn\'ees (MLD --- \texttt{schema\_livraison})}
@@ -1474,46 +1380,46 @@ POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak webhooks/\allowbreak 
 \end{figure}
 
 {\footnotesize\raggedright\begin{itemize}[leftmargin=1.2em, itemsep=1.2pt]
-    \item \texttt{zone\_livraison}(\pk{id\_zone}, nom\_zone \textit{[UNIQUE]}, tarif\_fcfa, duree\_max\_min, max\_arrets\_autorises, active)
-    \item \texttt{creneau\_horaire}(\pk{id\_creneau}, jour\_semaine, date\_specifique, heure\_debut, heure\_fin, capacite\_max, reservations\_actuelles, statut\_creneau)
-    \item \texttt{reservation\_creneau}(\pk{id\_reservation}, \fk{id\_creneau}, \xref{id\_commande\_ref} \textit{[UNIQUE]}, statut\_reservation, expire\_a, date\_creation)
+    \item \texttt{zone\_\allowbreak{}livraison}(\pk{id\_zone}, nom\_zone \textit{[UNIQUE]}, tarif\_fcfa, duree\_max\_min, max\_arrets\_autorises, active)
+    \item \texttt{creneau\_\allowbreak{}horaire}(\pk{id\_creneau}, jour\_semaine, date\_specifique, heure\_debut, heure\_fin, capacite\_max, reservations\_actuelles, statut\_creneau)
+    \item \texttt{reservation\_\allowbreak{}creneau}(\pk{id\_reservation}, \fk{id\_creneau}, \xref{id\_commande\_ref} \textit{[UNIQUE]}, statut\_reservation, expire\_a, date\_creation)
     \item \texttt{livreur}(\pk{id\_livreur}, \xref{id\_utilisateur\_ref} \textit{[UNIQUE]}, \fk{id\_zone\_principale}, nom, prenom, telephone, vehicule, plaque\_immatriculation, disponibilite, statut)
-    \item \texttt{tournee\_livraison}(\pk{id\_tournee}, \fk{id\_livreur}, \fk{id\_zone}, date\_tournee, statut\_tournee)
+    \item \texttt{tournee\_\allowbreak{}livraison}(\pk{id\_tournee}, \fk{id\_livreur}, \fk{id\_zone}, date\_tournee, statut\_tournee)
     \item \texttt{livraison}(\pk{id\_livraison}, \xref{id\_commande\_ref} \textit{[UNIQUE]}, \fk{id\_livreur} \textit{[NULL]}, \fk{id\_creneau}, \fk{id\_zone}, \fk{id\_tournee} \textit{[NULL]}, date\_livraison, heure\_prise\_en\_charge, heure\_remise, frais\_livraison, statut\_livraison, nom\_destinataire, tel\_destinataire, preuve\_remise, integrite\_scelle, temp\_depart\_c, temp\_arrivee\_c, code\_remise\_valide, tentatives\_pin, version)
-    \item \texttt{position\_gps}(\pk{id\_position}, \fk{id\_livraison}, latitude, longitude, horodatage) $\cdot$ \texttt{incident\_livraison}(\pk{id\_incident}, \fk{id\_livraison}, type\_incident, description, decision\_admin, repas\_isole, date\_signalement)
-    \item \texttt{evenement\_outbox}(\pk{id\_evenement}, type\_evenement, charge\_json, statut\_publication, nb\_tentatives, prochaine\_tentative, publie\_a, date\_creation)
+    \item \texttt{position\_gps}(\pk{id\_position}, \fk{id\_livraison}, latitude, longitude, horodatage) $\cdot$ \texttt{incident\_\allowbreak{}livraison}(\pk{id\_incident}, \fk{id\_livraison}, type\_incident, description, decision\_admin, repas\_isole, date\_signalement)
+    \item \texttt{evenement\_\allowbreak{}outbox}(\pk{id\_evenement}, type\_evenement, charge\_json, statut\_publication, nb\_tentatives, prochaine\_tentative, publie\_a, date\_creation)
 \end{itemize}}
 
 \section{Description des API REST (\texttt{Livraison} --- 23 endpoints)}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}p{5.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{M\'eth.} & \textbf{URI} & \textbf{Fonction} & \textbf{Retours} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.48cm}>{\raggedright\arraybackslash}p{5.73cm}>{\raggedright\arraybackslash}p{5.18cm}>{\raggedright\arraybackslash}p{2.03cm}}
+
+\rowcolor{okvert} \okth{M\'eth.} & \okth{URI} & \okth{Fonction} & \okth{Retours} \\
+
 \endhead
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak creneaux} & Lister les créneaux de livraison & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak creneaux} & Créer un créneau de livraison & 201 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak creneaux/\allowbreak \{id\_creneau\}} & Modifier un créneau de livraison & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak incidents} & Lister les incidents de livraison & 200 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak incidents/\allowbreak \{id\_incident\}} & Enregistrer la décision sur un incident & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons} & Lister toutes les livraisons & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak active} & Consulter ma course en cours & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak disponibles} & Lister les courses disponibles & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak historique} & Consulter mon historique de courses & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak suivi} & Suivre une livraison (par référence) & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak tournee} & Consulter ma tournée du jour & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}} & Consulter le détail d'une livraison & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak accepter} & Accepter une course & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak annuler} & Annuler une livraison & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak incidents} & Signaler un incident de livraison & 201 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak position} & Envoyer ma position GPS & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak suivi} & Suivre une livraison (par identifiant) & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak terminer} & Terminer une livraison & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livreurs/\allowbreak me} & Consulter mon profil livreur & 200 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livreurs/\allowbreak me} & Changer ma disponibilité & 200 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak zones} & Lister les zones de livraison & 200 \\ \hline
-POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak zones} & Créer une zone de livraison & 201 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{id\_zone\}} & Modifier une zone de livraison & 200 \\ \hline
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak creneaux} & Lister les créneaux de livraison & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak creneaux} & Créer un créneau de livraison & 201 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak creneaux/\allowbreak \{id\_creneau\}} & Modifier un créneau de livraison & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak incidents} & Lister les incidents de livraison & 200 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak incidents/\allowbreak \{id\_incident\}} & Enregistrer la décision sur un incident & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons} & Lister toutes les livraisons & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak active} & Consulter ma course en cours & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak disponibles} & Lister les courses disponibles & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak historique} & Consulter mon historique de courses & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak suivi} & Suivre une livraison (par référence) & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak tournee} & Consulter ma tournée du jour & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}} & Consulter le détail d'une livraison & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak accepter} & Accepter une course & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak annuler} & Annuler une livraison & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak incidents} & Signaler un incident de livraison & 201 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak position} & Envoyer ma position GPS & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak suivi} & Suivre une livraison (par identifiant) & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livraisons/\allowbreak \{id\_livraison\}/\allowbreak terminer} & Terminer une livraison & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livreurs/\allowbreak me} & Consulter mon profil livreur & 200 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak livreurs/\allowbreak me} & Changer ma disponibilité & 200 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak zones} & Lister les zones de livraison & 200 \\
+POST & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak zones} & Créer une zone de livraison & 201 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{id\_zone\}} & Modifier une zone de livraison & 200 \\
 \end{longtable}
 
 \section{Diagrammes de s\'equence et d'activit\'e par endpoint (\texttt{Livraison})}
@@ -1823,22 +1729,22 @@ Envoi asynchrone OTP \& identifiants provisoires (\texttt{UC-01}, \texttt{UC-04}
 \end{figure}
 
 {\footnotesize\raggedright\begin{itemize}[leftmargin=1.2em, itemsep=1.2pt]
-    \item \texttt{modele\_notification}(\pk{id\_modele}, code\_evenement, langue, canal, sujet, corps\_template, actif)
+    \item \texttt{modele\_\allowbreak{}notification}(\pk{id\_modele}, code\_evenement, langue, canal, sujet, corps\_template, actif)
     \item \texttt{notification}(\pk{id\_notification}, \fk{id\_modele}, \xref{id\_utilisateur\_ref} \textit{[NULL]}, id\_evenement\_source, canal, contact\_destinataire, langue\_utilisee, contenu\_rendu, statut\_envoi, est\_lue, date\_creation) --- \textit{\texttt{UNIQUE}(id\_evenement\_source, canal, contact\_destinataire)}
-    \item \texttt{tentative\_envoi}(\pk{id\_tentative}, \fk{id\_notification}, numero\_tentative, code\_reponse\_passerelle, message\_erreur, date\_tentative, prochaine\_tentative)
+    \item \texttt{tentative\_\allowbreak{}envoi}(\pk{id\_tentative}, \fk{id\_notification}, numero\_tentative, code\_reponse\_passerelle, message\_erreur, date\_tentative, prochaine\_tentative)
 \end{itemize}}
 
 \section{Description des API REST (\texttt{Notification} --- 4 endpoints)}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}p{5.6cm}|>{\raggedright\arraybackslash}p{2.2cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{M\'eth.} & \textbf{URI} & \textbf{Fonction} & \textbf{Retours} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.48cm}>{\raggedright\arraybackslash}p{5.73cm}>{\raggedright\arraybackslash}p{5.18cm}>{\raggedright\arraybackslash}p{2.03cm}}
+
+\rowcolor{okvert} \okth{M\'eth.} & \okth{URI} & \okth{Fonction} & \okth{Retours} \\
+
 \endhead
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications} & Lister mes notifications & 200, 401 \\ \hline
-GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak templates/\allowbreak \{code\}} & Consulter les modèles d'un événement & 200, 401, 403, 422 \\ \hline
-PUT & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak templates/\allowbreak \{code\}} & Créer ou modifier un modèle de notification & 200, 401, 403, 422 \\ \hline
-PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak \{id\_notification\}/\allowbreak lire} & Marquer une notification comme lue & 200, 401, 403, 404 \\ \hline
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications} & Lister mes notifications & 200, 401 \\
+GET & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak templates/\allowbreak \{code\}} & Consulter les modèles d'un événement & 200, 401, 403, 422 \\
+PUT & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak templates/\allowbreak \{code\}} & Créer ou modifier un modèle de notification & 200, 401, 403, 422 \\
+PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak \{id\_notification\}/\allowbreak lire} & Marquer une notification comme lue & 200, 401, 403, 404 \\
 \end{longtable}
 
 \section{Diagrammes de s\'equence et d'activit\'e par endpoint (\texttt{Notification})}
@@ -1892,25 +1798,43 @@ PATCH & \texttt{/\allowbreak api/\allowbreak v1/\allowbreak notifications/\allow
 \end{figure}
 \clearpage
 
+\chapter{Déploiement sur AWS Elastic Beanstalk et chaîne Jenkins}\label{chap:deploiement}
+Ce chapitre reprend le cahier de déploiement (\texttt{cahier\_\allowbreak{}deploiement.\allowbreak{}pdf}). Ses renvois « section N.M » suivent la numérotation de ce cahier.
+
 \input{deploiement}
 
-\chapter{Module IA (Acc\`es lecture seule PostgreSQL uniquement)}
+\chapter{Module IA : intégration avec le moteur externe}\label{chap:ia}
 
-\section{P\'erim\`etre retenu en version actuelle (\texttt{v4.0})}
+\section{Périmètre réel au 27 décembre 2026}
 
-\begin{warnbox}{D\'ecision d'architecture valid\'ee : services IA non consomm\'es}
-Dans la version actuelle d'OkokTinent, \textbf{le Module IA (\'equipe d\'edi\'ee) dispose uniquement d'un acc\`es en lecture seule \`a notre base de donn\'ees PostgreSQL} sur un p\'erim\`etre strictement anonymis\'e (\textbf{z\'ero PII}). \textbf{Aucun appel HTTP ni message Redis} n'est \'emis vers le Module IA par Angular, Nginx ou les 5 microservices c\oe ur. Les APIs de recommandation, d'assistant ou de pr\'evision sont \textbf{diff\'er\'ees hors p\'erim\`etre v1}.
-\end{warnbox}
+L'équipe IA développe le moteur et l'héberge à part (Render, adresse réglée par \texttt{OKOK\_IA\_BASE\_URL}). OkokTinent échange avec lui en HTTPS ; la base de données n'est pas exposée.
 
-\section{Diagramme de packages et collaboration lecture seule}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{p{4.6cm}p{4.2cm}X}
+\rowcolor{okvert} \okth{Échange} & \okth{Sens} & \okth{Comportement} \\
+\texttt{POST /api/\allowbreak v1/ia/\allowbreak recommendations} & Frontend vers Boutique, puis Boutique vers l'IA & Délai 1,5\,s, cache 120\,s ; en cas de panne ou de lenteur, réponse 200 avec une liste vide. Seuls les produits existants et publiés sont renvoyés. \\
+\texttt{POST /api/\allowbreak v1/ia/\allowbreak evenements} & Boutique vers l'IA & Par lots, depuis la table \texttt{evenement\_outbox}, par \texttt{boutique-scheduler}. Actif seulement si \texttt{AI\_SERVICE\_TOKEN} est défini. Types : vente payée, annulation, incident, avis publié, avis modéré. \\
+\texttt{GET /api/\allowbreak v1/ia/\allowbreak catalogue} & L'IA vers Boutique & Résumé du catalogue sans donnée personnelle, protégé par \texttt{IA\_CATALOGUE\_TOKEN} (fermé si le jeton est vide). \\
+\end{tabularx}
+\caption{Échanges entre OkokTinent et le moteur IA}
+\end{table}
+
+Côté navigateur, seul l'assistant (\texttt{assistant.component.ts}) sollicite l'IA, par \texttt{POST /api/v1/ia/recommendations} sur notre backend. Nous n'avons trouvé aucun appel à l'assistant conversationnel \texttt{okok-rag} dans le code. \texttt{INTEGRATION\_IA.md} le présente comme un branchement entre la cellule IA et le frontend, qui n'est pas réalisé ; la politique \texttt{connect-src 'self'} de l'application bloquerait d'ailleurs un appel direct du navigateur.
+
+Aucun identifiant de client n'est transmis. Pour un client connecté, et si \texttt{AI\_SERVICE\_TOKEN} est défini, ses habitudes d'achat sont jointes à la demande sans identifiant ; la réponse n'est alors pas mise en cache. Ces deux routes publiques ne sont pas comptées dans les 86 endpoints des chapitres précédents.
+
+\section{Diagramme de packages de l'intégration}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\textwidth,height=0.45\textheight,keepaspectratio]{diagrams/ia_01_packages.png}
-    \caption{Packages du Module IA --- seul \texttt{accesBaseLectureSeule} est actif en v1}
+    \includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{diagrams/ia_01_packages.png}
+    \caption{Packages impliqués dans l'intégration du module IA}
 \end{figure}
 
-\section{Vues PostgreSQL en lecture seule expos\'ees (r\^ole \texttt{ia\_readonly}, sans PII)}
+\section{Vues PostgreSQL en lecture seule (rôle \texttt{ia\_readonly}, sans PII)}
+
+Ces vues existent (\texttt{infra/postgres/create\_ia\_views.sql}), mais le moteur externe ne les utilise pas.
 
 \begin{figure}[H]
     \centering
@@ -1920,42 +1844,37 @@ Dans la version actuelle d'OkokTinent, \textbf{le Module IA (\'equipe d\'edi\'ee
 
 \begin{table}[H]
 \centering
-\begin{tabularx}{\textwidth}{|p{3.6cm}|p{3.6cm}|p{2.0cm}|X|}
-\hline
-\rowcolor{TableHeader} \textbf{Vue / Sch\'ema} & \textbf{Source} & \textbf{Droit SQL} & \textbf{Champs expos\'es / Restriction PII} \\
-\hline
-{\footnotesize\texttt{vue\_ia\_catalogue}} & {\footnotesize\texttt{schema\_boutique.\allowbreak produit}} & Lecture seule & \xref{id\_produit\_ref}, nom, cat\'egorie, prix, poids, allerg\`enes, dispo, accompagnements. \\
-\hline
-{\footnotesize\texttt{vue\_ia\_ventes\_anonymes}} & {\footnotesize\texttt{schema\_boutique.\allowbreak ligne\_commande}} & Lecture seule & \xref{id\_produit\_ref}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}, quantit\'e, montant, statut, date. \textbf{Sans nom/t\'el. visiteur.} \\
-\hline
-{\footnotesize\texttt{vue\_ia\_avis\_produits}} & {\footnotesize\texttt{schema\_boutique.\allowbreak avis}} & Lecture seule & \xref{id\_produit\_ref}, note, commentaire anonymis\'e, date. \textbf{Sans \xref{id\_client\_ref}.} \\
-\hline
-{\footnotesize\texttt{vue\_ia\_creneaux\_zones}} & {\footnotesize\texttt{schema\_livraison}} & Lecture seule & \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}, nom zone, horaire, capacit\'e, r\'eservations. \\
-\hline
-{\footnotesize\texttt{schema\_auth}, \texttt{schema\_paiement}, \texttt{schema\_notification}} & Donn\'ees sensibles / PII & \textbf{\footnotesize INTERDIT} & Aucun acc\`es : mots de passe, OTP, JWT, transactions, t\'el\'ephones, adresses et PIN strictement isol\'es. \\
-\hline
+\begin{tabularx}{\textwidth}{p{3.17cm}p{3.17cm}p{1.76cm}X}
+
+\rowcolor{okvert} \okth{Vue / Sch\'ema} & \okth{Source} & \okth{Droit SQL} & \okth{Champs expos\'es / Restriction PII} \\
+
+{\footnotesize\texttt{vue\_\allowbreak{}ia\_\allowbreak{}catalogue}} & {\footnotesize\texttt{schema\_boutique.\allowbreak produit}} & Lecture seule & \xref{id\_produit\_ref}, nom, cat\'egorie, prix, poids, allerg\`enes, dispo, accompagnements. \\
+
+{\footnotesize\texttt{vue\_\allowbreak{}ia\_\allowbreak{}ventes\_\allowbreak{}anonymes}} & {\footnotesize\texttt{schema\_boutique.\allowbreak ligne\_commande}} & Lecture seule & \xref{id\_produit\_ref}, \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}, quantit\'e, montant, statut, date. \textbf{Sans nom/t\'el. visiteur.} \\
+
+{\footnotesize\texttt{vue\_\allowbreak{}ia\_\allowbreak{}avis\_\allowbreak{}produits}} & {\footnotesize\texttt{schema\_boutique.\allowbreak avis}} & Lecture seule & \xref{id\_produit\_ref}, note, commentaire anonymis\'e, date. \textbf{Sans \xref{id\_client\_ref}.} \\
+
+{\footnotesize\texttt{vue\_\allowbreak{}ia\_\allowbreak{}creneaux\_\allowbreak{}zones}} & {\footnotesize\texttt{schema\_\allowbreak{}livraison}} & Lecture seule & \xref{id\_creneau\_ref}, \xref{id\_zone\_ref}, nom zone, horaire, capacit\'e, r\'eservations. \\
+
+{\footnotesize\texttt{schema\_auth}, \texttt{schema\_\allowbreak{}paiement}, \texttt{schema\_\allowbreak{}notification}} & Donn\'ees sensibles / PII & \textbf{\footnotesize INTERDIT} & Aucun acc\`es : mots de passe, OTP, JWT, transactions, t\'el\'ephones, adresses et PIN strictement isol\'es. \\
+
 \end{tabularx}
-\caption{Contrat d'acc\`es en lecture seule du r\^ole PostgreSQL \texttt{ia\_readonly} (z\'ero \'ecriture, z\'ero PII)}
+\caption{Droits en lecture seule du r\^ole PostgreSQL \texttt{ia\_readonly} (z\'ero \'ecriture, z\'ero PII)}
 \end{table}
 
-\section{Diagrammes de s\'equence et d'activit\'e (consultation BD lecture seule)}
+\section{Diagrammes de séquence et d'activité}
 
-\subsubsection*{Acc\`es BD ia\_readonly (port :5432) --- Consultation des vues anonymis\'ees RO}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_seq.png}
-    \caption{S\'equence --- \texttt{Acc\`es BD ia\_readonly (port :5432)}}
+    \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_seq.png}
+    \caption{Séquence --- échanges avec le moteur IA externe}
 \end{figure}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.74\textwidth,height=0.34\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_act.png}
-    \caption{Activit\'e --- \texttt{Acc\`es BD ia\_readonly (port :5432)}}
+    \includegraphics[width=0.85\textwidth,height=0.6\textheight,keepaspectratio]{diagrams/ia_01_consultation_bd_ro_act.png}
+    \caption{Activité --- demande de recommandations}
 \end{figure}
 \clearpage
-
-\section{\'Evolutions futures diff\'er\'ees (hors p\'erim\`etre actuel)}
-
-Lorsque l'\'equipe IA aura stabilis\'e et valid\'e son service, une r\'evision ult\'erieure pourra r\'eactiver l'int\'egration HTTP (\texttt{/api/v1/ia/recommendations}, \texttt{/api/v1/ia/assistant}, \texttt{/api/v1/ia/forecasts}, \texttt{/internal/catalogue/resume}, timeout 1,5\,s et repli local). Aucun de ces endpoints n'est expos\'e dans la version \texttt{v4.0}.
 
 % ==============================================================================
 % CHAPITRE 10 : SYNTHÈSE DES ADRs, COMPTAGE DES DIAGRAMMES ET SOURCES PLANTUML
@@ -1964,41 +1883,43 @@ Lorsque l'\'equipe IA aura stabilis\'e et valid\'e son service, une r\'evision u
 
 \section{D\'ecisions d'architecture formelles (ADRs)}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{1.9cm}|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{2.0cm}|>{\raggedright\arraybackslash}p{7.5cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{ID} & \textbf{Titre} & \textbf{Statut} & \textbf{D\'ecision et compromis principal} \\
-\hline
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.73cm}>{\raggedright\arraybackslash}p{4.02cm}>{\raggedright\arraybackslash}p{1.83cm}>{\raggedright\arraybackslash}p{6.85cm}}
+
+\rowcolor{okvert} \okth{ID} & \okth{Titre} & \okth{Statut} & \okth{D\'ecision et compromis principal} \\
+
 \endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{ID} & \textbf{Titre} & \textbf{Statut} & \textbf{D\'ecision et compromis principal} \\
-\hline
+
+\rowcolor{okvert} \okth{ID} & \okth{Titre} & \okth{Statut} & \okth{D\'ecision et compromis principal} \\
+
 \endhead
-\textbf{ADR-001} & PostgreSQL 16 unique multi-sch\'emas + vues RO & Accept\'e & 5 sch\'emas transactionnels isol\'es + 4 vues RO anonymis\'ees (\texttt{ia\_readonly}) : ~75\,\% d'\'economie RAM, z\'ero FK inter-sch\'emas. \\ \hline
-\textbf{ADR-002} & Fusion \texttt{Catalogue + Commande} $\rightarrow$ \texttt{Boutique} & Accept\'e & Transactions ACID locales sur panier/commande/stock et un conteneur \'economis\'e. \\ \hline
-\textbf{ADR-003} & JWT RS256 + d\'egradation Redis & Accept\'e & \textit{Fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur lectures si Redis tombe. \\ \hline
-\textbf{ADR-004} & Coh\'erence inter-services (Outbox, TTL 15\,min) & Accept\'e & Compensation cr\'eneau (\texttt{reservation\_creneau}) et reprise exponentielle \texttt{evenement\_outbox}. \\ \hline
-\textbf{ADR-005} & \textbf{Module IA en lecture seule BD uniquement (v4.0)} & \textbf{R\'evis\'e} & \textbf{Aucun service IA consomm\'e en v1 ;} acc\`es strict via \texttt{ia\_readonly} sur 4 vues sans PII (\texttt{:5432}). APIs IA report\'ees. \\ \hline
-\caption{Synth\`ese des 5 Architecture Decision Records (ADRs) d'OkokTinent v4.0}
+\textbf{ADR-001} & PostgreSQL 16 unique multi-sch\'emas + vues RO & Accept\'e & 5 sch\'emas transactionnels isol\'es + 4 vues RO anonymis\'ees (\texttt{ia\_readonly}) : ~75\,\% d'\'economie RAM, z\'ero FK inter-sch\'emas. \\
+\textbf{ADR-002} & Fusion \texttt{Catalogue + Commande} $\rightarrow$ \texttt{Boutique} & Accept\'e & Transactions ACID locales sur panier/commande/stock et un conteneur \'economis\'e. \\
+\textbf{ADR-003} & JWT RS256 + d\'egradation Redis & Accept\'e & \textit{Fail-closed} sur actions sensibles et \textit{fail-open} temporaire sur lectures si Redis tombe. \\
+\textbf{ADR-004} & Coh\'erence inter-services (Outbox, TTL 15\,min) & Accept\'e & Compensation cr\'eneau (\texttt{reservation\_\allowbreak{}creneau}) et reprise exponentielle \texttt{evenement\_\allowbreak{}outbox}. \\
+\textbf{ADR-005} & \textbf{Module IA : moteur externe appel\'e en HTTPS} & \textbf{R\'evis\'e} & \textbf{Remplace « lecture seule BD » (v4.0) :} Boutique relaie les recommandations et envoie les \'ev\'enements, l'IA lit le catalogue par API ; aucune donn\'ee nominative, repli si l'IA est indisponible. \\
+\hiderowcolors
+\caption{Synth\`ese des 5 Architecture Decision Records (ADRs) d'OkokTinent}\\
 \end{longtable}
+\okrows
 
 \section{Inventaire des 137 sources PlantUML dans \texttt{plantuml/}}
 
 \begin{table}[H]
 \centering
-\begin{tabularx}{\textwidth}{|l|c|c|c|c|X|}
-\hline
-\rowcolor{TableHeader} \textbf{Dossier} & \textbf{Globaux / Pkg} & \textbf{MLD / Vues} & \textbf{S\'equences} & \textbf{Activit\'es} & \textbf{Total \texttt{.puml}} \\
-\hline
-\texttt{00\_infra/} & 3 & --- & --- & --- & \textbf{3} (classe g\'en., infra, comm. packages) \\ \hline
-\texttt{01\_auth/} & 1 & 1 & 11 & 11 & \textbf{24} (11 endpoints REST) \\ \hline
-\texttt{02\_boutique/} & 1 & 1 & 22 & 22 & \textbf{46} (19 REST + 3 internes) \\ \hline
-\texttt{03\_paiement/} & 1 & 1 & 7 & 7 & \textbf{16} (6 REST + 1 interne) \\ \hline
-\texttt{04\_livraison/} & 1 & 1 & 15 & 15 & \textbf{32} (12 REST + 3 internes) \\ \hline
-\texttt{05\_notification/} & 1 & 1 & 5 & 5 & \textbf{12} (4 REST + 1 flux Redis/Celery) \\ \hline
-\texttt{06\_ia/} & 1 & 1 & 1 & 1 & \textbf{4} (acc\`es BD lecture seule RO) \\ \hline
-\rowcolor{NoteBg} \textbf{TOTAL} & \textbf{9} & \textbf{6} & \textbf{61} & \textbf{61} & \textbf{137 \texttt{.puml} $\leftrightarrow$ 137 \texttt{.png}} \\ \hline
+\begin{tabularx}{\textwidth}{lccccX}
+
+\rowcolor{okvert} \okth{Dossier} & \okth{Globaux / Pkg} & \okth{MLD / Vues} & \okth{S\'equences} & \okth{Activit\'es} & \okth{Total \texttt{.puml}} \\
+
+\texttt{00\_infra/} & 3 & --- & --- & --- & \textbf{3} (classe g\'en., infra, comm. packages) \\
+\texttt{01\_auth/} & 1 & 1 & 11 & 11 & \textbf{24} (11 endpoints REST) \\
+\texttt{02\_boutique/} & 1 & 1 & 22 & 22 & \textbf{46} (19 REST + 3 internes) \\
+\texttt{03\_paiement/} & 1 & 1 & 7 & 7 & \textbf{16} (6 REST + 1 interne) \\
+\texttt{04\_\allowbreak{}livraison/\allowbreak{}} & 1 & 1 & 15 & 15 & \textbf{32} (12 REST + 3 internes) \\
+\texttt{05\_\allowbreak{}notification/\allowbreak{}} & 1 & 1 & 5 & 5 & \textbf{12} (4 REST + 1 flux Redis/Celery) \\
+\texttt{06\_ia/} & 1 & 1 & 1 & 1 & \textbf{4} (\'echanges avec le moteur IA) \\
+\rowcolor{NoteBg} \textbf{TOTAL} & \textbf{9} & \textbf{6} & \textbf{61} & \textbf{61} & \textbf{137 \texttt{.puml} $\leftrightarrow$ 137 \texttt{.png}} \\
 \end{tabularx}
-\caption{Parit\'e exhaustive des diagrammes PlantUML compil\'es via \texttt{compile\_all.sh}}
+\caption{Parit\'e exhaustive des diagrammes PlantUML (\texttt{plantuml/}) et de leurs images (\texttt{diagrams/})}
 \end{table}
 
 % ==============================================================================
@@ -2006,50 +1927,55 @@ Lorsque l'\'equipe IA aura stabilis\'e et valid\'e son service, une r\'evision u
 % ==============================================================================
 \chapter{Cahier de d\'eveloppement et cartographie d'impl\'ementation backend}
 
-\section{P\'erim\`etre d'impl\'ementation livr\'e dans \texttt{okoktinent/}}
+\section{Périmètre d'implémentation livré}
 
-Le code source backend et l'infrastructure locale sont regroup\'es dans le r\'epertoire racine \texttt{okoktinent/} :
+La version à jour et complète de ce chapitre est le cahier de développement (\texttt{cahier\_\allowbreak{}developpement.\allowbreak{}pdf}).
 
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-    \item \textbf{Inclus et cod\'e (81 fichiers Python + configuration infra) :} biblioth\`eque transverse \texttt{shared/okok\_common}, passerelle Nginx (\texttt{infra/nginx/nginx.conf}), bootstrap PostgreSQL 16 + vues RO IA (\texttt{infra/postgres/init.sql} et \texttt{create\_ia\_views.sql}), double instance Redis (\texttt{redis-broker} AOF/\texttt{noeviction} + \texttt{redis-cache} \texttt{allkeys-lru}), \texttt{docker-compose.yml}, \texttt{Makefile} et les \textbf{5 microservices Django/DRF} (\texttt{auth}, \texttt{boutique}, \texttt{paiement}, \texttt{livraison}, \texttt{notification}).
-    \item \textbf{Exclus de ce p\'erim\`etre (conforme aux arbitrages) :} le frontend \textbf{Angular} (routage racine Nginx renvoyant un statut JSON backend-only en attente), le \textbf{Module IA} (acc\`es strict lecture seule \texttt{ia\_readonly} via \texttt{create\_ia\_views.sql}), ainsi que \textbf{le d\'eploiement et l'ex\'ecution des tests sur instance EC2} (confi\'es \`a l'\'equipe d\'edi\'ee).
+\begin{itemize}
+    \item \textbf{Inclus :} la bibliothèque \texttt{shared/\allowbreak{}okok\_\allowbreak{}common}, les cinq microservices Django/DRF, la passerelle Nginx, PostgreSQL 16, deux instances Redis, le frontend Angular (\texttt{frontend/}), les scripts TLS et de sauvegarde, le déploiement Elastic Beanstalk et la chaîne Jenkins.
+    \item \textbf{Hors de ce dépôt :} le moteur IA externe, que Boutique appelle en HTTPS (chapitre~\ref{chap:ia}).
 \end{itemize}
 
 \section{Cartographie technique des modules impl\'ement\'es}
 
-\begin{longtable}{|>{\raggedright\arraybackslash}p{2.8cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{5.3cm}|>{\raggedright\arraybackslash}p{3.1cm}|}
-\hline
-\rowcolor{TableHeader} \textbf{Module / Composant} & \textbf{Emplacement (\texttt{okoktinent/})} & \textbf{Responsabilit\'es impl\'ement\'ees} & \textbf{Fichier de tests} \\
-\hline
-\endfirsthead
-\hline
-\rowcolor{TableHeader} \textbf{Module / Composant} & \textbf{Emplacement (\texttt{okoktinent/})} & \textbf{Responsabilit\'es impl\'ement\'ees} & \textbf{Fichier de tests} \\
-\hline
-\endhead
-\textbf{Socle partag\'e} & \texttt{shared/okok\_common/} & Erreurs RFC 7807 (\texttt{application/\allowbreak problem+json}), \texttt{RS256JWTAuthentication} + Redis \texttt{ADR-003} (\textit{fail-closed/open}), RBAC, \texttt{CorrelationId}, filtre logs sans PII, pagination curseur, bus Redis, client \texttt{/internal/*}. & Exerc\'e par les 5 suites de tests \\
-\hline
-\textbf{Auth} & \texttt{services/auth/accounts/} & 5 tables \texttt{schema\_auth}, 11 endpoints REST, Argon2id, OTP 60\,s/5 essais, JWT RS256, session 30\,min, lockout 3/5 \'echecs, staff 72\,h, migration \texttt{0001\_initial.py}. & \texttt{accounts/tests.py} \\
-\hline
-\textbf{Boutique} & \texttt{services/boutique/shop/} & 14 tables \texttt{schema\_boutique} (4 jonctions N--M, \texttt{avis} UQ \texttt{R-04}, \texttt{canal\_vente} \texttt{R-05}, Outbox \texttt{R-02}), 22 endpoints (19 REST + 3 internes), compensation stock/cr\'eneau \texttt{C-01}. & \texttt{shop/tests.py} \\
-\hline
-\textbf{Paiement} & {\footnotesize\texttt{services/paiement/\allowbreak payments/}} & 4 tables \texttt{schema\_paiement}, 7 endpoints (6 REST + \texttt{/internal/\allowbreak paiements/refund}), adaptateurs MoMo/OM/Sandbox, anti-rejeu HMAC 5\,min + \texttt{id\_evenement\_operateur}, Outbox \texttt{C-02}, bascule manuelle \texttt{UC-18 8a}. & {\footnotesize\texttt{payments/tests.py}} \\
-\hline
-\textbf{Livraison} & {\footnotesize\texttt{services/livraison/\allowbreak delivery/}} & 9 tables \texttt{schema\_livraison} (dont \texttt{reservation\_creneau} \texttt{R-01}), 15 endpoints (12 REST + 3 internes), anti-chevauchement \texttt{EF-11}, verrou \texttt{ENF-03}, GPS 30\,s, PIN + cha\^ine du chaud $\ge 60^\circ\text{C}$. & {\footnotesize\texttt{delivery/tests.py}} \\
-\hline
-\textbf{Notification} & {\footnotesize\texttt{services/notification/\allowbreak notifications/}} & 3 tables \texttt{schema\_notification}, 4 endpoints REST + worker Celery/Redis, d\'eduplication \texttt{C-03}, mod\`eles FR/EN, reprise exponentielle SMS. & {\footnotesize\texttt{notifications/\allowbreak tests.py}} \\
-\hline
-\textbf{Infra \& BD} & \texttt{docker-compose.yml}, \texttt{infra/} & Postgres 16 (5 sch\'emas + 5 r\^oles + \texttt{ia\_readonly} + 4 vues RO), 2 Redis, Nginx blocage \texttt{/internal/*} (403) \& \textit{rate limit}, script RSA 2048. & \texttt{docker compose config} \\
-\hline
-\caption{Cartographie du code source backend impl\'ement\'e dans \texttt{okoktinent/}}
-\end{longtable}
+Les nombres de tables et d'endpoints de ce tableau sont ceux de la livraison initiale du backend ; le code a évolué depuis.
 
-\section{Proc\'edure d'ex\'ecution locale (hors EC2)}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.61cm}>{\raggedright\arraybackslash}p{4.00cm}>{\raggedright\arraybackslash}p{4.93cm}>{\raggedright\arraybackslash}p{2.88cm}}
+
+\rowcolor{okvert} \okth{Module / Composant} & \okth{Emplacement (\texttt{okoktinent/\allowbreak{}})} & \okth{Responsabilit\'es impl\'ement\'ees} & \okth{Fichier de tests} \\
+
+\endfirsthead
+
+\rowcolor{okvert} \okth{Module / Composant} & \okth{Emplacement (\texttt{okoktinent/\allowbreak{}})} & \okth{Responsabilit\'es impl\'ement\'ees} & \okth{Fichier de tests} \\
+
+\endhead
+\textbf{Socle partag\'e} & \texttt{shared/\allowbreak{}okok\_\allowbreak{}common/\allowbreak{}} & Erreurs RFC 7807 (\texttt{application/\allowbreak{}\allowbreak problem+json}), \texttt{RS256JWTAuthentication} + Redis \texttt{ADR-003} (\textit{fail-closed/open}), RBAC, \texttt{CorrelationId}, filtre logs sans PII, pagination curseur, bus Redis, client \texttt{/\allowbreak{}internal/\allowbreak{}*}. & Exerc\'e par les 5 suites de tests \\
+
+\textbf{Auth} & \texttt{services/\allowbreak{}auth/\allowbreak{}accounts/\allowbreak{}} & 5 tables \texttt{schema\_\allowbreak{}auth}, 11 endpoints REST, Argon2id, OTP 60\,s/5 essais, JWT RS256, session 30\,min, lockout 3/5 \'echecs, staff 72\,h, migration \texttt{0001\_\allowbreak{}initial.\allowbreak{}py}. & \texttt{accounts/\allowbreak{}tests.\allowbreak{}py} \\
+
+\textbf{Boutique} & \texttt{services/\allowbreak{}boutique/\allowbreak{}shop/\allowbreak{}} & 14 tables \texttt{schema\_\allowbreak{}boutique} (4 jonctions N--M, \texttt{avis} UQ \texttt{R-04}, \texttt{canal\_\allowbreak{}vente} \texttt{R-05}, Outbox \texttt{R-02}), 22 endpoints (19 REST + 3 internes), compensation stock/cr\'eneau \texttt{C-01}. & \texttt{shop/\allowbreak{}tests.\allowbreak{}py} \\
+
+\textbf{Paiement} & {\footnotesize\texttt{services/\allowbreak{}paiement/\allowbreak{}\allowbreak payments/\allowbreak{}}} & 4 tables \texttt{schema\_\allowbreak{}paiement}, 7 endpoints (6 REST + \texttt{/\allowbreak{}internal/\allowbreak{}\allowbreak paiements/\allowbreak{}refund}), adaptateurs MoMo/OM/Sandbox, anti-rejeu HMAC 5\,min + \texttt{id\_\allowbreak{}evenement\_\allowbreak{}operateur}, Outbox \texttt{C-02}, bascule manuelle \texttt{UC-18 8a}. & {\footnotesize\texttt{payments/\allowbreak{}tests.\allowbreak{}py}} \\
+
+\textbf{Livraison} & {\footnotesize\texttt{services/\allowbreak{}livraison/\allowbreak{}\allowbreak delivery/\allowbreak{}}} & 9 tables \texttt{schema\_\allowbreak{}livraison} (dont \texttt{reservation\_\allowbreak{}creneau} \texttt{R-01}), 15 endpoints (12 REST + 3 internes), anti-chevauchement \texttt{EF-11}, verrou \texttt{ENF-03}, GPS 30\,s, PIN + cha\^ine du chaud $\ge 60^\circ\text{C}$. & {\footnotesize\texttt{delivery/\allowbreak{}tests.\allowbreak{}py}} \\
+
+\textbf{Notification} & {\footnotesize\texttt{services/\allowbreak{}notification/\allowbreak{}\allowbreak notifications/\allowbreak{}}} & 3 tables \texttt{schema\_\allowbreak{}notification}, 4 endpoints REST + worker Celery/Redis, d\'eduplication \texttt{C-03}, mod\`eles FR/EN, reprise exponentielle SMS. & {\footnotesize\texttt{notifications/\allowbreak{}\allowbreak tests.py}} \\
+
+\textbf{Infra \& BD} & \texttt{docker-compose.\allowbreak{}yml}, \texttt{infra/\allowbreak{}} & Postgres 16 (5 sch\'emas + 5 r\^oles + \texttt{ia\_\allowbreak{}readonly} + 4 vues RO), 2 Redis, Nginx blocage \texttt{/\allowbreak{}internal/\allowbreak{}*} (403) \& \textit{rate limit}, script RSA 2048. & \texttt{docker compose config} \\
+
+\hiderowcolors
+\caption{Cartographie du code source backend impl\'ement\'e dans \texttt{okoktinent/\allowbreak{}}}\\
+\end{longtable}
+\okrows
+
+\section{Proc\'edure d'ex\'ecution locale}
 
 Les \'etapes ci-dessous permettent d'ex\'ecuter et de tester la pile en local :
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
     \item Copier \texttt{.env.example} vers \texttt{.env} et g\'en\'erer la paire RSA 2048 JWT : \texttt{make keys}.
     \item Ex\'ecuter les suites unitaires isol\'ees (n\'ecessite les d\'ependances Python Django/DRF/PyJWT) : \texttt{make test-all}.
-    \item D\'emarrer la pile Docker Compose locale (\texttt{http://localhost:8080}), appliquer les migrations des 5 sch\'emas puis cr\'eer les 4 vues RO sans PII : \texttt{make up \&\& make migrate \&\& make views}.
+    \item D\'emarrer la pile Docker Compose locale (\texttt{http:/\allowbreak{}/\allowbreak{}localhost:8080}), appliquer les migrations des 5 sch\'emas puis cr\'eer les 4 vues RO sans PII : \texttt{make up \&\& make migrate \&\& make views}.
 \end{enumerate}
 
+\okdos{Projet OkokTinent · ENSPY · 5GI}
 \end{document}

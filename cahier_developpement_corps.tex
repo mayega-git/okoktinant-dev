@@ -1,0 +1,117 @@
+% Fichier genere par charte/md2tex.py a partir de cahier_developpement.md : modifier le .md, pas ce fichier.
+
+\depavantpropos
+Nous décrivons ici le code tel qu\textquotesingle il est dans le dépôt. La conception est dans {dossier\_architecture\_infra.pdf}, la mise en production dans le {cahier de déploiement}.
+
+\depsection{Périmètre implémenté}\label{puxe9rimuxe8tre-impluxe9mentuxe9}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1319}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4269}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4412}}}
+\rowcolor{okvert}
+\okth{Composant} & \okth{Emplacement} & \okth{Rôle} \\
+\endhead
+\endlastfoot
+Socle partagé & \texttt{okoktinent/\allowbreak{}shared/\allowbreak{}okok\_\allowbreak{}common/\allowbreak{}} & Erreurs RFC 7807, authentification JWT RS256, RBAC, pagination par curseur, appels internes, stockage des images, journaux sans données personnelles \\
+Auth & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}auth/\allowbreak{}} & Comptes, OTP, sessions, rôles, clés d\textquotesingle application, mot de passe oublié, journal d\textquotesingle audit \\
+Boutique & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}boutique/\allowbreak{}} & Catalogue, menus, panier, commandes, avis, tableaux de bord, intégration avec le module IA (voir la section 3) \\
+Paiement & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}paiement/\allowbreak{}} & Paiements, webhooks signés HMAC, adaptateurs MTN MoMo, Orange Money et bac à sable (simulés) \\
+Livraison & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}livraison/\allowbreak{}} & Zones, créneaux, courses, chaîne du chaud \\
+Notification & \texttt{okoktinent/\allowbreak{}services/\allowbreak{}notification/\allowbreak{}} & Consommation des événements (Celery), e-mail par SMTP, SMS en mode console \\
+Frontend & \texttt{frontend/\allowbreak{}} & Application Angular 21, publiée par Jenkins et servie par Nginx sur la même instance que l\textquotesingle API \\
+Infrastructure & \texttt{okoktinent/\allowbreak{}infra/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}platform/\allowbreak{}}, \texttt{okoktinent/\allowbreak{}.\allowbreak{}ebextensions/\allowbreak{}} & Passerelle Nginx, PostgreSQL, TLS, sauvegardes, alertes par e-mail, journaux (Loki, Grafana, Alloy), hooks Elastic Beanstalk \\
+\end{longtable}
+
+Le moteur d\textquotesingle IA est développé par une autre équipe et hébergé à part (Render) ; le contrat est décrit dans \texttt{okoktinent/\allowbreak{}INTEGRATION\_\allowbreak{}IA.\allowbreak{}md}.
+
+\depsection{Tâches de fond}\label{tuxe2ches-de-fond}
+
+Deux conteneurs travaillent hors des requêtes HTTP. Toutes les 30 secondes, \texttt{boutique-{}\allowbreak{}scheduler} expire les commandes restées impayées depuis 15 minutes, ce qui libère le stock et le créneau. Il rejoue aussi les appels entre services qui ont échoué (table \texttt{evenement\_\allowbreak{}outbox}) et envoie à l\textquotesingle IA les événements en attente. De son côté, \texttt{notif-{}\allowbreak{}worker} lit le flux d\textquotesingle événements Redis.
+
+\depsection{Intégration du module IA}\label{intuxe9gration-du-module-ia}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2496}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2907}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4597}}}
+\rowcolor{okvert}
+\okth{Échange} & \okth{Sens} & \okth{Comportement} \\
+\endhead
+\endlastfoot
+\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}recommendations} & Frontend vers Boutique, puis vers l\textquotesingle IA & Délai 1,5 s, cache 120 s, liste vide si l\textquotesingle IA est lente ou en panne \\
+\texttt{POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}evenements} & Boutique vers l\textquotesingle IA & Par lots via \texttt{evenement\_\allowbreak{}outbox} et \texttt{boutique-{}\allowbreak{}scheduler}, si \texttt{AI\_\allowbreak{}SERVICE\_\allowbreak{}TOKEN} est défini \\
+\texttt{GET /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}ia/\allowbreak{}catalogue} & L\textquotesingle IA vers Boutique & Sans donnée personnelle, jeton \texttt{IA\_\allowbreak{}CATALOGUE\_\allowbreak{}TOKEN} \\
+\end{longtable}
+
+Côté navigateur, seul l\textquotesingle assistant appelle l\textquotesingle IA, par la première route. Nous n\textquotesingle avons trouvé aucun appel à \texttt{okok-{}\allowbreak{}rag} dans le code. La base reste fermée de l\textquotesingle extérieur, et le moteur ne se sert pas des vues \texttt{ia\_\allowbreak{}readonly} que nous avons créées.
+
+\depsection{Sécurité applicative}\label{suxe9curituxe9-applicative}
+
+Chaque service a son propre jeton interne, que le destinataire vérifie par empreinte SHA-256. Les essais répétés de connexion, de code ou de réinitialisation finissent par bloquer le compte visé, de 15 minutes à 24 heures selon les récidives. Un mot de passe oublié se réinitialise avec un code à usage unique, valable 15 minutes et stocké haché.
+
+Les images envoyées sont contrôlées (4 Mo et 25 mégapixels au plus), réécrites avec Pillow, copiées sur S3 puis restaurées à la demande si le disque les a perdues. Nginx pose une Content-Security-Policy et écrit un journal d\textquotesingle accès sans données personnelles. Les dépendances sont figées, entre autres Django 5.2.20, Django REST Framework 3.18.3 et Pillow 13.0.0.
+
+\depsection{Commandes, suivi et données personnelles}\label{commandes-suivi-et-donnuxe9es-personnelles}
+
+Un visiteur sans compte suit sa commande par un lien secret, de la forme \texttt{/\allowbreak{}suivi/\allowbreak{}<id\_\allowbreak{}commande>\#<jeton>}, ajouté à la notification quand \texttt{FRONTEND\_\allowbreak{}BASE\_\allowbreak{}URL} est défini. Le navigateur renvoie le jeton dans l\textquotesingle en-tête \texttt{X-{}\allowbreak{}Suivi-{}\allowbreak{}Token}. Boutique le compare elle-même ; Paiement et Livraison le lui font vérifier par une route interne, et refusent si elle ne répond pas.
+
+Quatre variables bornent les commandes :
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3350}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1512}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.5139}}}
+\rowcolor{okvert}
+\okth{Variable} & \okth{Défaut} & \okth{Limite} \\
+\endhead
+\endlastfoot
+\texttt{QUANTITE\_\allowbreak{}MAX\_\allowbreak{}PAR\_\allowbreak{}ARTICLE} & 20 & Quantité d\textquotesingle un même article \\
+\texttt{PANIER\_\allowbreak{}LIGNES\_\allowbreak{}MAX} & 30 & Lignes dans un panier \\
+\texttt{COMMANDES\_\allowbreak{}EN\_\allowbreak{}ATTENTE\_\allowbreak{}MAX} & 3 & Commandes impayées par téléphone ou par compte \\
+\texttt{COMMANDES\_\allowbreak{}PAR\_\allowbreak{}IP\_\allowbreak{}MAX\_\allowbreak{}15MIN} & 10 & Commandes par adresse IP sur 15 minutes \\
+\end{longtable}
+
+La dernière s\textquotesingle appuie sur le cache Redis : s\textquotesingle il est indisponible, seule la limite par téléphone ou compte reste.
+
+Boutique, Paiement et Livraison tiennent chacun un journal d\textquotesingle audit des écritures faites par le personnel (auteur, rôle, adresse IP, action, données envoyées avec les secrets masqués). L\textquotesingle application interdit de modifier ou de supprimer ses lignes. Seul un administrateur le lit, par \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}admin/\allowbreak{}audit}, \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}paiements/\allowbreak{}audit} et \texttt{/\allowbreak{}api/\allowbreak{}v1/\allowbreak{}livraisons/\allowbreak{}audit}. La conservation sur douze mois et la protection côté base restent à organiser. Auth garde son propre journal d\textquotesingle activité.
+
+À l\textquotesingle inscription, la case de consentement n\textquotesingle est pas cochée d\textquotesingle avance et \texttt{acceptePolitique} doit valoir \texttt{true}. La date et la version de la politique sont enregistrées. Un utilisateur connecté exporte ses données d\textquotesingle Auth par \texttt{GET /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}users/\allowbreak{}me/\allowbreak{}export} ; ses commandes, paiements et avis se consultent dans leurs pages. La page \texttt{/\allowbreak{}confidentialite} affiche le contact réglé par \texttt{CONTACT\_\allowbreak{}DONNEES\_\allowbreak{}EMAIL}, ou aucun si la variable est vide.
+
+Côté interface, la carte est limitée à l\textquotesingle okok sucré ou salé, avec bâton ou manioc (\texttt{frontend/\allowbreak{}src/\allowbreak{}app/\allowbreak{}core/\allowbreak{}offre.\allowbreak{}ts}). Cette restriction est dans le frontend, pas dans l\textquotesingle API.
+
+\depsection{Exécution et tests en local}\label{exuxe9cution-et-tests-en-local}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Copier \texttt{.\allowbreak{}env.\allowbreak{}example} vers \texttt{.\allowbreak{}env}, puis générer les clés JWT : \texttt{make keys} (dans \texttt{okoktinent/\allowbreak{}}).
+\item
+  Lancer les tests : \texttt{make test-{}\allowbreak{}all}. Contrôler le contrat d\textquotesingle API : \texttt{make openapi-{}\allowbreak{}check}.
+\item
+  Démarrer la pile : \texttt{make up}, puis \texttt{make migrate} et \texttt{make views}.
+\end{enumerate}
+
+L\textquotesingle intégration continue (\texttt{.\allowbreak{}github/\allowbreak{}workflows/\allowbreak{}backend-{}\allowbreak{}ci.\allowbreak{}yml}) contrôle les secrets suivis par Git, le fichier Compose, la cohérence des diagrammes PlantUML et les tests Django de chaque service.
+
+\depsection{Contribution et livraison}\label{contribution-et-livraison}
+
+On passe par une pull request pour toute modification de \texttt{master} ou \texttt{develop} ; la suppression et le force push y sont interdits. GitHub n\textquotesingle exige pas encore que l\textquotesingle intégration continue passe avant la fusion : regardez son résultat vous-même. Jenkins déploie depuis \texttt{master}, comme l\textquotesingle explique le cahier de déploiement.
+
+\depsection{Limites connues et suites}\label{limites-connues-et-suites}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4219}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5781}}}
+\rowcolor{okvert}
+\okth{Sujet} & \okth{État au 27 décembre 2026} \\
+\endhead
+\endlastfoot
+Paiements mobiles & Adaptateurs simulés, aucun appel à un opérateur réel \\
+SMS & Mode console uniquement \\
+Journaux & Journaux Docker (rotation de 5 fichiers de 10 Mo), rassemblés dans Loki et consultés avec Grafana, conservés 14 jours \\
+Alertes par e-mail & Installées ; elles n\textquotesingle envoient rien tant que \texttt{ALERT\_\allowbreak{}EMAIL} est vide. Si toute l\textquotesingle instance s\textquotesingle arrête, aucun message ne part \\
+Second facteur (TOTP) pour les administrateurs & Non livré \\
+Surveillance externe, chiffrement du disque & Non réalisés \\
+\end{longtable}
