@@ -70,12 +70,15 @@ jobs:
           find shared services/${{ matrix.service }} -name '*.py' -print0 | xargs -0 python -m py_compile
 
       - name: Exécuter tests unitaires (${{ matrix.service }})
-        working-directory: okoktinent
+        # Depuis le dossier du service : lancee depuis okoktinent, la decouverte ne trouve aucun test.
+        working-directory: okoktinent/services/${{ matrix.service }}
         env:
-          PYTHONPATH: shared:services/${{ matrix.service }}
+          PYTHONPATH: ../../shared:.
           USE_SQLITE_FOR_TESTS: "1"
         run: |
-          python services/${{ matrix.service }}/manage.py test --noinput
+          set -o pipefail
+          python manage.py test --noinput 2>&1 | tee /tmp/tests.log
+          if grep -q '^Ran 0 tests' /tmp/tests.log; then echo "Aucun test execute"; exit 1; fi
 
   frontend-build:
     name: Build frontend (Angular)
