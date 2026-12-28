@@ -5,42 +5,30 @@ skinparam defaultFontName SansSerif
 skinparam defaultFontSize 10
 skinparam shadowing false
 skinparam packageStyle rectangle
+left to right direction
 
-title Diagramme de Packages — Module IA (v4.0 : Accès Lecture Seule Base de Données)
+title Diagramme de Packages : intégration du module IA
 
-package "module.ia [Équipe dédiée — Services NON consommés en v1]" #EDE7F6 {
-
-    package "accesBaseLectureSeule" #E8F5E9 {
-        [LecteurVuesAnonymisees]
-        [ControleurPerimetreSansPII]
-    }
-
-    package "analyseInterneExterne" #E3F2FD {
-        [PretraitementDonnees]
-        [ModelesInternesIA]
-    }
-
-    package "expositionAPI [Différé — Hors périmètre v1]" as ExpAPI #F5F5F5 {
-        [ConnecteurRecommandations (futur)]
-        [ConnecteurPrevisions (futur)]
-    }
+package "Frontend Angular" #E8F5E9 {
+    [assistant.component\n(ApiFacade.iaRecommandations)] as Front
+}
+package "microservice.boutique" #E3F2FD {
+    [IaRecommandationsView] as Reco
+    [IaCatalogueView] as Cat
+    [shop/ia.py] as Ia
+    [boutique-scheduler] as Sched
+    database "evenement_outbox" as Outbox
+}
+cloud "Moteur IA externe (Render)" #EDE7F6 {
+    [API okok-ia] as Ext
 }
 
-package "PostgreSQL 16 (data_net :5432)" #E8EAF6 {
-    [Vues RO schema_boutique\n(catalogue, ventes agrégées, avis)] as VBtq
-    [Vue RO schema_livraison\n(créneaux, zones)] as VLiv
-}
-
-[LecteurVuesAnonymisees] --> [ControleurPerimetreSansPII]
-[LecteurVuesAnonymisees] --> VBtq : PostgreSQL :5432 (ia_readonly)
-[LecteurVuesAnonymisees] --> VLiv : PostgreSQL :5432 (ia_readonly)
-[PretraitementDonnees] --> [LecteurVuesAnonymisees]
-[ModelesInternesIA] --> [PretraitementDonnees]
-
-note bottom of ExpAPI
-  Aucun service du Module IA n'est appelé
-  par Angular, Nginx ni les 5 microservices
-  dans la version actuelle.
-end note
-
+Front --> Reco : POST /api/v1/ia/recommendations
+Reco --> Ia
+Ia --> Ext : POST /api/v1/ia/recommendations
+Ia --> Outbox : écrit les événements
+Sched --> Outbox : lit
+Sched --> Ext : POST /api/v1/ia/evenements (par lots)
+Ext --> Cat : GET /api/v1/ia/catalogue
+Cat --> Ia
 @enduml

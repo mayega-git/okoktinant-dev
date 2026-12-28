@@ -1,0 +1,33 @@
+% !TEX program = lualatex
+% Compiler depuis la racine : latexmk -lualatex cahier_deploiement.tex
+\documentclass[10pt,a4paper]{report}
+\usepackage{charte/okokcharte}
+\renewcommand{\oknomfichier}{DOCUMENTATION\_deploiement\_v2.1}
+\renewcommand{\okentete}{Cahier de déploiement · OkokTinent}
+\newcommand{\depsection}{\chapter}
+\newcommand{\depsubsection}{\section}
+\newcommand{\depsubsubsection}{\subsection}
+\newcommand{\depavantpropos}{\chapter*{Avant-propos}\addcontentsline{toc}{chapter}{Avant-propos}}
+\hypersetup{pdftitle={Cahier de déploiement - OkokTinent},pdfauthor={Projet OkokTinent - ENSPY 5GI}}
+
+\begin{document}
+\okcouverture{Infrastructure et production}{Cahier de déploiement}{OkokTinent sur AWS : mise en place et exploitation}{Cahier de déploiement · v2.1 · 27 décembre 2026}
+
+\begin{okfiche}
+Type de document & Cahier de déploiement \\
+Projet & OkokTinent : boutique en ligne de l'okok \\
+Version et date & 2.1 · 27 décembre 2026 \\
+Périmètre décrit & Version en production (\texttt{master}) au 27 décembre 2026 \\
+Diffusion & Équipes du projet ; dépôt public, sans secret ni identifiant de compte \\
+Nom du fichier & \texttt{DOCUMENTATION\_deploiement\_v2.1} \\
+\end{okfiche}
+\begin{okversions}
+1.0 & 21/12/2026 & Guide de déploiement AWS et chaîne Jenkins. \\
+2.0 & 27/12/2026 & Charte du cahier des charges ; domaine et HTTPS, sauvegarde testée, journaux, sécurité, protection des branches. \\
+2.1 & 27/12/2026 & Alertes par e-mail, journaux Loki et Grafana, nouvelles variables. \\
+\end{okversions}
+
+\oksommaire
+\input{deploiement}
+\okdos{Projet OkokTinent · ENSPY · 5GI}
+\end{document}

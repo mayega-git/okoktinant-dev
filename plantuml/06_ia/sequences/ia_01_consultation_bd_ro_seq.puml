@@ -6,22 +6,39 @@ skinparam defaultFontSize 10
 skinparam shadowing false
 skinparam sequenceMessageAlign center
 
-title Séquence — Accès lecture seule PostgreSQL (rôle ia_readonly · Sans PII)
+title Séquence : échanges avec le moteur IA externe
 
-participant "module.ia::\naccesBaseLectureSeule" as IA
-database "PostgreSQL 16\n(Vues RO sans PII)" as V
-database "schema_auth / paiement / notif\n(ACCÈS INTERDIT)" as DENY
+participant "Frontend\n(assistant)" as F
+participant "Boutique\n(shop/ia.py)" as B
+participant "boutique-scheduler" as S
+database "evenement_outbox" as O
+participant "Moteur IA externe\n(Render)" as IA
 
-IA -> V : ouvrirConnexionLectureSeule(role: String, port: Integer): SessionBD
-alt Tentative d'accès hors périmètre (PII / écriture)
-  IA -> DENY : tenterLectureOuEcritureNonAutorisee(): ErreurPermission
-  DENY --> IA : refuserAccesStrict(code: String): PermissionRefusee
-else Périmètre conforme (vues RO sans PII)
-  IA -> V : lireCatalogueAnonymise(): ListeProduitsIADTO
-  V --> IA : retournerCatalogueSansPii(produits: ListeProduitsIADTO): ListeProduitsIADTO
-  IA -> V : lireVentesAgregeesAnonymes(): ListeVentesIADTO
-  V --> IA : retournerVentesSansPii(ventes: ListeVentesIADTO): ListeVentesIADTO
-  IA -> V : lireAvisEtCreneauxZones(): DatasetAnalyseDTO
-  V --> IA : retournerDonneesAnalyse(dataset: DatasetAnalyseDTO): DatasetAnalyseDTO
+group Recommandations (synchrone)
+  F -> B : POST /api/v1/ia/recommendations
+  alt réponse en cache (120 s, demande sans historique)
+    B --> F : 200 items, strategie
+  else
+    B -> IA : POST /api/v1/ia/recommendations (délai 1,5 s)
+    alt IA répond 200
+      IA --> B : items, strategie
+      B --> F : 200 items connus du catalogue
+    else lente, en panne ou en erreur
+      B --> F : 200 items vide, strategie defaut
+    end
+  end
+end
+
+group Événements (asynchrone, si AI_SERVICE_TOKEN)
+  B -> O : écrire l'événement
+  S -> O : lire les événements en attente (toutes les 30 s)
+  S -> IA : POST /api/v1/ia/evenements (lot)
+  IA --> S : 200
+  S -> O : marquer PUBLIE
+end
+
+group Catalogue (à l'initiative de l'IA)
+  IA -> B : GET /api/v1/ia/catalogue (IA_CATALOGUE_TOKEN)
+  B --> IA : 200 catalogue sans PII
 end
 @enduml
